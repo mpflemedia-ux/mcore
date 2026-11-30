@@ -13,6 +13,7 @@
 
   function bm() { return !!(window.APP && APP.language === 'bm'); }
   function L(en, b) { return bm() ? b : en; }
+  function jsq(r) { return typeof window._rpEsc === 'function' ? window._rpEsc(r) : String(r).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -407,7 +408,7 @@
         var checked = mods.indexOf(m.id) >= 0 ? 'checked' : '';
         var lab = bm() ? m.bm : m.en;
         return '<label><span>' + lab + '</span>' +
-          '<input type="checkbox" ' + checked + ' onchange="_rpToggleModule(\'' + role + '\',\'' + m.id + '\',this.checked)">' +
+          '<input type="checkbox" ' + checked + ' onchange="_rpToggleModule(\'' + jsq(role) + '\',\'' + m.id + '\',this.checked)">' +
           '</label>';
       }).join('');
       return '<div style="margin-bottom:10px">' +
@@ -422,9 +423,9 @@
       (isStd ? '<span style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--primary-light);color:var(--primary-dark);border:1px solid var(--border)">' + tStd + '</span>' : '') +
       '<span style="font-size:11px;color:var(--text-3)">' + count + ' ' + esc(L('modules', 'modul')) + '</span></div>' +
       '<div style="display:flex;gap:6px;align-items:center">' +
-      '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll(\'' + role + '\',true)">' + esc(L('Select all', 'Pilih semua')) + '</button>' +
-      '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll(\'' + role + '\',false)">' + esc(L('Clear', 'Kosongkan')) + '</button>' +
-      (isStd ? '' : '<button class="btn btn-outline btn-sm" style="padding:2px 8px;color:var(--danger);border-color:var(--danger)" onclick="_rpRemoveRole(\'' + role + '\')"><i class="ti ti-trash"></i></button>') +
+      '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll(\'' + jsq(role) + '\',true)">' + esc(L('Select all', 'Pilih semua')) + '</button>' +
+      '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll(\'' + jsq(role) + '\',false)">' + esc(L('Clear', 'Kosongkan')) + '</button>' +
+      (isStd ? '' : '<button class="btn btn-outline btn-sm" style="padding:2px 8px;color:var(--danger);border-color:var(--danger)" onclick="_rpRemoveRole(\'' + jsq(role) + '\')"><i class="ti ti-trash"></i></button>') +
       '</div></div>' + sectionsHtml + '</div>';
   }
 
@@ -515,7 +516,7 @@
   var origSelectAll = window._rpSelectAll;
   window._rpSelectAll = function (role, on) {
     if (on) {
-      var all = (window.RP_MODULES || []).map(function (m) { return m.id; });
+      var all = typeof window._rpAllModuleIds === 'function' ? window._rpAllModuleIds() : (window.RP_MODULES || []).map(function (m) { return m.id; });
       var extra = Object.keys(SENSITIVE);
       var ids = all.concat(extra.filter(function (id) { return all.indexOf(id) < 0; }));
       if (!confirmSensitive(role, ids)) return;
@@ -533,7 +534,7 @@
   var origAdd = window._rpAddRole;
   window._rpAddRole = function () {
     var input = document.getElementById('rp-new-role');
-    var next = input ? roleKey(input.value) : '';
+    var next = input ? roleKey(input.value).replace(/[^a-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40) : '';
     if (typeof origAdd === 'function') origAdd.apply(this, arguments);
     if (next && !isLocked(next)) {
       RP.active = next;

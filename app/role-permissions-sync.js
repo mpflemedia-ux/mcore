@@ -1,4 +1,4 @@
-/* Role permission breakdown by live workflow. Least-privilege: no child->parent elevation. Child nav: expense+achievements; direct child render + canAccess allow (v9). CHILD_PAGE_DIRECT_RENDER_V9 */
+/* Role permission breakdown by live workflow. Least-privilege: no child->parent elevation. Child nav: expense+achievements; direct child render + canAccess allow (v9). CHILD_PAGE_DIRECT_RENDER_V9 · v10: role escaping + _rpChildModuleIds for Select all */
 (function () {
   var GROUPS = [
     { en: 'Main', bm: 'Utama', modules: [
@@ -238,10 +238,19 @@
   window.canMutate = canMutate;
   window.canDelete = canDelete;
 
+  function jsq(r) { return typeof window._rpEsc === 'function' ? window._rpEsc(r) : String(r).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+  /* every child/extra module id (Planner + breakdowns) — used by "Select all" */
+  window._rpChildModuleIds = function () {
+    var ids = [];
+    GROUPS.forEach(function (g) { g.modules.forEach(function (m) { if (ids.indexOf(m.id) < 0) ids.push(m.id); }); });
+    return ids;
+  };
+
   function roleFromCard(card) {
     var cb = card.querySelector('input[onchange*="_rpToggleModule"]');
     if (!cb) return null;
-    var m = String(cb.getAttribute('onchange') || '').match(/_rpToggleModule\('([^']+)'/);
+    var m = String(cb.getAttribute('onchange') || '').match(/_rpToggleModule\('((?:\\.|[^'\\])+)'/);
+    if (m) m[1] = m[1].replace(/\\(.)/g, '$1');
     return m ? m[1] : null;
   }
   function injectIntoCard(card) {
@@ -255,7 +264,7 @@
       var boxes = sec.modules.map(function (m) {
         var checked = mods.indexOf(m.id) >= 0 ? 'checked' : '';
         return '<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;min-width:200px;padding:3px 0">' +
-          '<input type="checkbox" ' + checked + ' onchange="_rpToggleModule(\'' + role + '\',\'' + m.id + '\',this.checked)"> ' +
+          '<input type="checkbox" ' + checked + ' onchange="_rpToggleModule(\'' + jsq(role) + '\',\'' + m.id + '\',this.checked)"> ' +
           (isBm ? m.bm : m.en) + '</label>';
       }).join('');
       return '<div data-rp-extra="1" style="margin:8px 0 4px">' +

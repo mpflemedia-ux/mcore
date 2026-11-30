@@ -45,6 +45,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./emp-secure.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
@@ -6283,6 +6284,16 @@ document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&document.getElement
 
 // PAGES — DASHBOARD (dark analytics theme, inspired by trading dashboard reference)
 
+// Finance cards (P&L, trend, health, top customers, revenue/net/expenses KPIs): owner/admin/PA or Reports/Accounting module only
+const _DB_FIN_SECS = ['db-sec-trend','db-sec-status','db-sec-health','db-sec-pnl','db-sec-customers']
+function _dbFinOk() {
+  try { return isTenantAdmin() || canAccess('reports') || canAccess('accounting') } catch(e) { return false }
+}
+function _dbFinStrip() {
+  if(_dbFinOk()) return
+  _DB_FIN_SECS.forEach(id => { const el = document.getElementById(id); if(el) el.remove() })
+}
+
 function _dbShortcutsHtml(isBm) {
   // Scroll to cards ON the dashboard (not navigate away to other modules)
   // LOCK: every new dashboard card (id db-sec-*) must get a shortcut item here, same order as the card.
@@ -6306,7 +6317,7 @@ function _dbShortcutsHtml(isBm) {
     { id:'db-sec-tracker', icon:'ti-calendar-stats', en:'Att. Tracker', bm:'Tracker' },
     { id:'db-sec-ai', icon:'ti-sparkles', en:'AI Insight', bm:'AI Insight' },
     { id:'db-sec-activity', icon:'ti-activity', en:'Recent Activity', bm:'Aktiviti' },
-  ]
+  ].filter(it => _dbFinOk() || !_DB_FIN_SECS.includes(it.id))
   return `<div class="card" style="padding:8px;margin-bottom:14px" id="db-shortcuts">
     <div style="font-size:11px;font-weight:600;color:var(--text-3);margin:0 4px 6px;letter-spacing:.3px">${isBm?'PINTASAN KAD':'CARD SHORTCUTS'}</div>
     <div class="dash-card-shortcuts">
@@ -6387,10 +6398,9 @@ function renderDashboard() {
         {k:'topProduct', icon:'ti-package', go:"openPage('inventory',{})"},
         {k:'topInvoice', icon:'ti-file-description', go:"openPage('sales',{})"}
       ].filter(({k}) => {
-        // Staff: hide financial P&L / payroll cost cards (owner-admin-manager only)
-        if(!canManageHR() && !isTenantAdmin()) {
-          if(k === 'revenue' || k === 'netPL' || k === 'expenses' || k === 'payroll') return false
-        }
+        // Financial P&L cards: owner/admin/PA or Reports/Accounting module; payroll cost: owner/admin/PA or HR Payroll
+        if((k === 'revenue' || k === 'netPL' || k === 'expenses') && !_dbFinOk()) return false
+        if(k === 'payroll' && !(isTenantAdmin() || canAccess('hr_payroll'))) return false
         return true
       }).map(({k,icon,go})=>{
         // Derive required module from go target so staff with POS-only cannot open Sales/Reports via KPI
@@ -6657,6 +6667,7 @@ function renderDashboard() {
     </div>
   </div>`
 
+  try { _dbFinStrip() } catch(e) {}
   _dbSyncGlobalTheme()
   try { _dbRenderRangePicker() } catch(e) {}
   loadDashboardData()
@@ -9446,6 +9457,7 @@ function _dbRenderGrowthChart(inv) {
 
 
 async function _dbRenderPnLChart() {
+  if(!_dbFinOk()) return
   const isBm = APP.language==='bm'
   const ctx = document.getElementById('db-pnl-chart')
   if(!ctx || typeof Chart==='undefined') return
@@ -10318,6 +10330,17 @@ const RP_ROLE_DEFAULTS = {
 }
 
 let _rolePermsState = {}
+// settings-roles-ui.js reads these from window (const/let are not window props)
+window.RP_SECTIONS = RP_SECTIONS; window.RP_MODULES = RP_MODULES
+window.RP_STANDARD_ROLES = RP_STANDARD_ROLES; window.RP_ROLE_DEFAULTS = RP_ROLE_DEFAULTS
+try { Object.defineProperty(window, '_rolePermsState', { get(){ return _rolePermsState }, set(v){ _rolePermsState = v }, configurable: true }) } catch(e) {}
+function _rpEsc(r) { return String(r == null ? '' : r).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;') }
+function _rpAllModuleIds() {
+  const ids = RP_MODULES.map(m => m.id)
+  const extra = (typeof window._rpChildModuleIds === 'function') ? window._rpChildModuleIds() : []
+  ;['planner'].concat(extra || []).forEach(id => { if(id && !ids.includes(id)) ids.push(id) })
+  return ids
+}
 
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -11474,11 +11497,16 @@ async function _empInviteToTeam(empId) {
   const emp = (window._hrEmployeesCache || []).find(e => String(e.id) === String(empId))
   if(!emp) { showToast('Employee not found', 'error'); return }
   if(!emp.email) { showToast(isBm ? 'Isi email pada rekod pekerja dulu' : 'Set email on employee record first', 'error'); return }
-  const roles = ['staff','cashier','manager','accountant','admin']
-  const labels = isBm ? ['1 Staf','2 Kasir','3 Pengurus','4 Akauntan','5 Admin'] : ['1 Staff','2 Cashier','3 Manager','4 Accountant','5 Admin']
+  let roles = (typeof _allTenantRoles === 'function' ? _allTenantRoles() : ['staff','cashier','manager','accountant','admin'])
+    .map(r => String(r).toLowerCase()).filter(r => r && r !== 'owner' && r !== 'platform_admin')
+  if(!isTenantAdmin()) roles = roles.filter(r => r !== 'admin')
+  roles = roles.filter((r, i) => roles.indexOf(r) === i)
+  if(!roles.length) roles = ['staff']
+  const _lab = r => (typeof _roleLabel === 'function' ? _roleLabel(r) : (r.charAt(0).toUpperCase() + r.slice(1)))
+  const labels = roles.map((r, i) => (i + 1) + ' ' + _lab(r))
   const choice = prompt((isBm?'Role untuk ':'Role for ')+(emp.name||'')+'\n'+labels.join('\n')+'\n', '1')
   if(choice === null) return
-  const idx = Math.max(0, Math.min(4, (parseInt(choice,10)||1)-1))
+  const idx = Math.max(0, Math.min(roles.length - 1, (parseInt(choice,10)||1)-1))
   await _adminCreateInvite(roles[idx], null, { email: emp.email, full_name: emp.name||'', employee_id: emp.id, max_uses: 1 })
 }
 
@@ -15916,6 +15944,7 @@ async function _saveBooksLock() {
 
 async function _exportTenantBackup() {
   const isBm = APP.language==='bm'
+  if(!isTenantAdmin()) { showToast(isBm ? 'Hanya Owner/Admin boleh eksport backup.' : 'Only Owner/Admin can export a backup.', 'error'); return }
   const btn = document.getElementById('backup-export-btn')
   const st = document.getElementById('backup-export-status')
   if(btn) btn.disabled = true
@@ -16021,6 +16050,7 @@ async function _exportTableCsv(kind) {
 
 async function _fraudScan() {
   const isBm = APP.language==='bm'
+  if(!isTenantAdmin()) { showToast(isBm ? 'Hanya Owner/Admin boleh jalankan imbasan.' : 'Only Owner/Admin can run the scan.', 'error'); return }
   const t = isBm
     ? { loading:'Mengimbas...', err:'Ralat: ', clean:'Tiada anomali dikesan dalam 30 hari lepas.' }
     : { loading:'Scanning...', err:'Error: ', clean:'No anomalies detected in the last 30 days.' }
@@ -16086,7 +16116,7 @@ function _rpRenderList() {
   if(roles.length===0) { wrap.innerHTML = `<p style="font-size:13px;color:var(--text-3)">${t.noRoles}</p>`; return }
   wrap.innerHTML = roles.map(role => {
     const isStd = RP_STANDARD_ROLES.includes(role)
-    const label = role.charAt(0).toUpperCase() + role.slice(1)
+    const label = String(role.charAt(0).toUpperCase() + role.slice(1)).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
     const mods = _rolePermsState[role] || []
     const sectionsHtml = RP_SECTIONS.map(sec => {
       const secLabel = isBm ? sec.bm : sec.en
@@ -16094,7 +16124,7 @@ function _rpRenderList() {
         const checked = mods.includes(m.id) ? 'checked' : ''
         const lab = isBm ? m.bm : m.en
         return `<label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;min-width:180px;padding:4px 0">
-            <input type="checkbox" ${checked} onchange="_rpToggleModule('${role}','${m.id}',this.checked)">
+            <input type="checkbox" ${checked} onchange="_rpToggleModule('${_rpEsc(role)}','${m.id}',this.checked)">
             ${lab}
           </label>`
       }).join('')
@@ -16110,9 +16140,9 @@ function _rpRenderList() {
           ${isStd ? `<span style="font-size:10px;padding:2px 7px;border-radius:99px;background:var(--primary-light);color:var(--primary-dark);border:1px solid var(--border)">${t.standard}</span>` : ''}
         </div>
         <div style="display:flex;gap:6px;align-items:center">
-          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll('${role}',true)">${t.selectAll}</button>
-          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll('${role}',false)">${t.clear}</button>
-          ${isStd ? '' : `<button class="btn btn-outline btn-sm" style="padding:2px 8px;color:var(--danger);border-color:var(--danger)" onclick="_rpRemoveRole('${role}')"><i class="ti ti-trash"></i></button>`}
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll('${_rpEsc(role)}',true)">${t.selectAll}</button>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;font-size:11px" onclick="_rpSelectAll('${_rpEsc(role)}',false)">${t.clear}</button>
+          ${isStd ? '' : `<button class="btn btn-outline btn-sm" style="padding:2px 8px;color:var(--danger);border-color:var(--danger)" onclick="_rpRemoveRole('${_rpEsc(role)}')"><i class="ti ti-trash"></i></button>`}
         </div>
       </div>
       ${sectionsHtml}
@@ -16127,7 +16157,7 @@ function _rpToggleModule(role, moduleId, checked) {
   _rolePermsState[role] = arr
 }
 function _rpSelectAll(role, on) {
-  if(on) _rolePermsState[role] = RP_MODULES.map(m => m.id)
+  if(on) _rolePermsState[role] = _rpAllModuleIds()
   else _rolePermsState[role] = []
   _rpRenderList()
 }
@@ -16135,9 +16165,9 @@ function _rpSelectAll(role, on) {
 function _rpAddRole() {
   const t = APP.language==='bm' ? { exists:'Peranan ni sentiasa ada akses penuh, tak perlu tambah.' } : { exists:'This role already has full access by default.' }
   const input = document.getElementById('rp-new-role')
-  const role = input.value.trim().toLowerCase()
-  if(!role) return
-  if(role==='owner' || role==='admin') { showToast(t.exists, 'error'); return }
+  const role = input.value.trim().toLowerCase().replace(/[^a-z0-9 _-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40)
+  if(!role) { showToast(APP.language==='bm' ? 'Guna huruf, nombor, ruang, - atau _ sahaja.' : 'Use letters, numbers, space, - or _ only.', 'error'); return }
+  if(role==='owner' || role==='admin' || role==='platform_admin') { showToast(t.exists, 'error'); return }
   if(!_rolePermsState[role]) _rolePermsState[role] = []
   input.value=''
   _rpRenderList()
@@ -40758,8 +40788,8 @@ if('serviceWorker' in navigator){
 <script src="./dashboard-ai-layout.js?v=4"></script>
 <script src="./pv-bank-account.js?v=2"></script>
 <script src="./print-hide-fabs.js?v=1"></script>
-<script src="./settings-roles-ui.js?v=1"></script>
-<script src="./role-permissions-sync.js?v=9"></script>
+<script src="./settings-roles-ui.js?v=2"></script>
+<script src="./role-permissions-sync.js?v=10"></script>
 <script src="./booking.js?v=4"></script>
 <script src="./sales-academy.js?v=20"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=20&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
 <script src="./booking-shortcut.js?v=1"></script>
