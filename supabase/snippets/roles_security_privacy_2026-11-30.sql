@@ -217,13 +217,27 @@ revoke all on function public.get_my_role_modules() from public;
 grant execute on function public.get_my_role_modules() to authenticated;
 
 -- ═════ 5) Employees: only owner/admin/HR (HR Employees or HR Payroll) can add or edit staff records ═════
+-- Module check used below. Own helper (live DB has no has_module()); mirrors app canAccess via get_my_role_modules().
+create or replace function public.emp__has_module(p_module text)
+returns boolean language plpgsql stable security definer set search_path = public as $fn$
+declare mods text[]; m text := lower(trim(coalesce(p_module, '')));
+begin
+  if m = '' then return false; end if;
+  mods := coalesce(public.get_my_role_modules(), array[]::text[]);
+  if mods @> array['*']::text[] or m = any(mods) then return true; end if;
+  if m like 'hr\_%' and 'hr' = any(mods) then return true; end if;
+  return false;
+end; $fn$;
+revoke all on function public.emp__has_module(text) from public, anon;
+grant execute on function public.emp__has_module(text) to authenticated;
+
 drop policy if exists employees_insert_tenant on public.employees;
 create policy employees_insert_tenant on public.employees for insert to authenticated
-  with check (tenant_id = public.get_my_tenant_id() and (public.has_module('hr_employees') or public.has_module('hr_payroll')));
+  with check (tenant_id = public.get_my_tenant_id() and (public.emp__has_module('hr_employees') or public.emp__has_module('hr_payroll')));
 drop policy if exists employees_update_tenant on public.employees;
 create policy employees_update_tenant on public.employees for update to authenticated
-  using (tenant_id = public.get_my_tenant_id() and (public.has_module('hr_employees') or public.has_module('hr_payroll')))
-  with check (tenant_id = public.get_my_tenant_id() and (public.has_module('hr_employees') or public.has_module('hr_payroll')));
+  using (tenant_id = public.get_my_tenant_id() and (public.emp__has_module('hr_employees') or public.emp__has_module('hr_payroll')))
+  with check (tenant_id = public.get_my_tenant_id() and (public.emp__has_module('hr_employees') or public.emp__has_module('hr_payroll')));
 
 -- ═════ 6) Salary / bank / IC privacy (Phase 2) ═════
 -- Can see everyone's salary/bank/IC: owner, admin, platform_admin, or a role with HR Employees, HR Payroll,
@@ -233,8 +247,8 @@ create or replace function public.emp__access_level()
 returns int language plpgsql stable security definer set search_path = public as $fn$
 begin
   if auth.uid() is null then return 0; end if;
-  if public.is_platform_admin() or public.has_module('hr_employees') or public.has_module('hr_payroll')
-     or public.has_module('accounting') or public.has_module('vouchers') then return 1; end if;
+  if public.is_platform_admin() or public.emp__has_module('hr_employees') or public.emp__has_module('hr_payroll')
+     or public.emp__has_module('accounting') or public.emp__has_module('vouchers') then return 1; end if;
   return 0;
 end; $fn$;
 create or replace function public.emp__my_email()
