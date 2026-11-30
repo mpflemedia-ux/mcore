@@ -1,6 +1,7 @@
 -- ============================================================
 -- M-Core: Roles & Permission — Nurul Najwa (Nurbella) shows "owner"
--- Run order: 1) DIAGNOSTIC (read-only)  2) FIX  3) AFTER check
+-- Run order: 1) DIAGNOSTIC (read-only)  2) FIX  3) GUARD  4) ROADMAP  5) AFTER check
+-- Tip: SQL Editor shows only the LAST result. To see BEFORE, highlight section 1 and Run first.
 -- Idempotent. Nurbella tenant resolved by its KWSP + PERKESO employer no.
 -- (set by 20261031100100_nurbella_hr_profile_data.sql), NOT by name.
 -- ============================================================
@@ -126,17 +127,17 @@ create trigger trg_user_profiles_guard_role
   before update of role, tenant_id on public.user_profiles
   for each row execute function public.user_profiles_guard_role();
 
--- 4) AFTER check — should show role = marketing, is_nurbella = true
+-- 4) System Development
+insert into public.dev_roadmap_items (title, description, module, stage, pr_url)
+select 'Roles: Team role save cannot silently make Owner',
+  'Admin → Team: role dropdown always shows the user''s current role, Owner listed last with confirm, save verifies the row actually changed (RLS 0-row no longer shows Saved) and reloads the list. Role Permissions note points to Admin → Team. Invite token carried in the email confirmation link so invited staff do not self-register as owner of a new company. DB trigger blocks staff changing their own role/tenant. Nurbella: Nurul Najwa set to marketing.',
+  'admin', 'completed', 'https://github.com/mpflemedia-ux/mcore'
+where not exists (select 1 from public.dev_roadmap_items where title = 'Roles: Team role save cannot silently make Owner');
+
+-- 5) AFTER check (last, so the SQL Editor shows this result) — should show role = marketing, is_nurbella = true
 select 'AFTER' as step, u.email, p.role, p.is_active, t.code as tenant_code, t.name as tenant_name,
        coalesce(t.kwsp_no = '21235954' and t.perkeso_no = 'D6202045842V', false) as is_nurbella
 from auth.users u
 join public.user_profiles p on p.id = u.id
 left join public.tenants t on t.id = p.tenant_id
 where lower(u.email) = 'najwanurul470@gmail.com';
-
--- 5) System Development
-insert into public.dev_roadmap_items (title, description, module, stage, pr_url)
-select 'Roles: Team role save cannot silently make Owner',
-  'Admin → Team: role dropdown always shows the user''s current role, Owner listed last with confirm, save verifies the row actually changed (RLS 0-row no longer shows Saved) and reloads the list. Role Permissions note points to Admin → Team. Invite token carried in the email confirmation link so invited staff do not self-register as owner of a new company. DB trigger blocks staff changing their own role/tenant. Nurbella: Nurul Najwa set to marketing.',
-  'admin', 'completed', 'https://github.com/mpflemedia-ux/mcore'
-where not exists (select 1 from public.dev_roadmap_items where title = 'Roles: Team role save cannot silently make Owner');
