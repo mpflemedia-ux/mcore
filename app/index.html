@@ -5289,7 +5289,7 @@ async function doRegister() {
     const inviteToken = (document.getElementById('reg-invite')?.value || localStorage.getItem('nexerp_invite_token') || '').trim()
 
     let data, error
-    ;({data, error} = await sb.auth.signUp({email,password:pass,options:{data:{full_name:name,company_name:company},emailRedirectTo:'https://mpflemedia.my/app/'}}))
+    ;({data, error} = await sb.auth.signUp({email,password:pass,options:{data:{full_name:name,company_name:company},emailRedirectTo:'https://mpflemedia.my/app/' + (inviteToken ? ('?invite=' + encodeURIComponent(inviteToken)) : '')}}))
 
     // Option A hybrid: email already in Auth + invite → Sign In then join/revive
     if(error && inviteToken && /already registered|already been registered|User already registered/i.test(error.message||'')) {
@@ -11316,9 +11316,18 @@ async function renderAdminTeam() {
     const isSelf = u.id === APP.user.id
     const roleCell = isSelf
       ? `<span style="display:inline-block;padding:6px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:13px;text-transform:capitalize">${_aiEscapeHtml(u.role||'-')}</span>`
-      : `<select class="form-select" style="width:auto;min-width:120px" id="adm-role-${u.id}">
-          ${roles.map(r=>`<option value="${r}" ${(u.role||'').toLowerCase()===r?'selected':''}>${_roleLabel(r,isBm)}</option>`).join('')}
+      : (() => {
+          // Never let the browser fall back to the first option: always list
+          // the user's current role and keep Owner last, so Save cannot
+          // silently promote someone to owner.
+          const cur = String(u.role||'').toLowerCase().trim()
+          const opts = roles.filter(r => r !== 'owner')
+          if(cur && cur !== 'owner' && !opts.includes(cur)) opts.unshift(cur)
+          opts.push('owner')
+          return `<select class="form-select" style="width:auto;min-width:120px" id="adm-role-${u.id}" data-cur="${_aiEscapeHtml(cur)}">
+          ${opts.map(r=>`<option value="${_aiEscapeHtml(r)}" ${cur===r?'selected':''}>${_roleLabel(r,isBm)}</option>`).join('')}
         </select>`
+        })()
     const statusCell = isSelf
       ? `<span style="display:inline-block;padding:6px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:13px">${u.is_active===false?t.inactive:t.active}</span>`
       : `<select class="form-select" style="width:auto" id="adm-active-${u.id}">
@@ -11518,14 +11527,33 @@ async function _adminRevokeInvite(id) {
 
 async function _adminSaveUser(userId) {
   const isBm = APP.language==='bm'
-  const role = document.getElementById('adm-role-'+userId)?.value
+  if(!isTenantAdmin()) { showToast(isBm?'Akses ditolak':'Access denied', 'error'); return }
+  const sel = document.getElementById('adm-role-'+userId)
+  const role = String(sel?.value || '').toLowerCase().trim()
+  const cur = String(sel?.getAttribute('data-cur') || '').toLowerCase().trim()
   const active = document.getElementById('adm-active-'+userId)?.value === '1'
-  const {error} = await sb.from('user_profiles').update({
+  if(!role) { showToast(isBm?'Pilih peranan dulu.':'Pick a role first.', 'error'); return }
+  if(role === 'owner' && cur !== 'owner' && !confirm(isBm
+    ? 'Jadikan pengguna ini Owner? Owner nampak SEMUA modul dan tetapan.'
+    : 'Make this user an Owner? Owners see ALL modules and settings.')) return
+  // .select() so a write blocked by RLS (0 rows) is reported instead of a false "Saved"
+  const {data, error} = await sb.from('user_profiles').update({
     role, is_active: active, updated_at: new Date().toISOString()
-  }).eq('id', userId).eq('tenant_id', APP.tenant.id)
+  }).eq('id', userId).eq('tenant_id', APP.tenant.id).select('id,role')
   if(error) { showToast('Error: '+error.message, 'error'); return }
+  const row = Array.isArray(data) ? data.find(r => String(r.id) === String(userId)) : null
+  if(!row || String(row.role||'').toLowerCase() !== role) {
+    showToast(isBm
+      ? 'Tak tersimpan — tiada kebenaran atau pengguna bukan dalam syarikat ini. Peranan tak berubah.'
+      : 'Not saved — no permission or user is not in this company. Role unchanged.', 'error')
+    renderAdminTeam()
+    return
+  }
   auditLog('update','user_profiles', userId)
-  showToast(isBm?'Disimpan':'Saved', 'success')
+  showToast(isBm
+    ? 'Disimpan. Pengguna perlu tutup app / log keluar & masuk semula untuk nampak peranan baru.'
+    : 'Saved. The user must close the app / sign out and in again to get the new role.', 'success')
+  renderAdminTeam()
 }
 
 /** Soft-remove team member from this tenant (all tenants). Does not delete auth.users. */
@@ -15013,11 +15041,11 @@ async function renderSettings(params={}) {
   const c = LANG[APP.language].common
   const isAdmin = isTenantAdmin()
   const rp = APP.language==='bm' ? {
-    title:'Kebenaran Peranan', note:'Peranan owner dan admin sentiasa ada akses penuh. Tetapkan modul untuk peranan lain di bawah.',
+    title:'Kebenaran Peranan', note:'Peranan owner dan admin sentiasa ada akses penuh. Tetapkan modul untuk peranan lain di bawah. Halaman ini hanya set modul setiap peranan — untuk tukar peranan staf, pergi Admin → Pasukan, pilih peranan dan tekan Simpan.',
     newRole:'Nama peranan baru (cth: staff)', addRole:'Tambah Peranan', noRoles:'Tiada peranan custom lagi.',
     exists:'Peranan ni sentiasa ada akses penuh, tak perlu tambah.', saved:'Kebenaran peranan disimpan!'
   } : {
-    title:'Role Permissions', note:'Owner and admin always have full access. Set modules for other roles below.',
+    title:'Role Permissions', note:'Owner and admin always have full access. Set modules for other roles below. This page only sets modules per role — to change a staff member\'s role, go to Admin → Team, pick the role and press Save.',
     newRole:'New role name (e.g. staff)', addRole:'Add Role', noRoles:'No custom roles yet.',
     exists:'This role already has full access by default.', saved:'Role permissions saved!'
   }
