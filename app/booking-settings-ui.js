@@ -1,7 +1,7 @@
 /* Rebuild Public booking settings: session/event, hours, weekdays, list */
 (function () {
   function bkSettingsBox() {
-    return document.getElementById('stg-booking') || document.getElementById('bk-settings-box');
+    return document.getElementById('bk-settings-box') || document.getElementById('stg-booking');
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {

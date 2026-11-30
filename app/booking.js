@@ -248,14 +248,13 @@
   }
   async function injectSettings() {
     if (location.hash.indexOf('settings') < 0 || document.getElementById('bk-settings-box')) return;
-    var wrap = document.getElementById('role-perms-wrap');
-    if (!wrap) return;
+    var host = document.getElementById('stg-booking');
+    if (!host) return;
     var isBm = APP.language === 'bm';
     var box = document.createElement('div');
     box.id = 'bk-settings-box';
-    box.style.cssText = 'border:1px solid var(--border);border-radius:10px;padding:14px;margin:16px 0';
     box.innerHTML = '<strong>' + (isBm ? 'Booking awam' : 'Public booking') + '</strong><div style="font-size:12px;color:var(--text-3);margin:6px 0 10px">' + (isBm ? 'Link customer pilih slot & tempah.' : 'Customer picks a slot and books.') + '</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="bk-svc-name" class="form-input" placeholder="Service / event" style="min-width:160px"><input id="bk-svc-price" class="form-input" type="number" step="0.01" placeholder="RM" style="width:100px"><input id="bk-svc-mins" class="form-input" type="number" value="60" style="width:80px"><button type="button" class="btn btn-outline btn-sm" id="bk-svc-add">Add service</button><button type="button" class="btn btn-primary btn-sm" id="bk-link-btn">Copy public link</button></div><div id="bk-svc-msg" style="font-size:12px;margin-top:8px"></div>';
-    wrap.parentNode.insertBefore(box, wrap);
+    host.appendChild(box);
     document.getElementById('bk-link-btn').onclick = async function () {
       var tok = await ensureToken(); var msg = document.getElementById('bk-svc-msg');
       if (!tok) { msg.textContent = 'Run booking SQL first.'; return; }

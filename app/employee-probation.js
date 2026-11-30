@@ -276,16 +276,14 @@
 
   function settingsBox() {
     if (location.hash.indexOf('settings') < 0 || document.getElementById('prb-set-box')) return;
-    var wrap = document.getElementById('bk-settings-box') || document.getElementById('role-perms-wrap');
-    if (!wrap) return;
+    var host = document.getElementById('stg-probation-body') || document.getElementById('stg-probation');
+    if (!host) return;
     var box = document.createElement('div');
     box.id = 'prb-set-box';
-    box.style.cssText = 'border:1px solid var(--border);border-radius:10px;padding:12px;margin:12px 0';
     var on = !!(APP.tenant && APP.tenant.config && APP.tenant.config.probation_notify_employee);
-    box.innerHTML = '<strong>' + (isBm() ? 'Peringatan percubaan' : 'Probation reminders') + '</strong>' +
-      '<label style="display:block;margin-top:8px;font-size:13px"><input type="checkbox" id="prb-notify-emp" ' + (on ? 'checked' : '') + '> ' +
+    box.innerHTML = '<label style="display:block;font-size:13px"><input type="checkbox" id="prb-notify-emp" ' + (on ? 'checked' : '') + '> ' +
       (isBm() ? 'Maklumkan pekerja terus' : 'Also notify the employee directly') + '</label>';
-    wrap.parentNode.insertBefore(box, wrap.nextSibling);
+    host.appendChild(box);
     document.getElementById('prb-notify-emp').onchange = async function () {
       var cfg = Object.assign({}, (APP.tenant && APP.tenant.config) || {});
       cfg.probation_notify_employee = this.checked;
