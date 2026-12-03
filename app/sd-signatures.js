@@ -353,18 +353,31 @@
   }
 
   /* ---------- print grid (images as data URLs, so print never waits on the network) ---------- */
+  /* Which slots print: only SIGNED ones when anything is signed (no empty boxes); else only slots with a typed name;
+     same person in several slots prints once with combined roles ("First Approval & Second Approval"). */
   function printHtml() {
     if (!S.ready) return '';
     var cells = R.map(function (x) {
       var g = S.sigs[x.r], nm = g ? g.signer_name : String(($('sig-input-' + x.k) || {}).value || '').trim();
-      return { x: x, g: g, nm: nm, img: g && S.imgs[g.storage_path] };
+      return { label: lbl(x), g: g, nm: String(nm || '').trim(), img: g && S.imgs[g.storage_path], date: g ? dmy(g.signed_at) : '' };
     });
-    if (!cells.some(function (c) { return c.nm || c.g; })) return '';
-    return '<div class="sdm-p-sgrid">' + cells.map(function (c) {
+    var shown = cells.filter(function (c) { return c.g; });
+    if (!shown.length) shown = cells.filter(function (c) { return c.nm; });
+    if (!shown.length) return '';
+    var out = [], seen = {};
+    shown.forEach(function (c) {
+      var k = c.nm.replace(/\s+/g, ' ').toLowerCase();
+      var o = k ? seen[k] : null;
+      if (!o) { o = { labels: [c.label], dates: c.date ? [c.date] : [], nm: c.nm, img: c.img }; if (k) seen[k] = o; out.push(o); return; }
+      if (o.labels.indexOf(c.label) < 0) o.labels.push(c.label);
+      if (c.date && o.dates.indexOf(c.date) < 0) o.dates.push(c.date);
+      if (!o.img && c.img) o.img = c.img;
+    });
+    return '<div class="sdm-p-sgrid" style="grid-template-columns:repeat(' + out.length + ',minmax(0,1fr))">' + out.map(function (c) {
       return '<div class="sdm-p-sg"><div class="sdm-p-sgi">' + (c.img ? '<img alt="" src="' + c.img + '">' : '') + '</div>' +
         '<div class="sdm-p-sgl"></div><div class="sdm-p-sgn">' + esc(c.nm || '\u00a0') + '</div>' +
-        '<div class="sdm-p-sgr">' + esc(lbl(c.x)) + '</div>' +
-        '<div class="sdm-p-sgd">' + esc(c.g ? L('Date', 'Tarikh') + ': ' + dmy(c.g.signed_at) : L('Date', 'Tarikh') + ': ') + '</div></div>';
+        '<div class="sdm-p-sgr">' + esc(c.labels.join(' & ')) + '</div>' +
+        '<div class="sdm-p-sgd">' + esc(L('Date', 'Tarikh') + ': ' + c.dates.join(' / ')) + '</div></div>';
     }).join('') + '</div>';
   }
 
