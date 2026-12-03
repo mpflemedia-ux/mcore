@@ -104,6 +104,8 @@
   }
   window._dbRenderTopSalesPerson = async function () {
     wrapInsight();
+    if (APP.currentPage && APP.currentPage !== 'dashboard') return;
+    if (window._dbTopSpBusy) return;
     var isBm = APP.language === 'bm';
     var canvas = document.getElementById('db-topsp-chart');
     var fallback = document.getElementById('db-topsp-fallback');
@@ -115,6 +117,8 @@
       if (fallback) fallback.style.display = 'block';
       return;
     }
+    window._dbTopSpBusy = true;
+    try {
     var now = new Date();
     var curMonth = now.getMonth() + 1, curYear = now.getFullYear();
     var prevMonth = curMonth === 1 ? 12 : curMonth - 1;
@@ -138,17 +142,17 @@
     } catch (e3) {}
     var salesCur = await salesByEmp(curR.from, curR.to);
     var salesPrev = await salesByEmp(prevR.from, prevR.to);
-    var rows = await Promise.all(emps.map(async function (e) {
-      var comm = 0;
-      try {
-        if (typeof _scCommissionTotal === 'function') {
-          var r = await _scCommissionTotal(e.id, curMonth, curYear, 'earned');
-          comm = Number(r && r.total || 0);
-        }
-      } catch (e4) {}
+    var commById = {};
+    try {
+      if (typeof _scCommissionTotalsMap === 'function') {
+        commById = await _scCommissionTotalsMap(curMonth, curYear, 'earned', emps.map(function (e) { return e.id; })) || {};
+      }
+    } catch (e4) {}
+    var rows = emps.map(function (e) {
+      var comm = Number(commById[e.id] && commById[e.id].total || 0);
       var meta = extra[e.id] || e;
       return { id: e.id, name: dispName(meta), sales: Number(salesCur[e.id] || 0), comm: comm };
-    }));
+    });
     var curRanked = rows.filter(function (r) { return r.sales > 0 || r.comm > 0; }).sort(function (a, b) {
       if (b.sales !== a.sales) return b.sales - a.sales;
       return b.comm - a.comm;
@@ -232,6 +236,9 @@
       }
     });
     wrapInsight();
+    } finally {
+      window._dbTopSpBusy = false;
+    }
   };
   wrapInsight();
   setTimeout(wrapInsight, 400);

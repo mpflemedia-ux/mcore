@@ -8515,6 +8515,30 @@ function _dbRangeBounds() {
     label: range
   }
 }
+function _dbPickChanged(el) {
+  // Ignore change events fired while we programmatically (re)build or
+  // update #db-pick. loadDashboardData() calls _dbRenderRangePicker() to
+  // sync the chip; some mobile browsers fire `change` on a date/month
+  // input that was just inserted via innerHTML, which used to re-enter
+  // loadDashboardData() in a tight loop and flood sales_commissions.
+  if (window._dbIgnorePickChange) return
+  if (!el) return
+  const range = _dbRange || 'month'
+  if (range === 'day' || range === 'week') {
+    window._dbAnchor = el.value
+    window._dbAnchorMonth = null
+    window._dbAnchorYear = null
+  } else if (range === 'month') {
+    window._dbAnchorMonth = el.value
+    window._dbAnchor = el.value ? (el.value + '-01') : window._dbAnchor
+    window._dbAnchorYear = null
+  } else {
+    window._dbAnchorYear = el.value
+    window._dbAnchor = el.value ? (el.value + '-12-31') : window._dbAnchor
+    window._dbAnchorMonth = null
+  }
+  loadDashboardData()
+}
 function _dbRenderRangePicker() {
   const slot = document.getElementById('db-range-picker-slot')
   if(!slot) return
@@ -8523,24 +8547,49 @@ function _dbRenderRangePicker() {
   const today = (typeof _dbKlYMD === 'function') ? _dbKlYMD() : _dbFmtYMD(new Date())
   const anchor = window._dbAnchor || today
   if(range === 'custom') {
-    // Custom range is picked via the "Filter by Week/Month/Year"-style
-    // popover opened from the db-range-label chip, not this slot.
     slot.innerHTML = ''
-  } else if(range === 'day') {
-    slot.innerHTML = `<input type="date" id="db-pick" value="${anchor}" aria-label="${isBm?'Pilih hari':'Pick day'}" onchange="window._dbAnchor=this.value;window._dbAnchorMonth=null;window._dbAnchorYear=null;loadDashboardData()">`
+    return
+  }
+  let type, value, label, isSelect = false, selectHtml = ''
+  if(range === 'day') {
+    type = 'date'; value = anchor; label = isBm?'Pilih hari':'Pick day'
   } else if(range === 'week') {
-    slot.innerHTML = `<input type="date" id="db-pick" value="${anchor}" aria-label="${isBm?'Pilih tarikh dalam minggu':'Pick date in week'}" onchange="window._dbAnchor=this.value;window._dbAnchorMonth=null;window._dbAnchorYear=null;loadDashboardData()">`
+    type = 'date'; value = anchor; label = isBm?'Pilih tarikh dalam minggu':'Pick date in week'
   } else if(range === 'month') {
-    const ym = window._dbAnchorMonth || anchor.slice(0,7)
-    slot.innerHTML = `<input type="month" id="db-pick" value="${ym}" aria-label="${isBm?'Pilih bulan':'Pick month'}" onchange="window._dbAnchorMonth=this.value;window._dbAnchor=this.value+'-01';window._dbAnchorYear=null;loadDashboardData()">`
+    type = 'month'; value = window._dbAnchorMonth || anchor.slice(0,7); label = isBm?'Pilih bulan':'Pick month'
   } else {
+    isSelect = true
     const y = window._dbAnchorYear || anchor.slice(0,4)
     const cy = new Date().getFullYear()
     let opts = ''
     for(let yy = cy - 5; yy <= cy + 1; yy++) {
       opts += `<option value="${yy}" ${String(yy)===String(y)?'selected':''}>${yy}</option>`
     }
-    slot.innerHTML = `<select id="db-pick" aria-label="${isBm?'Pilih tahun':'Pick year'}" onchange="window._dbAnchorYear=this.value;window._dbAnchor=this.value+'-12-31';window._dbAnchorMonth=null;loadDashboardData()">${opts}</select>`
+    value = String(y)
+    label = isBm?'Pilih tahun':'Pick year'
+    selectHtml = `<select id="db-pick" aria-label="${label}" onchange="_dbPickChanged(this)">${opts}</select>`
+  }
+
+  const existing = document.getElementById('db-pick')
+  const sameInput = !isSelect && existing && existing.tagName === 'INPUT' && existing.type === type
+  const sameSelect = isSelect && existing && existing.tagName === 'SELECT'
+  if (sameInput || sameSelect) {
+    if (String(existing.value || '') !== String(value || '')) {
+      window._dbIgnorePickChange = true
+      try { existing.value = value } finally { window._dbIgnorePickChange = false }
+    }
+    existing.setAttribute('aria-label', label)
+    existing.setAttribute('onchange', '_dbPickChanged(this)')
+    return
+  }
+
+  window._dbIgnorePickChange = true
+  try {
+    slot.innerHTML = isSelect ? selectHtml : `<input type="${type}" id="db-pick" value="${value}" aria-label="${label}" onchange="_dbPickChanged(this)">`
+  } finally {
+    // Some browsers fire `change` asynchronously after insert; keep the
+    // guard up through the next macrotask.
+    setTimeout(function () { window._dbIgnorePickChange = false }, 0)
   }
 }
 function _dbSetRange(r) {
@@ -9687,10 +9736,12 @@ async function _dbRenderTopSalesPerson() {
     }
     if(!emps || !emps.length) { showEmpty(); return }
 
-    const [curRows, prevRows] = await Promise.all([
-      Promise.all(emps.map(async e => { const r = await _scCommissionTotal(e.id, curMonth, curYear, 'earned'); return { id: e.id, name: e.name, total: r.total } })),
-      Promise.all(emps.map(async e => { const r = await _scCommissionTotal(e.id, prevMonth, prevYear, 'earned'); return { id: e.id, name: e.name, total: r.total } })),
+    const [curMap, prevMap] = await Promise.all([
+      _scCommissionTotalsMap(curMonth, curYear, 'earned', emps.map(e => e.id)),
+      _scCommissionTotalsMap(prevMonth, prevYear, 'earned', emps.map(e => e.id)),
     ])
+    const curRows = emps.map(e => ({ id: e.id, name: e.name, total: (curMap[e.id] && curMap[e.id].total) || 0 }))
+    const prevRows = emps.map(e => ({ id: e.id, name: e.name, total: (prevMap[e.id] && prevMap[e.id].total) || 0 }))
     const curRanked = curRows.filter(r => r.total > 0).sort((a, b) => b.total - a.total)
     if(!curRanked.length) { showEmpty(); return }
     if(fallback) { fallback.style.display = 'none'; fallback.textContent = '' }
@@ -32135,6 +32186,7 @@ async function _commissionCaptureForSale(sourceType, sourceId) {
     if(error) { console.error('_commissionCaptureForSale insert', error); return }
 
     try { await _checkAchievements(salesPersonId, earned_month, earned_year) } catch(e) { console.error('_checkAchievements', e) }
+    try { if (typeof _scCommCacheClear === 'function') _scCommCacheClear() } catch(e) {}
   } catch(e) {
     console.error('_commissionCaptureForSale', e)
   }
@@ -32180,6 +32232,24 @@ function _scBadgeLabel(key, isBm) {
   return labels[key] || key
 }
 
+function _scCommCacheKey(personId, month, year, periodField, tenantId) {
+  return String(tenantId||'') + '|' + periodField + '|' + year + '|' + month + '|' + String(personId||'')
+}
+function _scCommCacheClear() {
+  window._scCommCache = { map: {} }
+}
+function _scCommCacheGet(key) {
+  const cache = window._scCommCache || (window._scCommCache = { map: {} })
+  const hit = cache.map[key]
+  if (hit && (Date.now() - hit.t) < 30000) return hit.val
+  return null
+}
+function _scCommCacheSet(key, val) {
+  const cache = window._scCommCache || (window._scCommCache = { map: {} })
+  cache.map[key] = { t: Date.now(), val }
+  return val
+}
+
 /** Sums this sales person's confirmed commission for a given payout period. */
 // periodField: 'payout' (default — Salary Disbursement, "money hits this
 // payslip period") or 'earned' (Leaderboard/Achievements — "sales activity
@@ -32187,16 +32257,58 @@ function _scBadgeLabel(key, isBm) {
 // its own payout period since capture always books to payout = earned+1).
 async function _scCommissionTotal(salesPersonId, month, year, periodField) {
   periodField = periodField === 'earned' ? 'earned' : 'payout'
+  const tid = APP.tenant && APP.tenant.id
+  if (!tid || tid === 'null' || !salesPersonId) return { total: 0, count: 0, saleCount: 0 }
+  const key = _scCommCacheKey(salesPersonId, month, year, periodField, tid)
+  const cached = _scCommCacheGet(key)
+  if (cached) return cached
   const { data } = await sb.from('sales_commissions')
     .select('commission_amount,source_type,source_id')
-    .eq('tenant_id', APP.tenant.id).eq('sales_person_id', salesPersonId)
+    .eq('tenant_id', tid).eq('sales_person_id', salesPersonId)
     .eq(periodField+'_month', month).eq(periodField+'_year', year).eq('status', 'confirmed').is('deleted_at', null)
   const rows = data || []
   // saleCount = distinct sales (invoices/POS transactions), not commission
   // rows — a single multi-line invoice produces multiple rows (one per
   // line item) that must still count as ONE sale for "first sale" purposes.
   const saleCount = new Set(rows.map(r => r.source_type + ':' + r.source_id)).size
-  return { total: rows.reduce((s,r)=>s+Number(r.commission_amount||0),0), count: rows.length, saleCount }
+  return _scCommCacheSet(key, { total: rows.reduce((s,r)=>s+Number(r.commission_amount||0),0), count: rows.length, saleCount })
+}
+
+/** One query for many sales people (dashboard Top Sales + Leaderboard). */
+async function _scCommissionTotalsMap(month, year, periodField, personIds) {
+  periodField = periodField === 'earned' ? 'earned' : 'payout'
+  const tid = APP.tenant && APP.tenant.id
+  const ids = (personIds || []).filter(Boolean)
+  const out = {}
+  ids.forEach(id => { out[id] = { total: 0, count: 0, saleCount: 0 } })
+  if (!tid || tid === 'null' || !ids.length) return out
+  const missing = []
+  ids.forEach(id => {
+    const cached = _scCommCacheGet(_scCommCacheKey(id, month, year, periodField, tid))
+    if (cached) out[id] = cached
+    else missing.push(id)
+  })
+  if (!missing.length) return out
+  const { data } = await sb.from('sales_commissions')
+    .select('sales_person_id,commission_amount,source_type,source_id')
+    .eq('tenant_id', tid)
+    .in('sales_person_id', missing)
+    .eq(periodField+'_month', month).eq(periodField+'_year', year)
+    .eq('status', 'confirmed').is('deleted_at', null)
+  const grouped = {}
+  ;(data || []).forEach(r => {
+    const id = r.sales_person_id
+    if (!grouped[id]) grouped[id] = []
+    grouped[id].push(r)
+  })
+  missing.forEach(id => {
+    const list = grouped[id] || []
+    const saleCount = new Set(list.map(r => r.source_type + ':' + r.source_id)).size
+    const val = { total: list.reduce((s,r)=>s+Number(r.commission_amount||0),0), count: list.length, saleCount }
+    out[id] = val
+    _scCommCacheSet(_scCommCacheKey(id, month, year, periodField, tid), val)
+  })
+  return out
 }
 
 /** Non-blocking — called from _commissionCaptureForSale after a successful insert,
@@ -32722,10 +32834,18 @@ async function _scLoadLeaderboard() {
   if(headerEl) headerEl.textContent = (isBm?'Papan pendahulu':'Leaderboard') + ' — ' + _pdocMonthYearLabel(month, year, isBm)
   const emps = await _scLoadEmployees()
   const tiers = _scTiers()
-  const rows = await Promise.all(emps.map(async e => {
-    const { total, count, saleCount } = await _scCommissionTotal(e.id, month, year, 'earned')
-    return { id: e.id, name: e.name, total, count, saleCount: saleCount != null ? saleCount : count, tier: _scTierForTotal(total, tiers) }
-  }))
+  const totals = (typeof _scCommissionTotalsMap === 'function')
+    ? await _scCommissionTotalsMap(month, year, 'earned', emps.map(e => e.id))
+    : null
+  const rows = totals
+    ? emps.map(e => {
+        const r = totals[e.id] || { total: 0, count: 0, saleCount: 0 }
+        return { id: e.id, name: e.name, total: r.total, count: r.count, saleCount: r.saleCount != null ? r.saleCount : r.count, tier: _scTierForTotal(r.total, tiers) }
+      })
+    : await Promise.all(emps.map(async e => {
+        const { total, count, saleCount } = await _scCommissionTotal(e.id, month, year, 'earned')
+        return { id: e.id, name: e.name, total, count, saleCount: saleCount != null ? saleCount : count, tier: _scTierForTotal(total, tiers) }
+      }))
   window._scLeaderboardRaw = rows.filter(r=>r.total>0)
   _scRenderLeaderboardList()
 }
