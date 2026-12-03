@@ -75,9 +75,26 @@
         p.remove(); if (NV.same(t.dataset.t, NV.tid())) return;
         window._enterSupportTenant(t.dataset.t);
       };
-      if (cache) draw();
-      else Promise.resolve().then(function () { return sb.from('tenants').select('id,name,code').is('deleted_at', null).order('name').limit(200); })
-        .then(function (r) { cache = (r && r.data) || []; draw(); }, function () { cache = []; draw(); });
+      /* never leave the list on "Loading…": 8s timeout + error state with Retry; failures are NOT cached (a transient
+         auth/API hiccup used to cache [] -> "No tenants" until reload, or hang on "Loading…" if the request never settled) */
+      var fail = function () {
+        if (!p.isConnected) return;
+        tl.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--text-2)">' + esc(L('Could not load tenants.', 'Tidak dapat memuatkan tenant.')) +
+          ' <button type="button" data-retry="1" style="display:inline;width:auto;padding:2px 8px;margin-left:4px">' + esc(L('Retry', 'Cuba lagi')) + '</button></div>';
+      };
+      var load = function () {
+        tl.innerHTML = '<div style="padding:10px;font-size:12px;color:var(--text-2)">' + esc(L('Loading…', 'Memuat…')) + '</div>';
+        var done = false, tm = setTimeout(function () { if (!done) { done = true; fail(); } }, 8000);
+        Promise.resolve().then(function () { return sb.from('tenants').select('id,name,code').is('deleted_at', null).order('name').limit(200); })
+          .then(function (r) {
+            if (done) return; done = true; clearTimeout(tm);
+            if (!r || r.error || !Array.isArray(r.data)) return fail();
+            cache = r.data; try { draw(); } catch (e) { fail(); }
+          }, function () { if (done) return; done = true; clearTimeout(tm); fail(); });
+      };
+      var oc = p.onclick;
+      p.onclick = function (ev) { if (ev.target.closest && ev.target.closest('[data-retry]')) { ev.stopPropagation(); return load(); } return oc.call(this, ev); };
+      if (cache) draw(); else load();
       setTimeout(function () { inp.focus(); }, 30);
     };
   };
