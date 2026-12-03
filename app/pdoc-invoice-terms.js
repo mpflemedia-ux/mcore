@@ -39,16 +39,25 @@ function paint(){
     }
   });
 }
+function tid(){
+  try { if (typeof getTenantId === 'function') return getTenantId(); } catch(e) {}
+  try { var id = window.APP && APP.tenant && APP.tenant.id; return id || null; } catch(e) { return null; }
+}
+var loadedFor='';
 async function hydrate(){
-  cached=cached||fromApp();
-  if(cached){ paint(); return; }
-  if(!window.sb||!window.APP||!APP.tenant) return;
+  var id=tid();
+  if(id && loadedFor===id){ paint(); return; }
+  if(!id){ if(loadedFor){ cached=''; loadedFor=''; } paint(); return; }
+  cached=fromApp();
+  if(cached){ loadedFor=id; paint(); return; }
+  if(!window.sb){ paint(); return; }
   try{
-    var r=await sb.from('tenants').select('config').eq('id',APP.tenant.id).maybeSingle();
+    var r=await sb.from('tenants').select('config').eq('id',id).maybeSingle();
     var cfg=(r.data&&r.data.config)||{};
     if(typeof cfg==='string'){ try{cfg=JSON.parse(cfg)}catch(e){cfg={}} }
     cached=String((cfg.company_profile&&cfg.company_profile.invoice_terms)||'').trim();
   }catch(e){}
+  loadedFor=id;
   paint();
 }
 hydrate();

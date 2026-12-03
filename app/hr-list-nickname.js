@@ -2,10 +2,11 @@
 (function () {
   async function apply() {
     var wrap = document.getElementById('emp-list-wrap');
-    if (!wrap || !window.sb || !APP.tenant) return;
+    var id = (typeof getTenantId === 'function' && getTenantId()) || (APP && APP.tenant && APP.tenant.id);
+    if (!wrap || !window.sb || !id) return;
     var rows = wrap.querySelectorAll('tbody tr');
     if (!rows.length) return;
-    var q = await sb.from('employees').select('id,name,nickname,deleted_at').eq('tenant_id', APP.tenant.id);
+    var q = await sb.from('employees').select('id,name,nickname,deleted_at').eq('tenant_id', id);
     var map = {};
     (q.data || []).forEach(function (e) { map[e.id] = e; });
     rows.forEach(function (tr) {

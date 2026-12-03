@@ -48,7 +48,7 @@
     cell.textContent = isBm() ? 'Memuatkan...' : 'Loading...';
     detail.appendChild(cell);
     tr.parentNode.insertBefore(detail, tr.nextSibling);
-    if (!id && window.sb && APP.tenant) {
+    if (!id && window.sb && APP.tenant && APP.tenant.id) {
       var name = norm(tr.children[0] && tr.children[0].textContent);
       var qn = await sb.from('employees').select('id,name,nickname').eq('tenant_id', APP.tenant.id).is('deleted_at', null);
       var emp = (qn.data || []).find(function (e) {

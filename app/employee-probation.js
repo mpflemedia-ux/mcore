@@ -24,11 +24,16 @@
     d.setMonth(d.getMonth() + Number(emp.probation_months || 6));
     return d.toISOString().slice(0, 10);
   }
+  function tid() {
+    try { if (typeof getTenantId === 'function') return getTenantId(); } catch (e) {}
+    try { return (APP && APP.tenant && APP.tenant.id) || null; } catch (e) { return null; }
+  }
   async function myEmployee() {
-    if (!window.sb || !APP.tenant || !APP.user) return null;
+    var id = tid();
+    if (!window.sb || !id || !APP.user) return null;
     var email = APP.user.email || APP.user.user_metadata && APP.user.user_metadata.email;
     if (!email) return null;
-    var q = await sb.from('employees').select('*').eq('tenant_id', APP.tenant.id).ilike('email', email).limit(1);
+    var q = await sb.from('employees').select('*').eq('tenant_id', id).ilike('email', email).limit(1);
     return (q.data && q.data[0]) || null;
   }
   window._probationMyEmp = myEmployee;
@@ -254,7 +259,6 @@
       return ok;
     };
     window.canAccess._prb = true;
-    myEmployee().then(function (e) { window._prbCachedEmp = e; });
   }
   function wrapCommission() {
     var orig = window._commissionCaptureForSale;
@@ -302,10 +306,16 @@
     };
     window.renderEmployeeForm._prb = true;
   }
+  var _prbTriedFor = '';
   function boot() {
     wrapLeave(); wrapExp(); wrapAccess(); wrapCommission(); settingsBox();
     cleanupDupPrbBoxes();
     injectForm();
+    var id = tid();
+    if (id && _prbTriedFor !== id) {
+      _prbTriedFor = id;
+      myEmployee().then(function (e) { window._prbCachedEmp = e; });
+    }
   }
   setInterval(boot, 1500);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

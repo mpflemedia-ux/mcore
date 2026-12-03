@@ -21,13 +21,14 @@
   }
   function uuid(id) { return /^[0-9a-f-]{36}$/i.test(String(id || '')) ? String(id) : null; }
   function claimFor(bkId, invId) {
-    if (!window.sb || !APP.tenant || !bkId) return Promise.resolve(null);
+    var id = tid();
+    if (!window.sb || !id || !bkId) return Promise.resolve(null);
     var p = invId ? Promise.resolve(invId)
-      : sb.from('bookings').select('invoice_id').eq('id', bkId).eq('tenant_id', APP.tenant.id).maybeSingle()
+      : sb.from('bookings').select('invoice_id').eq('id', bkId).eq('tenant_id', id).maybeSingle()
         .then(function (r) { return r.data && r.data.invoice_id; }, function () { return null; });
     return p.then(function (iid) {
       if (!iid) return null;
-      return sb.from('payment_claims').select('id').eq('tenant_id', APP.tenant.id).eq('invoice_id', iid)
+      return sb.from('payment_claims').select('id').eq('tenant_id', id).eq('invoice_id', iid)
         .eq('status', 'pending').is('deleted_at', null).order('created_at', { ascending: false }).limit(1)
         .then(function (r) { return (r.data && r.data[0] && r.data[0].id) || null; }, function () { return null; });
     });
@@ -75,12 +76,13 @@
   }
   var ntTries = 0; (function go() { if (!wrapNT() && ++ntTries < 40) setTimeout(go, 250); })();
   async function bumpBadge() {
-    if (!window.sb || !APP.tenant) return;
+    var id = tid();
+    if (!window.sb || !id) return;
     // one badge writer: when bell v2 is on, the bell recomputes (hold bookings already land as rows via insertBell)
     if (window.NT && NT.on && typeof NT.refresh === 'function') return NT.refresh();
     var since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
     var q = await sb.from('bookings').select('id', { count: 'exact', head: true })
-      .eq('tenant_id', APP.tenant.id)
+      .eq('tenant_id', id)
       .in('status', ['hold', 'pending_payment'])
       .gte('created_at', since);
     var n = q.count || 0;
@@ -136,8 +138,9 @@
       if (!silent && typeof loadNotifications === 'function') try { loadNotifications(); } catch (e) {}
       bumpBadge();
     }
-    if (!window.sb || !APP.tenant) return fire();
-    sb.from('pay_settings').select('bk_n_new').eq('tenant_id', APP.tenant.id).maybeSingle().then(function (r) {
+    var id = tid();
+    if (!window.sb || !id) return fire();
+    sb.from('pay_settings').select('bk_n_new').eq('tenant_id', id).maybeSingle().then(function (r) {
       if (r.data && r.data.bk_n_new === false) return;
       fire();
     }, function () { fire(); });
@@ -160,18 +163,22 @@
       bar.remove();
     };
   }
+  function tid() {
+    try { if (typeof getTenantId === 'function') return getTenantId(); } catch (e) {}
+    try { return (APP && APP.tenant && APP.tenant.id) || null; } catch (e) { return null; }
+  }
   function catchUpNew() {
-    var NT = window.NT;
-    if (!window.sb || !APP.tenant || !NT || !NT.uid || !NT.uid()) return;
+    var NT = window.NT, id = tid();
+    if (!window.sb || !id || !NT || !NT.uid || !NT.uid()) return;
     var since = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
     sb.from('bookings').select('id,customer_name,starts_at,invoice_id,created_at,status')
-      .eq('tenant_id', APP.tenant.id).in('status', ['hold', 'pending_payment'])
+      .eq('tenant_id', id).in('status', ['hold', 'pending_payment'])
       .gte('created_at', since).order('created_at', { ascending: false }).limit(15)
       .then(function (r) {
         (r.data || []).forEach(function (b) {
-          var id = uuid(b.id); if (!id) return;
-          sb.from('notifications').select('id').eq('tenant_id', APP.tenant.id).eq('user_id', NT.uid())
-            .eq('ref_table', 'bookings').eq('ref_id', id).limit(1)
+          var bid = uuid(b.id); if (!bid) return;
+          sb.from('notifications').select('id').eq('tenant_id', id).eq('user_id', NT.uid())
+            .eq('ref_table', 'bookings').eq('ref_id', bid).limit(1)
             .then(function (n) {
               if (n.data && n.data.length) return;
               handleNewBooking(b, true);
@@ -180,28 +187,28 @@
       }, function () {});
   }
   function catchUpClaims() {
-    var NT = window.NT;
-    if (!window.sb || !APP.tenant || !NT || !NT.uid || !NT.uid()) return;
-    sb.from('pay_settings').select('bk_n_receipt,bk_n_who').eq('tenant_id', APP.tenant.id).maybeSingle().then(function (ps) {
+    var NT = window.NT, id = tid();
+    if (!window.sb || !id || !NT || !NT.uid || !NT.uid()) return;
+    sb.from('pay_settings').select('bk_n_receipt,bk_n_who').eq('tenant_id', id).maybeSingle().then(function (ps) {
       if (ps.data && ps.data.bk_n_receipt === false) return;
       var who = (ps.data && ps.data.bk_n_who) || 'owner_admin';
-      sb.from('payment_claims').select('id,invoice_id,amount').eq('tenant_id', APP.tenant.id)
+      sb.from('payment_claims').select('id,invoice_id,amount').eq('tenant_id', id)
         .eq('status', 'pending').is('notified_at', null).is('deleted_at', null).limit(8)
         .then(function (r) {
           (r.data || []).forEach(function (c) {
-            sb.from('bookings').select('id,quote_ref,customer_name').eq('tenant_id', APP.tenant.id).eq('invoice_id', c.invoice_id).limit(1)
+            sb.from('bookings').select('id,quote_ref,customer_name').eq('tenant_id', id).eq('invoice_id', c.invoice_id).limit(1)
               .then(function (b) {
                 var bk = (b.data || [])[0]; if (!bk) return;
                 sb.from('payment_claims').update({ notified_at: new Date().toISOString() }).eq('id', c.id).is('notified_at', null).select('id')
                   .then(function (u) {
                     if (!u.data || !u.data.length) return;
                     var roles = who === 'owner' ? ['owner'] : ['owner', 'admin'];
-                    sb.from('user_profiles').select('id,role,language').eq('tenant_id', APP.tenant.id)
+                    sb.from('user_profiles').select('id,role,language').eq('tenant_id', id)
                       .then(function (ur) {
                         var rows = (ur.data || []).filter(function (x) { return roles.indexOf(String(x.role || '').toLowerCase()) >= 0; }).map(function (x) {
                           var bm = x.language === 'bm';
                           return {
-                            tenant_id: APP.tenant.id, user_id: x.id, actor_id: null,
+                            tenant_id: id, user_id: x.id, actor_id: null,
                             title: (bm ? 'Resit bayaran tempahan untuk disemak' : 'Booking payment receipt to review').slice(0, 200),
                             body: ([bk.quote_ref, bk.customer_name, 'RM ' + (Number(c.amount) || 0).toFixed(2)].filter(Boolean).join(' · ')).slice(0, 500),
                             category: 'sales', kind: 'action', type: 'sales.booking_receipt', priority: 2,
@@ -217,32 +224,39 @@
         }, function () {});
     }, function () {});
   }
+  var ivStarted = false;
   function watchNewBookings() {
-    if (!window.sb || !APP.tenant || window._bkRealtimeOn) return;
-    window._bkRealtimeOn = true;
-    try {
-      sb.channel('bookings-' + APP.tenant.id)
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'bookings',
-          filter: 'tenant_id=eq.' + APP.tenant.id
-        }, function (payload) {
-          handleNewBooking(payload && payload.new);
-        })
-        .subscribe();
-    } catch (e) {
-      window._bkRealtimeOn = false;
+    var id = tid();
+    if (!window.sb || !id) return;
+    if (window._bkRealtimeOn !== id) {
+      window._bkRealtimeOn = id;
+      try {
+        sb.channel('bookings-' + id)
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'bookings',
+            filter: 'tenant_id=eq.' + id
+          }, function (payload) {
+            handleNewBooking(payload && payload.new);
+          })
+          .subscribe();
+      } catch (e) {
+        window._bkRealtimeOn = false;
+      }
+      banner();
+      bumpBadge();
     }
-    banner();
-    bumpBadge();
     catchUpNew();
     catchUpClaims();
-    setInterval(catchUpNew, 90000);
-    setInterval(catchUpClaims, 45000);
+    if (!ivStarted) {
+      ivStarted = true;
+      setInterval(catchUpNew, 90000);
+      setInterval(catchUpClaims, 45000);
+    }
   }
   function boot() {
-    if (APP && APP.tenant) watchNewBookings();
+    if (tid()) watchNewBookings();
   }
   setInterval(boot, 1500);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
