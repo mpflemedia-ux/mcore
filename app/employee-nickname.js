@@ -178,9 +178,9 @@
       relabelPeople(rows);
       relabelTracker(rows);
       relabelAttendanceLog(rows);
-      if (typeof window._dbRenderTopSalesPerson === 'function') {
-        await window._dbRenderTopSalesPerson();
-      }
+      // Do not re-render Top Sales here: that issued one sales_commissions
+      // query per employee and amplified the dashboard date-picker loop.
+      // Nickname already flows through dash-topsp-sales.js / _scLoadEmployees.
     } catch (e) { console.warn('nickname apply', e); }
   }
   function wrapDash() {
