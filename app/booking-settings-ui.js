@@ -49,7 +49,7 @@
   }
   async function loadPickStaff() {
     var inp = document.getElementById('bk-pick-staff');
-    if (!inp || !window.sb || !APP.tenant) return;
+    if (!inp || !window.sb || !APP.tenant || !APP.tenant.id) return;
     var on = false;
     try {
       var q = await sb.from('tenants').select('config').eq('id', APP.tenant.id).maybeSingle();
@@ -203,7 +203,7 @@
     };
     async function loadHold() {
       var inp = document.getElementById('bk-hold-mins');
-      if (!inp || !window.sb || !APP.tenant) return;
+      if (!inp || !window.sb || !APP.tenant || !APP.tenant.id) return;
       var mins = 30;
       try {
         var q = await sb.from('tenants').select('config').eq('id', APP.tenant.id).maybeSingle();

@@ -4,9 +4,10 @@
     return n || String((e && e.name) || '').trim();
   }
   async function rows() {
-    if (!window.sb || !APP || !APP.tenant) return [];
+    var id = (typeof getTenantId === 'function' && getTenantId()) || (APP && APP.tenant && APP.tenant.id);
+    if (!window.sb || !id) return [];
     var r = await sb.from('employees').select('id,name,nickname')
-      .eq('tenant_id', APP.tenant.id).is('deleted_at', null).limit(400);
+      .eq('tenant_id', id).is('deleted_at', null).limit(400);
     return r.data || [];
   }
   function patchCtx(list) {
