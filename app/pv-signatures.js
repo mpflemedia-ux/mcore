@@ -54,8 +54,29 @@
     await P.loadImgs(sigs);
     return X.ROLES.map(function (x) { var g = sigs[x.r]; return { role: x.r, label: X.roleLabel(x.r), name: g ? g.signer_name : '', date: g ? X.dmy(g.signed_at) : '', img: g ? IMG[g.storage_path] || '' : '' }; });
   };
-  /* Print/PDF slots: use signed name, else typed prepared_by / checked_by / first_approved_by / approved_by.
-     If any slot has a name or signature, hide the empty ones. If none do, keep required blank lines for wet-ink. */
+  /* Print/PDF slots. Name = signed name, else typed prepared_by / checked_by / first_approved_by / approved_by.
+     Which slots print:
+       1. any slot actually SIGNED (signature image or signed date) -> only the signed slots (no empty/unsigned boxes);
+       2. nothing signed yet but names typed                        -> only the slots that have a name;
+       3. nothing at all                                            -> the required blank lines for wet-ink.
+     Then the same person is never printed twice: slots with the same name merge into ONE slot with combined roles
+     ("First Approval & Second Approval"), keeping the signature image / date of whichever slot has them. */
+  P.mergeSameName = function (cells) {
+    var out = [], seen = {};
+    cells.forEach(function (c) {
+      var k = String(c.name || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (!k) { out.push(c); return; }
+      var o = seen[k];
+      if (!o) { o = seen[k] = Object.assign({}, c, { _labels: [c.label], _dates: c.date ? [c.date] : [] }); out.push(o); return; }
+      if (o._labels.indexOf(c.label) < 0) o._labels.push(c.label);
+      if (c.date && o._dates.indexOf(c.date) < 0) o._dates.push(c.date);
+      if (!o.img && c.img) o.img = c.img;
+    });
+    out.forEach(function (o) {
+      if (o._labels) { o.label = o._labels.join(' & '); o.date = o._dates.join(' / '); delete o._labels; delete o._dates; }
+    });
+    return out;
+  };
   P.printSlots = async function (kind, id, doc, amount) {
     var cells = await P.images(kind, id);
     var col = { prepared: 'prepared_by', checked: 'checked_by', first: 'first_approved_by', second: 'approved_by' };
@@ -69,8 +90,10 @@
       }
       c.name = n;
     });
-    var filled = cells.filter(function (c) { return !!(c.name || c.img); });
-    if (filled.length) return filled;
+    var signed = cells.filter(function (c) { return !!(c.img || c.date); });
+    if (signed.length) return P.mergeSameName(signed);
+    var named = cells.filter(function (c) { return !!c.name; });
+    if (named.length) return P.mergeSameName(named);
     var req = X.ROLES.map(function (r) { return r.r; });
     try { req = X.requiredRoles(await X.settings(), amount); } catch (e) {}
     return cells.filter(function (c) { return req.indexOf(c.role) >= 0; });
