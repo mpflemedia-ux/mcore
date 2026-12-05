@@ -4236,9 +4236,12 @@ function closeBarcodeScanner() {
 // ever used for the NEW record being created — never renumbers existing rows.
 async function _genFallbackRefNo(table, column, prefix) {
   try {
-    const {data} = await sb.from(table).select(column)
+    // Newest 1000 first (PostgREST returns at most 1000 rows; unordered it would return the oldest and stall the max)
+    let {data, error} = await sb.from(table).select(column)
       .eq('tenant_id', APP.tenant.id)
       .ilike(column, `${prefix}-%`)
+      .order('created_at', {ascending:false}).limit(1000)
+    if(error) ({data} = await sb.from(table).select(column).eq('tenant_id', APP.tenant.id).ilike(column, `${prefix}-%`))
     let maxNum = 0
     const re = new RegExp(`^${prefix}-(\\d+)$`)
     if(data) {
@@ -4251,6 +4254,41 @@ async function _genFallbackRefNo(table, column, prefix) {
   } catch(e) {
     console.error('_genFallbackRefNo error:', e)
     return `${prefix}-${Date.now()}`
+  }
+}
+
+// Document numbers: _genFallbackRefNo (PREFIX-0001, max+1 per tenant) is the numbering every tenant uses — the
+// next_ref_no RPC is not called (different signature + format). _refNoInsert inserts with a generated number and,
+// when that number was taken in the meantime (23505 on the number's unique key, e.g. two users saving at once),
+// regenerates and retries up to 3 times, then returns a clear EN/BM error. Happy path = 1 number query + 1 insert.
+function _refIsConflict(err, column) {
+  if(!err || String(err.code) !== '23505') return false
+  const s = ((err.message || '') + ' ' + (err.details || '')).toLowerCase()
+  return s.includes(String(column).toLowerCase())
+}
+function _refBump(ref, prefix) {
+  const m = new RegExp(`^${prefix}-(\\d+)$`).exec(ref || '')
+  return m ? parseInt(m[1], 10) + 1 : 0
+}
+async function _refNoInsert(table, column, prefix, setRef, doInsert) {
+  let ref = await _genFallbackRefNo(table, column, prefix)
+  for(let attempt = 0; ; attempt++) {
+    setRef(ref)
+    const res = await doInsert()
+    const conflict = res && _refIsConflict(res.error, column)
+    if(!conflict) return res
+    if(attempt >= 3) {
+      const isBm = APP.language === 'bm'
+      const msg = isBm
+        ? 'Nombor dokumen bertembung dengan simpanan lain. Sila tekan Simpan sekali lagi.'
+        : 'Document number clashed with another save. Please press Save again.'
+      try { showToast(msg, 'error') } catch(e) {}
+      return { ...res, error: { ...res.error, message: msg } }
+    }
+    // Fresh max+1, but never below the clashing number + 1 (rows hidden by RLS still hold numbers)
+    const fresh = await _genFallbackRefNo(table, column, prefix)
+    const n = Math.max(_refBump(fresh, prefix) - 1, _refBump(ref, prefix))
+    ref = n > 0 ? `${prefix}-${String(n).padStart(4,'0')}` : `${prefix}-${Date.now()}`
   }
 }
 
@@ -16853,10 +16891,9 @@ async function _postJournalEntry({ description, entryDate, entryType, lines, sou
   if(dryRun) {
     return { dryRun: true, description, entryDate, sourceTable, sourceId: sourceId||null, totalDebit, totalCredit, lines }
   }
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'JNL'}).then(r=>r, ()=>({data:null}))
   const entryPayload = {
     tenant_id: APP.tenant.id,
-    ref_no: refData || await _genFallbackRefNo('journal_entries','ref_no','JNL'),
+    ref_no: null,
     entry_date: entryDate || ((typeof _dbTodayYMD === 'function') ? _dbTodayYMD() : _dbFmtYMD(new Date())),
     description,
     entry_type: entryType || 'auto',
@@ -16864,7 +16901,8 @@ async function _postJournalEntry({ description, entryDate, entryType, lines, sou
     source_table: sourceTable || null,
     source_id: sourceId || null,
   }
-  const {data: entry, error: entryErr} = await sb.from('journal_entries').insert(entryPayload).select('id,ref_no').single()
+  const {data: entry, error: entryErr} = await _refNoInsert('journal_entries','ref_no','JNL', r => { entryPayload.ref_no = r },
+    () => sb.from('journal_entries').insert(entryPayload).select('id,ref_no').single())
   if(entryErr) throw entryErr
 
   const linesPayload = lines.map((l,i) => ({
@@ -17379,9 +17417,7 @@ async function _crmSave(id) {
     const res = await sb.from('customers').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
     error = res.error
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'CUST'}).then(r=>r, ()=>({data:null}))
-    payload.code = refData || await _genFallbackRefNo('customers','code','CUST')
-    const res = await sb.from('customers').insert(payload)
+    const res = await _refNoInsert('customers','code','CUST', r => { payload.code = r }, () => sb.from('customers').insert(payload))
     error = res.error
   }
 
@@ -19275,17 +19311,17 @@ async function _faSave() {
     errEl.style.display='block'
     return
   }
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'FA'}).then(r=>r, ()=>({data:null}))
   const payload = {
     tenant_id: APP.tenant.id,
-    asset_no: refData || await _genFallbackRefNo('fixed_assets','asset_no','FA'),
+    asset_no: null,
     name, category: document.getElementById('fa-category').value.trim()||null,
     purchase_date: purchaseDate, purchase_price: Number(cost),
     residual_value: Number(document.getElementById('fa-residual').value||0),
     useful_life_years: Number(usefulLife),
     accumulated_dep: 0, status: 'active'
   }
-  const {data, error} = await sb.from('fixed_assets').insert(payload).select('id').single()
+  const {data, error} = await _refNoInsert('fixed_assets','asset_no','FA', r => { payload.asset_no = r },
+    () => sb.from('fixed_assets').insert(payload).select('id').single())
   if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
   auditLog('create','fixed_assets', data.id)
   showToast(isBm?'Aset disimpan!':'Asset saved!', 'success')
@@ -19474,16 +19510,16 @@ async function _faRunDepreciation() {
 
   const totalAmount = toProcess.reduce((s,p)=>s+p.amount,0)
 
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'JNL'}).then(r=>r, ()=>({data:null}))
   const entryPayload = {
     tenant_id: APP.tenant.id,
-    ref_no: refData || await _genFallbackRefNo('journal_entries','ref_no','JNL'),
+    ref_no: null,
     entry_date: periodEnd,
     description: (isBm?'Susut Nilai Bulanan - ':'Monthly Depreciation - ')+periodStr,
     entry_type: 'depreciation',
     created_by: APP.user.id,
   }
-  const {data: entry, error: entryErr} = await sb.from('journal_entries').insert(entryPayload).select('id,ref_no').single()
+  const {data: entry, error: entryErr} = await _refNoInsert('journal_entries','ref_no','JNL', r => { entryPayload.ref_no = r },
+    () => sb.from('journal_entries').insert(entryPayload).select('id,ref_no').single())
   if(entryErr) {
     btn.disabled = false; btn.innerHTML = '<i class="ti ti-calculator"></i> '+(isBm?'Jalankan':'Run')
     errEl.textContent = 'Error: '+entryErr.message; errEl.style.display='block'
@@ -20190,11 +20226,10 @@ async function _jnlSave(id) {
     oldLines = prev || []
     await sb.from('journal_lines').delete().eq('entry_id', id).eq('tenant_id', APP.tenant.id)
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'JNL'}).then(r=>r, ()=>({data:null}))
-    entryPayload.ref_no = refData || await _genFallbackRefNo('journal_entries','ref_no','JNL')
     entryPayload.entry_type = 'manual'
     entryPayload.created_by = APP.user.id
-    const {data, error} = await sb.from('journal_entries').insert(entryPayload).select('id').single()
+    const {data, error} = await _refNoInsert('journal_entries','ref_no','JNL', r => { entryPayload.ref_no = r },
+      () => sb.from('journal_entries').insert(entryPayload).select('id').single())
     if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     entryId = data.id
   }
@@ -20673,10 +20708,9 @@ async function _expSave(id) {
     const r = await sb.from('expense_claims').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id); error = r.error
   }
   else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'EXP'}).then(r=>r, ()=>({data:null}))
-    payload.ref_no = refData || await _genFallbackRefNo('expense_claims','ref_no','EXP')
     payload.claimed_by = APP.user.id
-    const {data: newClaim, error: insErr} = await sb.from('expense_claims').insert(payload).select('id').single()
+    const {data: newClaim, error: insErr} = await _refNoInsert('expense_claims','ref_no','EXP', r => { payload.ref_no = r },
+      () => sb.from('expense_claims').insert(payload).select('id').single())
     error = insErr
     claimId = newClaim?.id
   }
@@ -25869,13 +25903,12 @@ async function _invSave(id) {
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     await sb.from('invoice_items').delete().eq('invoice_id', id).eq('tenant_id', APP.tenant.id)
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'INV'}).then(r=>r, ()=>({data:null}))
-    payload.ref_no = refData || await _genFallbackRefNo('invoices','ref_no','INV')
     payload.status = 'unpaid'; payload.paid_amt = 0
-    let {data, error} = await trySave(payload, false)
-    if(error && /subtotal|tax_rate|tax_amt|column/i.test(error.message||'')) {
-      ({data, error} = await trySave(stripTax(payload), false))
-    }
+    let {data, error} = await _refNoInsert('invoices','ref_no','INV', r => { payload.ref_no = r }, async () => {
+      let x = await trySave(payload, false)
+      if(x.error && /subtotal|tax_rate|tax_amt|column/i.test(x.error.message||'')) x = await trySave(stripTax(payload), false)
+      return x
+    })
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     invId = data.id
   }
@@ -26310,7 +26343,6 @@ async function _invCloneFromRecurring(src, issueDate) {
   if(itemsErr) throw itemsErr
   const term = _invTermDays(src)
   const due = (() => { const d = new Date(issueDate + 'T00:00:00'); d.setDate(d.getDate() + term); return d.toISOString().slice(0,10) })()
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'INV'}).then(r=>r, ()=>({data:null}))
   const payload = {
     tenant_id: APP.tenant.id,
     customer_id: src.customer_id,
@@ -26329,7 +26361,7 @@ async function _invCloneFromRecurring(src, issueDate) {
     recurring_source_id: src.id,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    ref_no: refData || await _genFallbackRefNo('invoices','ref_no','INV')
+    ref_no: null
   }
   const strip = (p) => {
     const q = {...p}
@@ -26337,10 +26369,11 @@ async function _invCloneFromRecurring(src, issueDate) {
     delete q.recurring_active; delete q.recurring_source_id
     return q
   }
-  let {data, error} = await sb.from('invoices').insert(payload).select('id,ref_no').single()
-  if(error && /column|schema cache|recurring_|subtotal|tax_/i.test(error.message||'')) {
-    ({data, error} = await sb.from('invoices').insert(strip(payload)).select('id,ref_no').single())
-  }
+  let {data, error} = await _refNoInsert('invoices','ref_no','INV', r => { payload.ref_no = r }, async () => {
+    let x = await sb.from('invoices').insert(payload).select('id,ref_no').single()
+    if(x.error && /column|schema cache|recurring_|subtotal|tax_/i.test(x.error.message||'')) x = await sb.from('invoices').insert(strip(payload)).select('id,ref_no').single()
+    return x
+  })
   if(error) throw error
   if(items && items.length) {
     const rows = items.map(it => ({
@@ -26692,14 +26725,13 @@ async function _doCreate(invoiceId, customerId) {
   const btn = document.getElementById('do-create-btn')
   if(btn) btn.disabled = true
   try {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'DO'}).then(r=>r, ()=>({data:null}))
-    const doNo = refData || await _genFallbackRefNo('delivery_orders','do_no','DO')
-
-    const {data, error} = await sb.from('delivery_orders').insert({
+    const doRow = {
       tenant_id: APP.tenant.id, invoice_id: invId, customer_id: custId || null,
-      do_no: doNo, driver_name: driverName||null, vehicle_no: vehicleNo||null,
+      do_no: null, driver_name: driverName||null, vehicle_no: vehicleNo||null,
       delivery_address: address, notes: notes||null, status: 'pending'
-    }).select('id').single()
+    }
+    const {data, error} = await _refNoInsert('delivery_orders','do_no','DO', r => { doRow.do_no = r },
+      () => sb.from('delivery_orders').insert(doRow).select('id').single())
     if(error) { if(errEl){errEl.textContent='Error: '+error.message; errEl.style.display='block'} else showToast(error.message,'error'); return }
 
     // Best-effort: user opted (via the "save this address" checkbox) to
@@ -26743,14 +26775,15 @@ async function _paySave(invoiceId, balance) {
   if(!inv) { errEl.textContent='Invoice not found.'; errEl.style.display='block'; return }
 
   if(window.PAYX&&PAYX.before&&!(await PAYX.before('inv'))) return
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'RCP'}).then(r=>r, ()=>({data:null}))
-  const {data: payment, error} = await sb.from('payments').insert({
-    tenant_id: APP.tenant.id, ref_no: refData || await _genFallbackRefNo('payments','ref_no','RCP'), payment_type: 'receipt',
+  const payRow = {
+    tenant_id: APP.tenant.id, ref_no: null, payment_type: 'receipt',
     customer_id: inv.customer_id, customer_name: inv.customer_name,
     payment_date: document.getElementById('pay-date').value,
     payment_method: document.getElementById('pay-method').value,
     amount, status: 'completed', notes: 'Invoice '+inv.ref_no, created_by: APP.user.id, ...(window.PAYX&&PAYX.extra?PAYX.extra('inv'):{})
-  }).select('id').single()
+  }
+  const {data: payment, error} = await _refNoInsert('payments','ref_no','RCP', r => { payRow.ref_no = r },
+    () => sb.from('payments').insert(payRow).select('id').single())
   if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
 
   const {error: allocErr} = await sb.from('payment_allocations').insert({
@@ -27066,11 +27099,12 @@ async function _quoSave(id) {
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     await sb.from('quotation_items').delete().eq('quotation_id', id).eq('tenant_id', APP.tenant.id)
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'QUO'}).then(r=>r, ()=>({data:null}))
-    payload.ref_no = refData || await _genFallbackRefNo('quotations','ref_no','QUO')
     payload.status = 'draft'
-    let {data, error} = await sb.from('quotations').insert(payload).select('id').single()
-    if(isColErr(error)) ({data, error} = await sb.from('quotations').insert(stripTax(payload)).select('id').single())
+    let {data, error} = await _refNoInsert('quotations','ref_no','QUO', r => { payload.ref_no = r }, async () => {
+      let x = await sb.from('quotations').insert(payload).select('id').single()
+      if(isColErr(x.error)) x = await sb.from('quotations').insert(stripTax(payload)).select('id').single()
+      return x
+    })
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     quoId = data.id
   }
@@ -27092,18 +27126,20 @@ async function _quoConvert(quoId) {
   const {data: items} = await sb.from('quotation_items').select('*').eq('quotation_id',quoId)
   if(!quo || !items || items.length===0) { showToast('Nothing to convert', 'error'); return }
 
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'INV'}).then(r=>r, ()=>({data:null}))
   const invRow = {
-    tenant_id: APP.tenant.id, customer_id: quo.customer_id, customer_name: quo.customer_name, ref_no: refData || await _genFallbackRefNo('invoices','ref_no','INV'),
+    tenant_id: APP.tenant.id, customer_id: quo.customer_id, customer_name: quo.customer_name, ref_no: null,
     issue_date: new Date().toISOString().slice(0,10), total: quo.total, status:'unpaid', paid_amt:0
   }
   // Carry SST from the quotation so the invoice journal splits SST the same way.
   if(quo.tax_rate != null) Object.assign(invRow, { subtotal: quo.subtotal, tax_rate: quo.tax_rate, tax_amt: quo.tax_amt })
-  let {data: newInv, error} = await sb.from('invoices').insert(invRow).select('id').single()
-  if(error && /subtotal|tax_rate|tax_amt|column/i.test(error.message||'')) {
-    const q = {...invRow}; delete q.subtotal; delete q.tax_rate; delete q.tax_amt
-    ;({data: newInv, error} = await sb.from('invoices').insert(q).select('id').single())
-  }
+  let {data: newInv, error} = await _refNoInsert('invoices','ref_no','INV', r => { invRow.ref_no = r }, async () => {
+    let x = await sb.from('invoices').insert(invRow).select('id').single()
+    if(x.error && /subtotal|tax_rate|tax_amt|column/i.test(x.error.message||'')) {
+      const q = {...invRow}; delete q.subtotal; delete q.tax_rate; delete q.tax_amt
+      x = await sb.from('invoices').insert(q).select('id').single()
+    }
+    return x
+  })
   if(error) { showToast('Error: '+error.message, 'error'); return }
 
   const itemsPayload = items.map(it => ({ tenant_id: APP.tenant.id, invoice_id: newInv.id, product_id: it.product_id, description: it.description, qty: it.qty, unit_price: it.unit_price, line_total: it.line_total }))
@@ -28052,10 +28088,9 @@ async function _poSave(id) {
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     await sb.from('purchase_order_items').delete().eq('po_id', id)
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'PO'}).then(r=>r, ()=>({data:null}))
-    payload.po_no = refData || await _genFallbackRefNo('purchase_orders','po_no','PO')
     payload.status = 'draft'
-    const {data, error} = await sb.from('purchase_orders').insert(payload).select('id').single()
+    const {data, error} = await _refNoInsert('purchase_orders','po_no','PO', r => { payload.po_no = r },
+      () => sb.from('purchase_orders').insert(payload).select('id').single())
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     poId = data.id
   }
@@ -28368,15 +28403,15 @@ async function _grnSave(poId) {
   const {data: po} = await sb.from('purchase_orders').select('supplier_id').eq('id',poId).eq('tenant_id',APP.tenant.id).single()
   if(!po) { errEl.textContent='PO not found.'; errEl.style.display='block'; return }
 
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'GRN'}).then(r=>r, ()=>({data:null}))
-  const grnNo = refData || await _genFallbackRefNo('goods_received_notes','grn_no','GRN')
   const receivedDate = document.getElementById('grn-date').value
   const notes = document.getElementById('grn-notes').value.trim()||null
 
-  const {data: grn, error} = await sb.from('goods_received_notes').insert({
-    tenant_id: APP.tenant.id, grn_no: grnNo, po_id: poId, supplier_id: po.supplier_id,
+  const grnRow = {
+    tenant_id: APP.tenant.id, grn_no: null, po_id: poId, supplier_id: po.supplier_id,
     received_date: receivedDate, notes
-  }).select('id').single()
+  }
+  const {data: grn, error} = await _refNoInsert('goods_received_notes','grn_no','GRN', r => { grnRow.grn_no = r },
+    () => sb.from('goods_received_notes').insert(grnRow).select('id').single())
   if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
 
   const grnItemsPayload = toReceive.map(it => ({
@@ -28638,11 +28673,10 @@ async function _billSave(id) {
   if(id) {
     ({error} = await sb.from('supplier_bills').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id))
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'BILL'}).then(r=>r, ()=>({data:null}))
-    payload.bill_no = refData || await _genFallbackRefNo('supplier_bills','bill_no','BILL')
     payload.status = 'unpaid'
     payload.paid_amt = 0
-    ;({data: insRow, error} = await sb.from('supplier_bills').insert(payload).select('id').single())
+    ;({data: insRow, error} = await _refNoInsert('supplier_bills','bill_no','BILL', r => { payload.bill_no = r },
+      () => sb.from('supplier_bills').insert(payload).select('id').single()))
   }
   if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
   auditLog(id?'update':'create','supplier_bills', id||insRow?.id||null)
@@ -28961,8 +28995,7 @@ async function _cnSave(invoiceId) {
     return
   }
 
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'CN'}).then(r=>r, ()=>({data:null}))
-  const refNo = refData || ('CN-'+Date.now().toString().slice(-8))
+  const refNo = 'CN-'+Date.now().toString().slice(-8)
 
   const {data: cn, error} = await sb.from('credit_notes').insert({
     tenant_id: APP.tenant.id,
@@ -31674,9 +31707,7 @@ async function _appSave(id) {
   if(id) {
     ({error} = await sb.from('job_applicants').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id))
   } else {
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'APP'}).then(r=>r, ()=>({data:null}))
-    payload.ref_no = refData || await _genFallbackRefNo('job_applicants','ref_no','APP')
-    ;({error} = await sb.from('job_applicants').insert(payload))
+    ;({error} = await _refNoInsert('job_applicants','ref_no','APP', r => { payload.ref_no = r }, () => sb.from('job_applicants').insert(payload)))
   }
   if(error) { errEl.textContent = 'Error: '+error.message; errEl.style.display='block'; return }
   auditLog(id?'update':'create','job_applicants', id||null)
@@ -37670,13 +37701,12 @@ async function _posConfirmVoid() {
     await _posCheckSession()
     const refundSessionId = _posCurrentSession ? _posCurrentSession.id : original.session_id
 
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'POS'}).then(r=>r, ()=>({data:null}))
-    const refundReceiptNo = refData || await _genFallbackRefNo('pos_transactions','receipt_no','POS')
-
-    const {data: refundTxn, error: refundErr} = await sb.from('pos_transactions').insert({
-      tenant_id: APP.tenant.id, session_id: refundSessionId, receipt_no: refundReceiptNo,
+    const refundRow = {
+      tenant_id: APP.tenant.id, session_id: refundSessionId, receipt_no: null,
       total: original.total, payment_method: original.payment_method, txn_type: 'refund', status: 'completed'
-    }).select('id').single()
+    }
+    const {data: refundTxn, error: refundErr} = await _refNoInsert('pos_transactions','receipt_no','POS', r => { refundRow.receipt_no = r },
+      () => sb.from('pos_transactions').insert(refundRow).select('id').single())
     if(refundErr) throw refundErr
 
     if(items && items.length) {
@@ -38498,15 +38528,14 @@ async function _posStartShift() {
     const openingCash = Number(document.getElementById('ps-opening-cash').value || 0)
     const notes = document.getElementById('ps-notes').value.trim() || null
 
-    const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'POS'}).then(r=>r, ()=>({data:null}))
-    const sessionNo = refData || await _genFallbackRefNo('pos_sessions','session_no','POS')
-
-    const {data, error} = await sb.from('pos_sessions').insert({
+    const sessRow = {
       tenant_id: APP.tenant.id, branch_id: branchId, cashier_id: APP.user.id,
       employee_id: _posClockInEmployee?.id || null,
-      session_no: sessionNo, opening_cash: openingCash, notes,
+      session_no: null, opening_cash: openingCash, notes,
       status: 'open', opened_at: new Date().toISOString()
-    }).select('*').single()
+    }
+    const {data, error} = await _refNoInsert('pos_sessions','session_no','POS', r => { sessRow.session_no = r },
+      () => sb.from('pos_sessions').insert(sessRow).select('*').single())
     if(error) throw error
 
     _posCurrentSession = data
@@ -38954,13 +38983,14 @@ async function _posCheckout() {
   const stockOk = await _stockWarnIfInsufficient(_posCart.map(c => ({ product_id: c.product_id, qty: c.qty, name: c.name })))
   if(!stockOk) return
 
-  const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'POS'}).then(r=>r, ()=>({data:null}))
-  const {data: trans, error} = await sb.from('pos_transactions').insert({
-    tenant_id: APP.tenant.id, session_id: session.id, receipt_no: refData || await _genFallbackRefNo('pos_transactions','receipt_no','POS'),
+  const txnRow = {
+    tenant_id: APP.tenant.id, session_id: session.id, receipt_no: null,
     total: total, payment_method: method, txn_type: 'sale', status: 'completed',
     sales_person_id: document.getElementById('pos-sales-person')?.value || null,
     channel: document.getElementById('pos-channel')?.value || 'retail'
-  }).select('id').single()
+  }
+  const {data: trans, error} = await _refNoInsert('pos_transactions','receipt_no','POS', r => { txnRow.receipt_no = r },
+    () => sb.from('pos_transactions').insert(txnRow).select('id').single())
   if(error) { showToast('Error: '+error.message, 'error'); return }
 
   const itemsPayload = _posCart.map(c => ({ tenant_id: APP.tenant.id, txn_id: trans.id, product_id: c.product_id, name: c.name, qty: c.qty, unit_price: c.unit_price, line_total: c.qty*Number(c.unit_price||0) }))
@@ -38982,11 +39012,11 @@ async function _posCheckout() {
   for(const c of _posCart) {
     if(!c.product_id) continue
     try {
-      await _stockAdjust(c.product_id, -Number(c.qty||0), 'out', 'POS '+(refData||trans.id))
+      await _stockAdjust(c.product_id, -Number(c.qty||0), 'out', 'POS '+(txnRow.receipt_no||trans.id))
     } catch(e) { console.warn('POS stock adjust', e) }
   }
 
-  const receiptNo = refData || trans.id
+  const receiptNo = txnRow.receipt_no || trans.id
 
   try {
     const cogs = await _calcCOGS('pos_transaction_items','txn_id',trans.id)
