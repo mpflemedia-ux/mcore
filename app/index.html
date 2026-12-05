@@ -17033,7 +17033,9 @@ async function _backfillHistoricalJournals(cutoffDate, dryRun) {
   // employees(name) purely so an unbalanced-entry error can name WHICH
   // employee's record is the problem, since the entry description alone
   // ("Payroll MM/YYYY") doesn't distinguish employees.
-  const {data: payrolls} = await sb.from('payroll_records').select('id,employee_id,month,year,basic_salary,epf_employee,epf_employer,socso_employee,socso_employer,eis_employee,eis_employer,pcb,zakat,net_pay,generated_at,allowance_1,allowance_2,allowance_3,advance,deduction_1,deduction_2,employees(name)')
+  // '*': the stored row incl. ot_amount + commission (both baked into net_pay) — same row the live run posts from
+  // (_payrollPostJournalOnce), so backfilled entries balance exactly like live ones.
+  const {data: payrolls} = await sb.from('payroll_records').select('*,employees(name)')
     .eq('tenant_id',APP.tenant.id).lt('generated_at',cutoffDate)
   report.payroll.candidates = (payrolls||[]).length
   for(const pr of (payrolls||[])) {
@@ -31957,6 +31959,8 @@ async function _payrollPostJournalOnce(prId, month, year) {
     if((olds || []).length) await _payrollJournalSoftClear(prId)
     const post = (typeof window._postPayrollJournal === 'function') ? window._postPayrollJournal : _postPayrollJournal
     const result = await post(row, month, year, prId)
+    // null = skipped (missing default accounts / locked period) → count as a failure so the run shows the toast
+    if(!result) return { ok: false, error: new Error('journal skipped (default accounts or period lock)') }
     return { ok: true, result }
   } catch(e) {
     console.error('Payroll journal post failed for record ' + prId + ':', e)
