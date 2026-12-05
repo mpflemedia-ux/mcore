@@ -25,9 +25,6 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ success: false, error: 'POST only' }, 405)
   try {
-    const apiKey = Deno.env.get('RESEND_API_KEY') || ''
-    if (!apiKey) return json({ success: false, error: 'RESEND_API_KEY not set' }, 503)
-
     const body = await req.json().catch(() => ({})) as Record<string, string>
     const tenantId = String(body.tenant_id || '').trim()
     const to = String(body.to || '').trim()
@@ -55,6 +52,10 @@ Deno.serve(async (req) => {
     if (tenantId !== PHION_ID) return json({ success: false, error: 'Email sending is enabled for Phion only' }, 403)
     const { data: tn } = await sb.from('tenants').select('id,deleted_at').eq('id', tenantId).maybeSingle()
     if (!tn || tn.deleted_at) return json({ success: false, error: 'tenant not found' }, 403)
+
+    // Config check only after the caller is authenticated + authorised (anon gets 401, not a config hint)
+    const apiKey = Deno.env.get('RESEND_API_KEY') || ''
+    if (!apiKey) return json({ success: false, error: 'RESEND_API_KEY not set' }, 503)
 
     const payload: Record<string, unknown> = {
       from: 'Phion Sdn. Bhd. <hello@phion.my>',

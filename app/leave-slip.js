@@ -108,10 +108,19 @@
     var res = await sb.functions.invoke('send-email', {
       body: { tenant_id: APP.tenant.id, to: email, subject: sub, text: text, html: slipHtml(d) }
     });
-    if (res.error) throw res.error;
+    if (res.error) throw new Error(sendEmailErrMsg(res.error));
     if (res.data && res.data.success === false) throw new Error(res.data.error || 'send failed');
     showToast(isBm() ? 'Slip dihantar ke ' + email : 'Slip sent to ' + email, 'success');
   }
+  // send-email non-2xx → clear EN/BM message (401 session, 403 not allowed, 503 email not configured)
+  function sendEmailErrMsg(err) {
+    var st = err && err.context && err.context.status;
+    if (st === 401) return isBm() ? 'Sesi tamat — sila log masuk semula, kemudian cuba hantar lagi.' : 'Session expired — please log in again, then retry.';
+    if (st === 403) return isBm() ? 'Tiada kebenaran menghantar email untuk syarikat ini.' : 'Not allowed to send email for this company.';
+    if (st === 503) return isBm() ? 'Penghantaran email belum dikonfigurasi. Hubungi admin sistem.' : 'Email sending is not configured yet. Contact the system admin.';
+    return (err && err.message) || (isBm() ? 'Email gagal dihantar' : 'Email failed to send');
+  }
+  window._sendEmailErrMsg = sendEmailErrMsg;
   window._leaveSlipPrint = async function (id) {
     try { var d = await loadSlip(id); printSlip(slipHtml(d)); }
     catch (e) { showToast(e.message || String(e), 'error'); }
