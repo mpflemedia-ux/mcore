@@ -92,9 +92,9 @@
         });
       });
     }));
-    if (adm) jobs.push(q(sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,due_date').eq('tenant_id', tid).is('deleted_at', null).neq('status', 'paid').neq('status', 'cancelled').lt('due_date', today).order('due_date', { ascending: true }).limit(50)).then(function (a) {
+    if (adm) jobs.push(Promise.resolve(typeof _invCreditCol === 'function' ? _invCreditCol() : '').then(function (cc) { return q(sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,due_date' + cc).eq('tenant_id', tid).is('deleted_at', null).neq('status', 'paid').neq('status', 'cancelled').neq('status', 'credited').lt('due_date', today).order('due_date', { ascending: true }).limit(50)); }).then(function (a) {
       if (!a.length) return; var tot = 0, cs = [];
-      a.forEach(function (x) { tot += Number(x.total || 0) - Number(x.paid_amt || 0); if (cs.indexOf(x.customer_name) < 0) cs.push(x.customer_name); });
+      a.forEach(function (x) { tot += Number(x.total || 0) - Number(x.credit_total || 0) - Number(x.paid_amt || 0); if (cs.indexOf(x.customer_name) < 0) cs.push(x.customer_name); });
       var old = Math.round((Date.now() - new Date(a[0].due_date).getTime()) / 864e5);
       out.push({ key: 'ov:' + today.slice(0, 7), kind: 'action', cat: 'overdue', icon: 'ti-file-invoice', color: 'var(--danger)', ts: Date.now() - 36e5, count: a.length, title: L('Overdue invoices ×', 'Invois overdue ×') + a.length + ' · ' + rm(tot),
         meta: cs.slice(0, 2).join(', ') + (cs.length > 2 ? ' +' + (cs.length - 2) + L(' more', ' lagi') : '') + ' · ' + L('oldest ', 'tertua ') + old + L(' days', ' hari'), go: a.length === 1 ? ['sales', { view: 'inv-detail', id: a[0].id }] : ['sales', {}], snooze: 1 });
@@ -102,6 +102,50 @@
     if (adm || NT.isPA()) jobs.push(q(NT.isPA() ? sb.from('service_contracts').select('*').is('deleted_at', null).gte('end_date', today).limit(200) : sb.from('service_contracts').select('*').eq('tenant_id', tid).is('deleted_at', null).gte('end_date', today).limit(50)).then(function (a) {
       a.forEach(function (x) { var d = Math.round((new Date(x.end_date).getTime() - new Date(today).getTime()) / 864e5); if (d > 30) return;
         out.push({ key: 'ctr:' + x.id + ':' + (d <= 7 ? 7 : d <= 14 ? 14 : 30), kind: 'for_you', cat: 'contract', icon: 'ti-file-time', color: d <= 7 ? 'var(--danger)' : 'var(--warning)', ts: Date.now() - 2 * 36e5, prio: d <= 7 ? 1 : 0, title: L('Service contract ends in ', 'Kontrak servis tamat dalam ') + d + L(' days', ' hari'), meta: (x.title || '') + ' · ' + dd(x.end_date), go: NT.isPA() ? ['admin', { view: 'sd_contracts' }] : ['servis_saya', {}] }); });
+    }));
+    /* Public submissions (no login, no trigger): computed live for owner/admin of the same tenant. Grouped per source so one
+       form burst = one item; key carries the newest id so a new submission shows again. Names only — no IC / salary / phone. */
+    function pubGroup(a, key, icon, en, bm, one, many) {
+      if (!a.length) return; var x = a[0], n = a.length;
+      out.push({ key: key + ':' + x.id, kind: 'for_you', cat: 'assigned', icon: icon, color: 'var(--primary)', ts: x.created_at || x.submitted_at, count: n,
+        title: L(en, bm) + (n > 1 ? ' ×' + n : ''), meta: a.slice(0, 2).map(function (r) { return r._nm || '—'; }).join(', ') + (n > 2 ? ' +' + (n - 2) + L(' more', ' lagi') : ''),
+        go: n === 1 ? one(x) : many(x), refs: a.map(function (r) { return r.id; }) });
+    }
+    var since3 = new Date(Date.now() - 3 * 864e5).toISOString(), since14 = new Date(Date.now() - 14 * 864e5).toISOString();
+    if (adm) jobs.push(q(sb.from('customers').select('id,name,created_at').eq('tenant_id', tid).eq('source', 'public_form').is('deleted_at', null).gte('created_at', since3).order('created_at', { ascending: false }).limit(20)).then(function (a) {
+      a.forEach(function (r) { r._nm = r.name; });
+      pubGroup(a, 'pubcust', 'ti-user-plus', 'New customer (public form)', 'Pelanggan baharu (borang awam)', function (x) { return ['crm', { view: 'detail', id: x.id }]; }, function () { return ['crm', {}]; });
+    }));
+    if (adm) jobs.push(q(sb.from('job_applicants').select('id,full_name,position_applied,created_at').eq('tenant_id', tid).eq('status', 'pending').is('deleted_at', null).gte('created_at', since14).order('created_at', { ascending: false }).limit(20)).then(function (a) {
+      a.forEach(function (r) { r._nm = (r.full_name || '—') + (r.position_applied ? ' · ' + r.position_applied : ''); });
+      pubGroup(a, 'japp', 'ti-id-badge', 'New job application', 'Permohonan kerja baharu', function (x) { return ['applicants', { view: 'applicant-form', id: x.id }]; }, function () { return ['applicants', {}]; });
+    }));
+    if (adm) jobs.push(q(sb.from('prog_leads').select('id,name,programme_id,created_at').eq('tenant_id', tid).eq('stage', 'new').is('created_by', null).is('deleted_at', null).gte('created_at', since14).order('created_at', { ascending: false }).limit(20)).then(function (a) {
+      a.forEach(function (r) { r._nm = r.name; });
+      pubGroup(a, 'plead', 'ti-target-arrow', 'New programme lead', 'Lead program baharu', function (x) { return ['crm', { view: 'programmes', prog: x.programme_id, lead: x.id }]; }, function (x) { return ['crm', { view: 'programmes', prog: x.programme_id, tab: 'leads' }]; });
+    }));
+    if (adm) jobs.push(q(sb.from('prog_participants').select('id,full_name_passport,programme_id,submitted_at').eq('tenant_id', tid).is('deleted_at', null).gte('submitted_at', since3).order('submitted_at', { ascending: false }).limit(20)).then(function (a) {
+      a.forEach(function (r) { r._nm = r.full_name_passport; r.created_at = r.submitted_at; });
+      pubGroup(a, 'preg', 'ti-forms', 'Programme registration received', 'Pendaftaran program diterima', function (x) { return ['crm', { view: 'programmes', prog: x.programme_id, tab: 'part' }]; }, function (x) { return ['crm', { view: 'programmes', prog: x.programme_id, tab: 'part' }]; });
+    }));
+    /* Service Request replies sent through the public SR link (actor_id null) that the desk has not answered yet → PA desk. */
+    if (NT.isPA()) jobs.push(q(sb.from('service_request_events').select('id,request_id,tenant_id,created_at').eq('type', 'comment').is('actor_id', null).gte('created_at', since14).order('created_at', { ascending: false }).limit(50)).then(function (a) {
+      if (!a.length) return;
+      var last = {}; a.forEach(function (x) { if (!last[x.request_id]) last[x.request_id] = x; });
+      var ids = Object.keys(last);
+      return q(sb.from('service_request_events').select('request_id,created_at').in('request_id', ids).not('actor_id', 'is', null).gte('created_at', since14)).then(function (st) {
+        (st || []).forEach(function (r) { var p = last[r.request_id]; if (p && new Date(r.created_at) > new Date(p.created_at)) delete last[r.request_id]; });
+        var open = Object.keys(last).map(function (k) { return last[k]; });
+        if (!open.length) return;
+        return q(sb.from('service_requests').select('id,ref_no').in('id', open.map(function (x) { return x.request_id; }))).then(function (rs) {
+          var ref = {}; (rs || []).forEach(function (r) { ref[r.id] = r.ref_no; });
+          open.forEach(function (x) {
+            out.push(esc24({ key: 'srrep:' + x.id, kind: 'action', cat: 'sd', icon: 'ti-message-2', color: 'var(--primary)', ts: x.created_at, tenant: x.tenant_id,
+              title: L('Client replied · ', 'Klien membalas · ') + (ref[x.request_id] || 'SR'), meta: L('via public link — awaiting desk reply', 'melalui link awam — menunggu balasan desk'),
+              go: ['admin', { view: 'sd_desk', id: x.request_id }], refs: [x.request_id] }, x.created_at));
+          });
+        });
+      });
     }));
     var tn = window.APP && APP.tenant;
     if (NT.role() === 'owner' && tn && (tn.plan_expires_at || tn.trial_ends_at)) {
