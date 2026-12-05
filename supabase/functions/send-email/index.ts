@@ -1,6 +1,10 @@
 // Hostinger SMTP from Edge is blocked. Send via Resend HTTPS.
 // Secret: RESEND_API_KEY
-// Phion tenants only. From: hello@phion.my
+// Phion tenant only. From: hello@phion.my
+// verify_jwt: default ON (keep it ON). Auth checked here too:
+//  - service-role bearer (server-to-server) → allowed for the Phion tenant_id
+//  - user JWT → caller's user_profiles.tenant_id must equal body.tenant_id AND be the Phion tenant
+//  - anon key / anything else → 401/403
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const CORS = {
@@ -31,17 +35,26 @@ Deno.serve(async (req) => {
     const text = String(body.text || '').trim()
     const html = String(body.html || '')
     if (!to || !subject || !text) return json({ success: false, error: 'to, subject, text required' }, 400)
-    if (!tenantId) return json({ success: false, error: 'tenant_id required' }, 403)
-
-    const sb = createClient(
-      Deno.env.get('SUPABASE_URL') || '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY') || '',
-    )
-    const { data: tn } = await sb.from('tenants').select('id,name,deleted_at').eq('id', tenantId).maybeSingle()
-    if (!tn || tn.deleted_at) return json({ success: false, error: 'tenant not found' }, 403)
-    if (tn.id !== PHION_ID && !/phion/i.test(tn.name || '')) {
-      return json({ success: false, error: 'SMTP enabled for Phion only' }, 403)
+    if (!tenantId) return json({ success: false, error: 'tenant_id required' }, 400)
+    if (to.length > 254 || subject.length > 300 || text.length > 50000 || html.length > 200000) {
+      return json({ success: false, error: 'payload too large' }, 413)
     }
+
+    const url = Deno.env.get('SUPABASE_URL') || ''
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    if (!url || !serviceKey) return json({ success: false, error: 'server not configured' }, 503)
+    const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim()
+    if (!jwt) return json({ success: false, error: 'unauthorized' }, 401)
+    const sb = createClient(url, serviceKey, { auth: { persistSession: false } })
+    if (jwt !== serviceKey) {
+      const { data: u, error: uErr } = await sb.auth.getUser(jwt)
+      if (uErr || !u?.user) return json({ success: false, error: 'unauthorized' }, 401)
+      const { data: me } = await sb.from('user_profiles').select('tenant_id,deleted_at').eq('id', u.user.id).maybeSingle()
+      if (!me || me.deleted_at || String(me.tenant_id) !== tenantId) return json({ success: false, error: 'forbidden' }, 403)
+    }
+    if (tenantId !== PHION_ID) return json({ success: false, error: 'Email sending is enabled for Phion only' }, 403)
+    const { data: tn } = await sb.from('tenants').select('id,deleted_at').eq('id', tenantId).maybeSingle()
+    if (!tn || tn.deleted_at) return json({ success: false, error: 'tenant not found' }, 403)
 
     const payload: Record<string, unknown> = {
       from: 'Phion Sdn. Bhd. <hello@phion.my>',

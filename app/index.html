@@ -2956,13 +2956,8 @@ async function _tgOpenLinkForMe() {
 }
 async function _tgSend(opts) {
   try {
-    const body = { text: String(opts.text || '').slice(0, 3500) }
-    if (opts.chatId) body.chat_id = String(opts.chatId)
-    else {
-      body.tenant_id = APP.tenant.id
-      body.subject_type = opts.subjectType
-      body.subject_id = opts.subjectId
-    }
+    // Subject lookup only — telegram-send refuses raw chat_id from app users (chat ids stay server-side)
+    const body = { text: String(opts.text || '').slice(0, 3500), tenant_id: APP.tenant.id, subject_type: opts.subjectType, subject_id: opts.subjectId }
     const { data, error } = await sb.functions.invoke('telegram-send', { body: body })
     if (error) throw error
     if (!data || !data.success) throw new Error((data && data.error) || 'send failed')
@@ -3165,7 +3160,7 @@ async function _tgNotifyOwners(text) {
     for (let i = 0; i < links.length; i++) {
       const t = links[i]
       if (hasAdmin && !adminIds[t.subject_id]) continue
-      await _tgSend({ chatId: t.chat_id, text: text })
+      await _tgSend({ subjectType: 'user', subjectId: t.subject_id, text: text })
     }
   } catch (e) { console.warn('tg owners', e) }
 }
