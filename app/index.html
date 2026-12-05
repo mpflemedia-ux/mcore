@@ -9010,6 +9010,8 @@ function _dbInsightFacts(card, ctx) {
       card: 'sales_collections_trend',
       recognised_sales: Number(ctx.curSales||0),
       prior_sales: Number(ctx.prevSales||0),
+      direction: Number(ctx.curSales||0) > Number(ctx.prevSales||0) ? 'up' : (Number(ctx.curSales||0) < Number(ctx.prevSales||0) ? 'down' : 'flat'),
+      change_pct: Number(ctx.prevSales||0) > 0 ? Math.round((Number(ctx.curSales||0) - Number(ctx.prevSales||0)) / Number(ctx.prevSales||0) * 1000) / 10 : null,
       collection_rate_pct: Number(ctx.curRate||0),
       period: ctx.periodLabel || null
     }
@@ -9155,6 +9157,7 @@ async function _dbInsightAI(card, ctx, isBm) {
           `Language: ${lang}.\n` +
           `Voice: ${voice}\n` +
           `Calendar: Malaysia (Asia/Kuala_Lumpur). facts.period is the human period label — use it if you mention dates. NEVER print ISO dates like 2026-08-31 or ranges with arrows.\n` +
+          (card === 'growth' ? `Trend: facts.direction is the ONLY truth — "down" = sales fell vs prior (say turun/fell), "up" = rose (naik/up), "flat" = unchanged. NEVER contradict it.\n` : '') +
           `Rules: creative & different each time; no corporate fluff; no labels like What/Why/How/Who; must weave the situation, reason, and next move; MUST include the numeric facts given; no hashtags; no emoji spam; return ONLY the paragraph plain text.\n` +
           `Facts JSON: ${JSON.stringify(facts)}`
   const { data, error } = await _invokeAiProxy({
@@ -9168,6 +9171,15 @@ async function _dbInsightAI(card, ctx, isBm) {
   reply = String(reply).trim().replace(/^["']|["']$/g, '')
   if(!reply || reply.length < 12) throw new Error('empty AI reply')
   reply = _dbInsightToSecondPerson(reply, isBm)
+  // Growth card: an AI reply whose trend wording contradicts the real direction → fallback text
+  if(card === 'growth' && facts && (facts.direction === 'up' || facts.direction === 'down')) {
+    const t = reply.toLowerCase()
+    const saysUp = /\b(naik|meningkat|melonjak|rose|rising|grew|increased?|higher|surged?|jumped)\b|\bup\b/.test(t)
+    const saysDown = /\b(turun|menurun|merosot|jatuh|merudum|fell|dropped|drop|declined?|lower|dipped|slumped)\b|\bdown\b/.test(t)
+    if((facts.direction === 'down' && saysUp && !saysDown) || (facts.direction === 'up' && saysDown && !saysUp)) {
+      throw new Error('AI growth direction mismatch')
+    }
+  }
   const humanPeriod = (ctx && ctx.periodLabel) || ''
   reply = reply.replace(/\d{4}-\d{2}-\d{2}(?:\s*[→\-]\s*\d{4}-\d{2}-\d{2})?/g, humanPeriod || '')
   reply = reply.replace(/\s{2,}/g, ' ').replace(/\s+([.,])/g, '$1').trim()
@@ -16904,7 +16916,21 @@ async function _backfillHistoricalJournals(cutoffDate, dryRun) {
   const {data: invoices} = await sb.from('invoices').select('id,ref_no,total,paid_amt,status,issue_date')
     .eq('tenant_id',APP.tenant.id).is('deleted_at',null).gt('paid_amt',0).lt('issue_date',cutoffDate)
   report.invoices.candidates = (invoices||[]).length
+  // Selera Lemuni Cafe invoices (linked from slc_orders) are journaled server-side per
+  // payment (food portion only, rider fee pass-through) — never backfill them here.
+  // Table missing / not readable → empty set → behaviour unchanged for other tenants.
+  const slcInv = new Set()
+  const invIds = (invoices||[]).map(i => i.id)
+  for(let k = 0; k < invIds.length; k += 200) {
+    try {
+      const {data: so, error: soErr} = await sb.from('slc_orders').select('invoice_id')
+        .eq('tenant_id',APP.tenant.id).in('invoice_id', invIds.slice(k, k + 200))
+      if(soErr) break
+      ;(so||[]).forEach(r => slcInv.add(String(r.invoice_id)))
+    } catch(_) { break }
+  }
   for(const inv of (invoices||[])) {
+    if(slcInv.has(String(inv.id))) { report.invoices.skippedExisting++; continue }
     if(await _journalAlreadyPosted('invoices', inv.id)) { report.invoices.skippedExisting++; continue }
     await runPost(report.invoices, inv.ref_no, async () => {
       const cogs = inv.status==='paid' ? await _calcCOGS('invoice_items','invoice_id',inv.id) : 0
