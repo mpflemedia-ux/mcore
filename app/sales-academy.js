@@ -11,7 +11,7 @@
   var state = { tab: 'overview', period: 'month', board: 'month', q: '', stageFilter: '', sort: 'name' };
 
   function t(en, bm) { return APP.language === 'bm' ? bm : en; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c]; }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '\x26amp;', '<': '\x26lt;', '>': '\x26gt;', '"': '\x26quot;', "'": '\x26#39;' })[c]; }); }
   function tid() { return APP.tenant && APP.tenant.id; }
   function uid() { return APP.user && APP.user.id; }
   function admin() { return typeof isTenantAdmin === 'function' && isTenantAdmin(); }

@@ -32,7 +32,7 @@
   var state = { week: null, employees: [], shifts: [], leaves: [], swaps: [] };
 
   function t(en, bm) { return (typeof APP !== 'undefined' && APP.language === 'bm') ? bm : en; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' })[c]; }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '\x26amp;', '<': '\x26lt;', '>': '\x26gt;', '"': '\x26quot;', "'": '\x26#39;' })[c]; }); }
   function tid() { return APP.tenant && APP.tenant.id; }
   function nick(e) { return (e.nickname && String(e.nickname).trim()) || e.name || ''; }
   function monday(d) {
