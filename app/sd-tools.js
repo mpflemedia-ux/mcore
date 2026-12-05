@@ -389,6 +389,19 @@
         return !!epf && !(tr && tr.style.display === 'none');
       });
       if (!rs.length) return;
+      // OT approved by someone without payroll write access is not in the stored row yet → re-sum approved OT first
+      // (same idempotent helper as the payroll run post-pass; this screen is HR/finance, who can write payroll_records).
+      if (typeof window._otResyncExistingPayroll === 'function') {
+        var bt = batch() || {};
+        for (var k = 0; k < rs.length; k++) {
+          var rr = rs[k], mo = Number(rr.month || bt.month), yr = Number(rr.year || bt.year);
+          if (!rr.employee_id || !mo || !yr) continue;
+          try {
+            var o = await window._otResyncExistingPayroll(rr.employee_id, mo, yr);
+            if (o && o.updated) rr.ot_amount = o.otAmount;
+          } catch (e) { console.warn('SD OT re-sum', e); }
+        }
+      }
       var plan = [], manual = 0;
       rs.forEach(function (r) {
         var emp = r.employees || {}, f = flags[r.employee_id] || {};
