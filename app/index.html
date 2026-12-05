@@ -25761,43 +25761,6 @@ async function renderInvForm(id=null) {
 }
 
 
-async function _invClearPaymentJournals(invoiceId) {
-  if(!invoiceId) return 0
-  try {
-    const {data: entries} = await sb.from('journal_entries').select('id')
-      .eq('tenant_id', APP.tenant.id)
-      .eq('source_table', 'invoices')
-      .eq('source_id', invoiceId)
-      .is('deleted_at', null)
-    const ids = (entries||[]).map(e => e.id)
-    if(!ids.length) return 0
-    // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
-    await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
-    return ids.length
-  } catch(e) {
-    console.warn('_invClearPaymentJournals', e)
-    return 0
-  }
-}
-
-async function _invClearPayments(invoiceId) {
-  if(!invoiceId) return
-  try {
-    const {data: allocs} = await sb.from('payment_allocations').select('id,payment_id')
-      .eq('invoice_id', invoiceId).eq('tenant_id', APP.tenant.id)
-    const paymentIds = [...new Set((allocs||[]).map(a => a.payment_id).filter(Boolean))]
-    if(allocs && allocs.length) {
-      await sb.from('payment_allocations').delete().eq('invoice_id', invoiceId).eq('tenant_id', APP.tenant.id)
-    }
-    for(const pid of paymentIds) {
-      const {data: other} = await sb.from('payment_allocations').select('id').eq('payment_id', pid).limit(1)
-      if(!other || !other.length) {
-        await sb.from('payments').delete().eq('id', pid).eq('tenant_id', APP.tenant.id)
-      }
-    }
-  } catch(e) { console.warn('_invClearPayments', e) }
-}
-
 // Invoice status from money actually recorded: balance = total − credited − paid.
 // SST rates offered on sales documents (Malaysia: 5% / 6% / 8% / 10%). Default = tenants.config.sst_default_rate, else 8%.
 const SST_RATES = [0.05, 0.06, 0.08, 0.10]
@@ -26538,7 +26501,7 @@ async function renderInvDetail(id) {
   const canRecordPayment = balance > 0.005 && inv.status !== 'cancelled'
 
   // Payment history: payment_allocations -> payments, same manual-join style
-  // already used by _invClearPayments/_payVoid (no FK-embed guessing).
+  // same lookup pay-void.js uses (no FK-embed guessing).
   let paymentRows = []
   try {
     const {data: allocs} = await sb.from('payment_allocations').select('id,payment_id,amount')
@@ -26762,43 +26725,8 @@ async function _doCreate(invoiceId, customerId) {
 async function _payVoid(invoiceId, allocationId, paymentId, amount) {
   const isBm = APP.language==='bm'
   if(window.PAYV&&PAYV.on&&PAYV.on()) return PAYV.inv(invoiceId, allocationId, paymentId, amount)
-  const msg = isBm
-    ? 'Batalkan bayaran ini? Baki invois akan dipulihkan. Jurnal berkaitan (jika ada) akan dicuba dipadam.'
-    : 'Void this payment? Invoice balance will be restored. Related journal entries (if any) will be removed when possible.'
-  if(!confirm(msg)) return
-  try {
-    let {data: inv, error: invErr} = await sb.from('invoices').select('id,total,paid_amt,status,ref_no,credit_total').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
-    if(invErr && /credit_total/i.test(invErr.message||'')) ({data: inv} = await sb.from('invoices').select('id,total,paid_amt,status,ref_no').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single())
-    if(!inv) { showToast(isBm?'Invois tidak dijumpai.':'Invoice not found.', 'error'); return }
-
-    if(allocationId) {
-      const {error: e1} = await sb.from('payment_allocations').delete().eq('id', allocationId).eq('tenant_id', APP.tenant.id)
-      if(e1) { showToast('Error: '+e1.message, 'error'); return }
-    }
-    if(paymentId) {
-      // Only delete payment if no other allocations remain
-      const {data: other} = await sb.from('payment_allocations').select('id').eq('payment_id', paymentId).limit(1)
-      if(!other || !other.length) {
-        await sb.from('payments').delete().eq('id', paymentId).eq('tenant_id', APP.tenant.id)
-      }
-    }
-
-    const newPaid = Math.max(0, Number(inv.paid_amt||0) - Number(amount||0))
-    const newStatus = _invDerivedStatus(inv.total, newPaid, inv.credit_total)
-    await sb.from('invoices').update({ paid_amt: newPaid, status: newStatus }).eq('id', invoiceId).eq('tenant_id', APP.tenant.id)
-
-    // After void: if invoice fully unpaid, clear all related sale journals
-    const {data: inv2} = await sb.from('invoices').select('paid_amt').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
-    if(inv2 && Number(inv2.paid_amt||0) < 0.005) {
-      await _invClearPaymentJournals(invoiceId)
-    }
-
-    auditLog('delete', 'payments', paymentId||allocationId)
-    showToast(isBm?'Bayaran dibatalkan.':'Payment voided.', 'success')
-    renderInvDetail(invoiceId)
-  } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
-  }
+  // payment_voids is live: void always goes through pay-void.js (reason + archive + reversal journal). No hard-delete fallback.
+  showToast(isBm ? 'Void tidak tersedia (modul void bayaran tidak dimuatkan). Tiada apa dipadam — muat semula halaman.' : 'Void unavailable (payment void module not loaded). Nothing was deleted — reload the page.', 'error')
 }
 
 async function _paySave(invoiceId, balance) {
@@ -28811,44 +28739,6 @@ async function renderSupplierBillDetail(id) {
   </div>`
 }
 
-async function _billPayClearJournals(paymentId, billId) {
-  // Prefer journals keyed to this payment; also clear legacy journals that used bill as source_id only when no other payments remain
-  let cleared = 0
-  try {
-    if(paymentId) {
-      const {data: entries} = await sb.from('journal_entries').select('id')
-        .eq('tenant_id', APP.tenant.id)
-        .eq('source_table', 'supplier_payments')
-        .eq('source_id', paymentId)
-        .is('deleted_at', null)
-      const ids = (entries||[]).map(e => e.id)
-      if(ids.length) {
-        // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
-        await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
-        cleared += ids.length
-      }
-    }
-  } catch(e) { console.warn('_billPayClearJournals payment', e) }
-  try {
-    // Legacy: journals posted with source_table=supplier_bills + source_id=billId
-    const {data: remaining} = await sb.from('supplier_payments').select('id').eq('bill_id', billId).eq('tenant_id', APP.tenant.id).limit(1)
-    if(!remaining || !remaining.length) {
-      const {data: entries} = await sb.from('journal_entries').select('id')
-        .eq('tenant_id', APP.tenant.id)
-        .eq('source_table', 'supplier_bills')
-        .eq('source_id', billId)
-        .is('deleted_at', null)
-      const ids = (entries||[]).map(e => e.id)
-      if(ids.length) {
-        // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
-        await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
-        cleared += ids.length
-      }
-    }
-  } catch(e) { console.warn('_billPayClearJournals legacy', e) }
-  return cleared
-}
-
 // Bill already has per-payment journals (Record Payment → supplier_payments, or PV → payment_vouchers)?
 // Conservative: on any lookup error, report true so backfill never double-posts.
 async function _billHasPaymentJournals(billId) {
@@ -28875,24 +28765,8 @@ async function _billPayVoid(billId, paymentId, amount) {
   // Payment created by a Payment Voucher → cascade to the PV void path (PV void + cashbook + PV journals, single bill reversal)
   if(typeof _billPayVoidViaPV==='function' && await _billPayVoidViaPV(billId, paymentId, amount)) return
   if(window.PAYV&&PAYV.on&&PAYV.on()) return PAYV.bill(billId, paymentId, amount, true)
-  if(!confirm(isBm
-    ? 'Batalkan bayaran ini? Baki bil akan dipulihkan dan jurnal berkaitan dibersihkan.'
-    : 'Void this payment? Bill balance will be restored and related journals cleared.')) return
-  try {
-    const {data: bill} = await sb.from('supplier_bills').select('id,total,paid_amt,status').eq('id',billId).eq('tenant_id',APP.tenant.id).single()
-    if(!bill) { showToast(isBm?'Bil tidak dijumpai.':'Bill not found.', 'error'); return }
-    const {error: delErr} = await sb.from('supplier_payments').delete().eq('id', paymentId).eq('tenant_id', APP.tenant.id)
-    if(delErr) { showToast('Error: '+delErr.message, 'error'); return }
-    const newPaid = Math.max(0, Number(bill.paid_amt||0) - Number(amount||0))
-    const newStatus = newPaid < 0.005 ? 'unpaid' : (newPaid >= Number(bill.total)-0.005 ? 'paid' : 'partial')
-    await sb.from('supplier_bills').update({ paid_amt: newPaid, status: newStatus }).eq('id', billId).eq('tenant_id', APP.tenant.id)
-    await _billPayClearJournals(paymentId, billId)
-    auditLog('delete', 'supplier_payments', paymentId)
-    showToast(isBm?'Bayaran dibatalkan.':'Payment voided.', 'success')
-    renderSupplierBillDetail(billId)
-  } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
-  }
+  // payment_voids is live: void always goes through pay-void.js (reason + archive + reversal journal). No hard-delete fallback.
+  showToast(isBm ? 'Void tidak tersedia (modul void bayaran tidak dimuatkan). Tiada apa dipadam — muat semula halaman.' : 'Void unavailable (payment void module not loaded). Nothing was deleted — reload the page.', 'error')
 }
 
 async function _billPaySave(billId, balance) {
@@ -41451,7 +41325,7 @@ if('serviceWorker' in navigator){
 <script src="./pay-core.js?v=1"></script>
 <script src="./pay-ui.js?v=1"></script>
 <script src="./pay-sheet.js?v=3"></script>
-<script src="./pay-void.js?v=4"></script>
+<script src="./pay-void.js?v=5"></script>
 <script src="./pay-vlist.js?v=1"></script>
 <script src="./pay-claim.js?v=3"></script>
 <script src="./pay-rcpt.js?v=1"></script>
