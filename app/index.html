@@ -87,6 +87,7 @@ input,select,textarea{font-family:inherit}
     radial-gradient(ellipse 70% 50% at 90% 8%, rgba(14,116,144,0.08), transparent 60%);
   background-size:48px 48px, 48px 48px, auto}
 #auth-page>*{position:relative;z-index:1}
+@media (max-width:420px){#auth-page{padding:16px;box-sizing:border-box}#auth-page .auth-card{padding:28px 20px}}
 
 /* Post-login boot splash — M-Core theme + quote */
 #mcore-boot{display:none;position:fixed;inset:0;z-index:99990;align-items:center;justify-content:center;
@@ -2926,7 +2927,9 @@ async function _tgIsLinked(subjectType, subjectId) {
   } catch (e) { return false }
 }
 async function _tgCreateLinkCode(subjectType, subjectId) {
-  const code = 'nex' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+  // Unguessable one-time code (crypto RNG); Math.random fallback only for very old browsers.
+  const rnd = (window.crypto && crypto.randomUUID) ? crypto.randomUUID().replace(/-/g, '') : (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2))
+  const code = 'nex' + rnd.slice(0, 24)
   const expires = new Date(Date.now() + 24 * 3600 * 1000).toISOString()
   const { error } = await sb.from('telegram_link_codes').insert({
     code: code, tenant_id: APP.tenant.id, subject_type: subjectType, subject_id: subjectId, expires_at: expires
@@ -40801,7 +40804,9 @@ async function init() {
   _initFabsIdleFade()
 
   // Load saved theme immediately to avoid flash
-  const savedTheme = localStorage.getItem('nexerp_theme') || 'light'
+  // No saved choice yet → follow the device (login page no longer shows a light grid under a dark OS).
+  const savedTheme = localStorage.getItem('nexerp_theme')
+    || ((window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light')
   applyTheme(savedTheme)
 
   // Register auth state listener first
