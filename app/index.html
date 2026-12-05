@@ -15593,6 +15593,7 @@ async function renderSettings(params={}) {
     <div class="card-header"><div class="card-title">${da.title}</div></div>
     <div style="padding:16px">
       <div style="font-size:12px;color:var(--text-3);margin-bottom:16px;line-height:1.5">${da.note}</div>
+      <div id="stg-sst-hint" style="margin-bottom:12px"></div>
       ${coaAccounts.length===0 ? `<div class="empty-state" style="padding:24px"><p>${APP.language==='bm'?'Sila tambah akaun dalam Chart of Accounts dahulu.':'Please add accounts in Chart of Accounts first.'}</p></div>` : `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
         ${DEFAULT_ACCOUNT_MAPPING_KEYS.map(m => {
@@ -15780,8 +15781,31 @@ async function renderSettings(params={}) {
     _rpEnsureStandardRoles()
     _rpRenderList()
     _settingsAuditPreview()
+    _stgSstHint()
   }
   _complianceRender()
+  // Deep link: openPage('settings',{focus:'<mapping key>'}) → scroll to that default-account field
+  if(params.focus) {
+    const f = document.getElementById('dam-' + String(params.focus).replace(/[^a-z_]/g, ''))
+    if(f) setTimeout(() => { f.scrollIntoView({behavior:'smooth', block:'center'}); f.focus(); f.style.outline = '2px solid var(--warning)' }, 80)
+  }
+}
+// Settings → Default Accounts: warn when the tenant has SST invoices/quotations but SST Payable is not mapped.
+async function _stgSstHint() {
+  const el = document.getElementById('stg-sst-hint')
+  if(!el) return
+  try {
+    if(await _getDefaultAccountId('sst_payable')) { el.innerHTML = ''; return }
+    const tid = APP.tenant.id
+    const inv = await sb.from('invoices').select('id').eq('tenant_id', tid).is('deleted_at', null).gt('tax_rate', 0).limit(1)
+    let used = !inv.error && (inv.data||[]).length > 0
+    if(!used) {
+      const q = await sb.from('quotations').select('id').eq('tenant_id', tid).is('deleted_at', null).gt('tax_rate', 0).limit(1)
+      used = !q.error && (q.data||[]).length > 0
+    }
+    if(!used) { const taxType = APP.tenant.tax_type || APP.tenant.config?.tax_type; used = taxType === 'sst_registered' }
+    el.innerHTML = used ? _sstMapHintHtml(false).replace(/<button[\s\S]*<\/button>/, '') : ''
+  } catch(e) { el.innerHTML = '' }
 }
 
 async function _settingsAuditPreview() {
@@ -16604,6 +16628,7 @@ async function _damSave() {
   msgEl.style.color='var(--success)'
   msgEl.textContent = t.saved
   showToast(t.saved, 'success')
+  try { _stgSstHint() } catch(e) {}
 }
 
 function _backfillLabels() {
@@ -25297,6 +25322,7 @@ function _slUpdateTotal() {
   const isBm = APP.language==='bm'
   const subtotal = _slItems.reduce((s,it)=>s+Number(it.qty||0)*Number(it.unit_price||0),0)
   const rate = _slGetSstRate()
+  try { _sstHintUpdate(rate) } catch(e) {}
   const tax = Math.round(subtotal * rate * 100) / 100
   const total = Math.round((subtotal + tax) * 100) / 100
   const el = document.getElementById('sl-grand-total')
@@ -25706,6 +25732,7 @@ async function renderInvForm(id=null) {
             <option value="0" ${Number(inv.tax_rate||0)===0?'selected':''}>${APP.language==='bm'?'Tiada SST (0%)':'No SST (0%)'}</option>
             ${_sstRateOptions(inv.tax_rate)}
           </select>
+          <div id="sl-sst-hint" style="max-width:320px"></div>
         </div>
         <div style="text-align:right;min-width:200px" id="sl-grand-total"></div>
       </div>
@@ -25782,6 +25809,26 @@ function _sstRateOptions(cur) {
   const c = Number(cur || 0)
   const rates = SST_RATES.includes(c) || c === 0 ? SST_RATES : SST_RATES.concat([c]).sort((a,b)=>a-b)
   return rates.map(r => `<option value="${r}" ${c===r?'selected':''}>SST ${Math.round(r*100)}%</option>`).join('')
+}
+// SST > 0 but no SST Payable default account → the sale journal books SST as revenue. Inline hint + deep link to map it.
+function _sstMapHintHtml(compact) {
+  const isBm = APP.language==='bm'
+  const admin = (typeof isTenantAdmin === 'function') ? isTenantAdmin() : false
+  const msg = isBm
+    ? 'Akaun lalai "SST Belum Bayar" belum ditetapkan — SST akan direkod sebagai hasil jualan dalam jurnal.'
+    : 'Default account "SST Payable" is not mapped — SST will be booked as sales revenue in the journal.'
+  const btn = admin
+    ? `<button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" onclick="openPage('settings',{focus:'sst_payable'})"><i class="ti ti-link"></i> ${isBm?'Tetapkan sekarang':'Map it now'}</button>`
+    : `<span style="color:var(--text-3)">${isBm?'Minta Owner/Admin tetapkan di Tetapan → Akaun Lalai.':'Ask an Owner/Admin to map it in Settings → Default Accounts.'}</span>`
+  return `<div role="status" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:${compact?'6px':'0'};padding:8px 10px;border:1px solid var(--warning);border-radius:var(--radius-sm);background:var(--bg);color:var(--text-2);font-size:12px;line-height:1.4"><i class="ti ti-alert-triangle" style="color:var(--warning)"></i><span style="flex:1;min-width:160px">${msg}</span>${btn}</div>`
+}
+async function _sstHintUpdate(rate) {
+  const el = document.getElementById('sl-sst-hint')
+  if(!el) return
+  if(!(Number(rate) > 0)) { el.innerHTML = ''; return }
+  let mapped = null
+  try { mapped = await _getDefaultAccountId('sst_payable') } catch(e) { mapped = 'x' }
+  el.innerHTML = mapped ? '' : _sstMapHintHtml(true)
 }
 // Outstanding = total − credited (credit notes) − paid. credit_total is optional until the P5 migration runs.
 function _invBal(i) {
@@ -26989,6 +27036,7 @@ async function renderQuoForm(id=null) {
             <option value="0" ${Number(quo.tax_rate||0)===0?'selected':''}>${APP.language==='bm'?'Tiada SST (0%)':'No SST (0%)'}</option>
             ${_sstRateOptions(quo.tax_rate)}
           </select>
+          <div id="sl-sst-hint" style="max-width:320px"></div>
         </div>
         <div style="text-align:right;min-width:200px;font-weight:700;font-size:16px" id="sl-grand-total"></div>
       </div>
