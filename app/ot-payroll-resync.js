@@ -1,5 +1,5 @@
 /* OT_PAYROLL_RESYNC_V1
- * Shared OT re-sum → payroll_records.ot_amount + net_pay.
+ * Shared OT re-sum → payroll_records.ot_amount + SOCSO/EIS/PCB (OT delta) + net_pay.
  * - Approve/Reject: if slip already exists for employee+period, update NOW.
  * - Run Payroll: post-pass re-sum (fixes payslip-statutory-partial wrap that dropped OT).
  * Idempotent re-sum only — NEVER incremental add. No new tables.
@@ -83,6 +83,19 @@
   }
   window._otNetFromRow = _otNetFromRow;
 
+  /** Employee fields _calcPayroll needs (same select + fallbacks as the payroll run). */
+  async function _otEmpForCalc(empId) {
+    var FA = 'fixed_allowance_type_1,fixed_allowance_1,fixed_allowance_type_2,fixed_allowance_2,fixed_allowance_type_3,fixed_allowance_3';
+    var sels = ['basic_salary,ic_no,zakat_enabled,zakat_amount,epf_exempt,skip_employer_contrib,' + FA,
+      'basic_salary,ic_no,zakat_enabled,zakat_amount,epf_exempt,skip_employer_contrib', 'basic_salary,ic_no,zakat_enabled,zakat_amount'];
+    for (var i = 0; i < sels.length; i++) {
+      var res = await sb.from('employees').select(sels[i]).eq('id', empId).eq('tenant_id', APP.tenant.id).maybeSingle();
+      if (!res.error) return res.data || null;
+      if (!/column|schema cache|does not exist/i.test(res.error.message || '')) return null;
+    }
+    return null;
+  }
+
   /**
    * Re-sum approved OT into existing payroll_records for employee+period.
    * Returns { updated, reason, otAmount, prId, lookupError }.
@@ -94,13 +107,13 @@
     }
     var prSel = await sb.from('payroll_records').select(
       'id,basic_salary,allowance_1,allowance_2,allowance_3,commission,advance,deduction_1,deduction_2,' +
-      'epf_employee,socso_employee,eis_employee,pcb,zakat,ot_amount,net_pay,amount_paid,balance_outstanding'
+      'epf_employee,socso_employee,socso_employer,eis_employee,eis_employer,pcb,zakat,ot_amount,net_pay,amount_paid,balance_outstanding'
     ).eq('tenant_id', APP.tenant.id).eq('employee_id', empId).eq('month', month).eq('year', year).maybeSingle();
 
     if (prSel.error && /ot_amount/i.test(prSel.error.message || '')) {
       prSel = await sb.from('payroll_records').select(
         'id,basic_salary,allowance_1,allowance_2,allowance_3,commission,advance,deduction_1,deduction_2,' +
-        'epf_employee,socso_employee,eis_employee,pcb,zakat,net_pay,amount_paid,balance_outstanding'
+        'epf_employee,socso_employee,socso_employer,eis_employee,eis_employer,pcb,zakat,net_pay,amount_paid,balance_outstanding'
       ).eq('tenant_id', APP.tenant.id).eq('employee_id', empId).eq('month', month).eq('year', year).maybeSingle();
     }
     if (prSel.error) {
@@ -117,8 +130,22 @@
       return { updated: false, reason: 'lookup_error', otAmount: 0, lookupError: fetched.lookupError, prId: row.id };
     }
     var otAmount = fetched.otAmount;
-    var netPay = _otNetFromRow(row, otAmount);
-    var payload = { ot_amount: otAmount, net_pay: netPay };
+    // OT is a SOCSO/EIS wage and PCB-taxable (not an EPF wage). When the period's OT changes, shift the
+    // stored statutory by the calculated difference (old OT → new OT), so manual Salary Disbursement edits stay.
+    // Only when the ot_amount column exists — otherwise the previous OT is unknown and deltas would stack.
+    var stat = {};
+    if (Object.prototype.hasOwnProperty.call(row, 'ot_amount') && r2(row.ot_amount) !== r2(otAmount) && typeof window._calcPayroll === 'function') {
+      var emp = await _otEmpForCalc(empId);
+      if (emp) {
+        var cNew = window._calcPayroll(Object.assign({}, emp, { ot_amount: otAmount })) || {};
+        var cOld = window._calcPayroll(Object.assign({}, emp, { ot_amount: Number(row.ot_amount || 0) })) || {};
+        ['socso_employee', 'socso_employer', 'eis_employee', 'eis_employer', 'pcb'].forEach(function (k) {
+          stat[k] = r2(Math.max(0, Number(row[k] || 0) + Number(cNew[k] || 0) - Number(cOld[k] || 0)));
+        });
+      }
+    }
+    var netPay = _otNetFromRow(Object.assign({}, row, stat), otAmount);
+    var payload = Object.assign({ ot_amount: otAmount, net_pay: netPay }, stat);
     if (row.amount_paid != null || row.balance_outstanding != null) {
       payload.balance_outstanding = r2(netPay - Number(row.amount_paid || 0));
     }

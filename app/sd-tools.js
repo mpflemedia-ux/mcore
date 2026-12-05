@@ -399,6 +399,7 @@
           zakat_amount: emp.zakat_amount != null ? emp.zakat_amount : f.zakat_amount,
           epf_exempt: !!f.epf_exempt,
           skip_employer_contrib: !!f.skip_employer_contrib,
+          ot_amount: Number(r.ot_amount) || 0, // OT counts for SOCSO/EIS/PCB (not EPF)
           // live SD allowance slots: per-type EPF/SOCSO/PCB flags (Payroll & OT Settings) decide which count as wages
           allowances: [1, 2, 3].map(function (i) {
             var tEl = document.getElementById('sd-atype' + i + '-' + r.id), aEl = document.getElementById('sd-a' + i + '-' + r.id);
