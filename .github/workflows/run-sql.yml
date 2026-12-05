@@ -1,0 +1,65 @@
+name: run-sql
+# Applies migration files under supabase/migrations/ to project wjqhhnjlgoigoagsnsen via the Supabase Management API
+# (POST /v1/projects/{ref}/database/query, runs as postgres). Manual only.
+# PUBLIC REPO → public logs: NEVER prints query results. Only file name, HTTP status, pass/fail, result row count,
+# and a truncated error message on failure. Each file runs as ONE query wrapped in BEGIN; … COMMIT; (all-or-nothing).
+# Needs repo secret SUPABASE_ACCESS_TOKEN.
+on:
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'One or more paths under supabase/migrations/ (space or comma separated), run in the given order'
+        required: true
+        type: string
+concurrency:
+  group: run-sql
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wjqhhnjlgoigoagsnsen
+      FILES: ${{ inputs.files }}
+    steps:
+      - name: Check secret
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error title=Missing secret::SUPABASE_ACCESS_TOKEN is not set. Add it in GitHub → repo Settings → Secrets and variables → Actions → New repository secret (value = Supabase personal access token from supabase.com/dashboard/account/tokens), then re-run this workflow."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - name: Validate paths
+        run: |
+          list=$(printf '%s' "$FILES" | tr ',' ' ')
+          [ -n "$(echo $list)" ] || { echo "::error::No files given"; exit 1; }
+          for f in $list; do
+            if ! printf '%s' "$f" | grep -Eq '^supabase/migrations/[0-9]{14}_[A-Za-z0-9_-]+\.sql$'; then
+              echo "::error::Rejected path (must be supabase/migrations/<14-digit timestamp>_<name>.sql): $f"; exit 1
+            fi
+            [ -f "$f" ] || { echo "::error::File not found: $f"; exit 1; }
+          done
+          echo "LIST=$list" >> "$GITHUB_ENV"
+      - name: Run SQL (results never printed)
+        run: |
+          set -eu
+          resp=$(mktemp)
+          for f in $LIST; do
+            body=$( { printf 'BEGIN;\n'; cat "$f"; printf '\nCOMMIT;\n'; } | jq -Rs '{query: .}')
+            code=$(curl -sS -o "$resp" -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H 'Content-Type: application/json' \
+              --data-binary "$body") || code=000
+            if [ "${code#2}" != "$code" ]; then
+              rows=$(jq -r 'if type=="array" then (length|tostring) else "n/a" end' "$resp" 2>/dev/null || echo n/a)
+              echo "PASS  $f  HTTP $code  last-result-rows=$rows"
+            else
+              msg=$(jq -r '.message // .error // .msg // "unknown error"' "$resp" 2>/dev/null | tr '\n' ' ' | cut -c1-300 || echo "unparseable error body")
+              echo "::error title=SQL failed::$f HTTP $code — $msg"
+              echo "FAIL  $f  HTTP $code  (transaction rolled back; later files not run)"
+              rm -f "$resp"; exit 1
+            fi
+          done
+          rm -f "$resp"
