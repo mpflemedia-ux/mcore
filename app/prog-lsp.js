@@ -71,6 +71,7 @@
   window.renderProgrammes = async function (params) {
     params = params || {};
     if (typeof canAccess === 'function' && !canAccess('crm')) { if (typeof renderAccessDenied === 'function') renderAccessDenied(); return; }
+    if (params.prog) S.progId = String(params.prog);
     if (params.tab) S.tab = params.tab;
     if (params.lead) { S.tab = 'leads'; S.openLead = String(params.lead); }
     var main = document.getElementById('main');
