@@ -19,7 +19,7 @@
   function t(en, ms) { return bm() ? ms : en; }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' }[c];
+      return { '&': '\x26amp;', '<': '\x26lt;', '>': '\x26gt;', '"': '\x26quot;', "'": '\x26#39;' }[c];
     });
   }
   function tid() { return APP && APP.tenant && APP.tenant.id; }

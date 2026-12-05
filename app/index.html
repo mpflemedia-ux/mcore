@@ -4451,9 +4451,10 @@ function toggleAIChat() {
 }
 
 function _aiEscapeHtml(s) {
-  const d = document.createElement('div')
-  d.textContent = s
-  return d.innerHTML
+  // Safe for text AND attribute values (quotes escaped). String-replace, no DOM.
+  return (s == null ? '' : String(s))
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
 
 function renderAIChatMessages() {
@@ -9211,7 +9212,7 @@ async function _dbFillCardInsights(ctx) {
       body = _dbInsightToSecondPerson(body, isBm)
       let tIdx = c.titleIdx
       if(c.key === 'pnl' && Number(ctx.netPL||0) >= 0) tIdx = 6
-      el.innerHTML = _dbInsightTag(tIdx, isBm) + '<div>' + String(body).replace(/</g, '<') + '</div>'
+      el.innerHTML = _dbInsightTag(tIdx, isBm) + '<div>' + _aiEscapeHtml(body) + '</div>'
     })
   }
 
@@ -9621,7 +9622,7 @@ async function _dbRenderLowStock() {
       const rp = Number(p.reorder_point != null ? p.reorder_point : 5)
       const unit = p.unit || ''
       return `<tr>
-        <td style="padding:8px 6px;border-bottom:1px solid var(--db-border,rgba(255,255,255,.06));color:var(--db-text)">${name.replace(/</g,'<')}</td>
+        <td style="padding:8px 6px;border-bottom:1px solid var(--db-border,rgba(255,255,255,.06));color:var(--db-text)">${_aiEscapeHtml(name)}</td>
         <td style="padding:8px 6px;border-bottom:1px solid var(--db-border,rgba(255,255,255,.06));text-align:right;color:${qty<=0?'#EF4444':'#F59E0B'};font-weight:600">${qty}${unit?' '+unit:''}</td>
         <td style="padding:8px 6px;border-bottom:1px solid var(--db-border,rgba(255,255,255,.06));text-align:right;color:var(--db-text4)">${rp}</td>
       </tr>`
@@ -13393,7 +13394,7 @@ async function _devZoneRadarInsight(moduleCoverage) {
     if(error || !data?.success) throw new Error('ai failed')
     let reply = String((data.data && (data.data.reply||data.data.text||data.data.message))||'').trim()
     if(!reply || reply.length<12) throw new Error('empty')
-    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + reply.replace(/</g,'<') + '</div>'
+    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + _aiEscapeHtml(reply) + '</div>'
   } catch(e) {
     el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + fallback() + '</div>'
   }
@@ -13439,7 +13440,7 @@ async function _devBurnupInsight(items) {
     if(error || !data?.success) throw new Error('ai failed')
     let reply = String((data.data && (data.data.reply||data.data.text||data.data.message))||'').trim()
     if(!reply || reply.length<12) throw new Error('empty')
-    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + reply.replace(/</g,'<') + '</div>'
+    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + _aiEscapeHtml(reply) + '</div>'
   } catch(e) {
     el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + fallback() + '</div>'
   }
@@ -14164,7 +14165,7 @@ async function _adminContentInsight(stats) {
     if(error || !data?.success) throw new Error('ai failed')
     let reply = String((data.data && (data.data.reply||data.data.text||data.data.message))||'').trim()
     if(!reply || reply.length<12) throw new Error('empty')
-    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + reply.replace(/</g,'<') + '</div>'
+    el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + _aiEscapeHtml(reply) + '</div>'
   } catch(e) {
     el.innerHTML = '<span class="db-ai-tag">AI</span><div>' + fallback() + '</div>'
   }
@@ -17132,7 +17133,7 @@ async function _crmLoad() {
     if (filt && srcRows) {
       const keep = _crmState.source || ''
       const uniq = [...new Set(srcRows.map(r => String(r.source||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b))
-      const esc = (s) => String(s).replace(/&/g,'&').replace(/"/g,'"').replace(/</g,'<')
+      const esc = _aiEscapeHtml
       const allLabel = APP.language==='bm'?'Semua sumber':'All sources'
       filt.innerHTML = `<option value="">${allLabel}</option>` + uniq.map(s => `<option value="${esc(s)}" ${s===keep?'selected':''}>${esc(s)}</option>`).join('')
     }
@@ -17158,15 +17159,15 @@ async function _crmLoad() {
         <th>${t.name}</th><th>${t.email}</th><th>${t.phone}</th><th>${t.city}</th><th>${t.source||(APP.language==='bm'?'Sumber':'Source')}</th><th>${t.created}</th><th style="width:120px"></th>
       </tr></thead>
       <tbody>${data.map(c => `<tr onclick="openPage('crm',{view:'detail',id:'${c.id}'})" style="cursor:pointer">
-        <td><strong>${c.name||'-'}</strong></td>
-        <td style="color:var(--text-2)">${c.email||'-'}</td>
-        <td style="color:var(--text-2);white-space:nowrap">${c.phone||'-'}</td>
-        <td style="color:var(--text-2)">${c.city||'-'}</td>
-        <td style="color:var(--text-2)">${c.source||'-'}</td>
+        <td><strong>${_aiEscapeHtml(c.name||'-')}</strong></td>
+        <td style="color:var(--text-2)">${_aiEscapeHtml(c.email||'-')}</td>
+        <td style="color:var(--text-2);white-space:nowrap">${_aiEscapeHtml(c.phone||'-')}</td>
+        <td style="color:var(--text-2)">${_aiEscapeHtml(c.city||'-')}</td>
+        <td style="color:var(--text-2)">${_aiEscapeHtml(c.source||'-')}</td>
         <td style="color:var(--text-3);font-size:12px;white-space:nowrap">${c.created_at?new Date(c.created_at).toLocaleDateString('en-MY'):'-'}</td>
         <td onclick="event.stopPropagation()" style="white-space:nowrap">
           <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" onclick="openPage('crm',{view:'form',id:'${c.id}'})"><i class="ti ti-edit"></i></button>
-          ${(typeof canDelete==='function'&&canDelete('crm'))?`<button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" onclick="_crmDelete('${c.id}','${(c.name||'').replace(/'/g,'\\\'')}')" title="${t.del}"><i class="ti ti-trash"></i></button>`:''}
+          ${(typeof canDelete==='function'&&canDelete('crm'))?`<button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" data-id="${_aiEscapeHtml(c.id)}" data-name="${_aiEscapeHtml(c.name||'')}" onclick="_crmDelete('${c.id}',this.dataset.name)" title="${t.del}"><i class="ti ti-trash"></i></button>`:''}
         </td>
       </tr>`).join('')}</tbody>
     </table>`
@@ -17250,27 +17251,27 @@ async function renderCustomerForm(id=null) {
     <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.name}</label>
-        <input id="cf-name" type="text" class="form-input" value="${cust.name||''}" placeholder="Nama penuh / Company name">
+        <input id="cf-name" type="text" class="form-input" value="${_aiEscapeHtml(cust.name||'')}" placeholder="Nama penuh / Company name">
       </div>
       <div class="form-group">
         <label class="form-label">${t.email}</label>
-        <input id="cf-email" type="email" class="form-input" value="${cust.email||''}" placeholder="email@example.com">
+        <input id="cf-email" type="email" class="form-input" value="${_aiEscapeHtml(cust.email||'')}" placeholder="email@example.com">
       </div>
       <div class="form-group">
         <label class="form-label">${t.phone}</label>
-        <input id="cf-phone" type="text" class="form-input" value="${cust.phone||''}" placeholder="+601X-XXXXXXX">
+        <input id="cf-phone" type="text" class="form-input" value="${_aiEscapeHtml(cust.phone||'')}" placeholder="+601X-XXXXXXX">
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.addr}</label>
-        <input id="cf-addr" type="text" class="form-input" value="${cust.address_line1||''}" placeholder="No, Jalan, Taman...">
+        <input id="cf-addr" type="text" class="form-input" value="${_aiEscapeHtml(cust.address_line1||'')}" placeholder="No, Jalan, Taman...">
       </div>
       <div class="form-group">
         <label class="form-label">${t.city}</label>
-        <input id="cf-city" type="text" class="form-input" value="${cust.city||''}" placeholder="Kuala Lumpur">
+        <input id="cf-city" type="text" class="form-input" value="${_aiEscapeHtml(cust.city||'')}" placeholder="Kuala Lumpur">
       </div>
       <div class="form-group">
         <label class="form-label">${t.postcode}</label>
-        <input id="cf-postcode" type="text" class="form-input" value="${cust.postcode||''}" placeholder="50000" maxlength="5">
+        <input id="cf-postcode" type="text" class="form-input" value="${_aiEscapeHtml(cust.postcode||'')}" placeholder="50000" maxlength="5">
       </div>
       <div class="form-group">
         <label class="form-label">${t.state}</label>
@@ -17281,11 +17282,11 @@ async function renderCustomerForm(id=null) {
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.source||(APP.language==='bm'?'Sumber':'Source')}</label>
-        <input id="cf-source" type="text" class="form-input" value="${cust.source||''}" placeholder="Ceonita, MIHAS, TikTok, meetup...">
+        <input id="cf-source" type="text" class="form-input" value="${_aiEscapeHtml(cust.source||'')}" placeholder="Ceonita, MIHAS, TikTok, meetup...">
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.notes}</label>
-        <textarea id="cf-notes" class="form-input" rows="3" style="resize:vertical">${cust.notes||''}</textarea>
+        <textarea id="cf-notes" class="form-input" rows="3" style="resize:vertical">${_aiEscapeHtml(cust.notes||'')}</textarea>
       </div>
     </div>
     <div style="padding:0 20px 20px;display:flex;gap:12px">
@@ -17404,7 +17405,7 @@ async function renderCustomerSOA(id) {
   <div class="page-header no-print">
     <div>
       <div class="page-title">${t.title}</div>
-      <div style="font-size:13px;color:var(--text-3);margin-top:2px;cursor:pointer" onclick="openPage('crm',{view:'detail',id:'${id}'})">← ${t.back}: ${cust.name}</div>
+      <div style="font-size:13px;color:var(--text-3);margin-top:2px;cursor:pointer" onclick="openPage('crm',{view:'detail',id:'${id}'})">← ${t.back}: ${_aiEscapeHtml(cust.name)}</div>
     </div>
     <div style="display:flex;gap:8px">
       <button class="btn btn-primary btn-sm" onclick="_pdocSetPrintFilename('${soaPrintFilename}');window.print()"><i class="ti ti-printer"></i> ${t.print}</button>
@@ -17418,7 +17419,7 @@ async function renderCustomerSOA(id) {
         <div style="font-size:12px;color:var(--text-3);margin-top:4px">${t.title}</div>
       </div>
       <div style="text-align:right;font-size:13px">
-        <div><strong>${cust.name}</strong></div>
+        <div><strong>${_aiEscapeHtml(cust.name)}</strong></div>
         <div style="color:var(--text-3)">${[cust.phone,cust.email].filter(Boolean).join(' · ')||''}</div>
         <div style="color:var(--text-3);margin-top:4px">${isBm?'Dicetak':'Printed'}: ${formatDate(new Date().toISOString().slice(0,10))}</div>
       </div>
@@ -17569,7 +17570,7 @@ async function renderCustomerDetail(id) {
   document.getElementById('main').innerHTML = `
   <div class="page-header">
     <div>
-      <div class="page-title">${cust.name}</div>
+      <div class="page-title">${_aiEscapeHtml(cust.name)}</div>
       <div style="font-size:13px;color:var(--text-3);margin-top:2px;cursor:pointer" onclick="openPage('crm')">← ${t.back}</div>
     </div>
     <div class="crm-detail-actions" style="display:flex;gap:8px;flex-wrap:wrap">
@@ -17989,7 +17990,7 @@ async function _pcShowIssue() {
       .order('name', {ascending:true})
     if(emps && emps.length) {
       empCount = emps.length
-      opts += emps.map(e => `<option value="${e.id}" data-name="${String(e.name||'').replace(/"/g,'"')}">${_aiEscapeHtml(e.name||'-')}</option>`).join('')
+      opts += emps.map(e => `<option value="${e.id}" data-name="${_aiEscapeHtml(e.name||'')}">${_aiEscapeHtml(e.name||'-')}</option>`).join('')
     }
   } catch(err) { console.warn('_pcShowIssue employees', err) }
 
@@ -19165,7 +19166,7 @@ async function _faLoadList() {
   <tbody>${rows.map(a=>{
     const nbv = Number(a.purchase_price) - Number(a.accumulated_dep||0)
     return `<tr onclick="openPage('accounting',{view:'fa-detail',id:'${a.id}'})" style="cursor:pointer">
-      <td style="white-space:nowrap"><strong>${a.asset_no}</strong></td><td>${a.name}</td><td>${a.category||'-'}</td><td style="white-space:nowrap">${formatDate(a.purchase_date)}</td>
+      <td style="white-space:nowrap"><strong>${a.asset_no}</strong></td><td>${_aiEscapeHtml(a.name)}</td><td>${_aiEscapeHtml(a.category||'-')}</td><td style="white-space:nowrap">${formatDate(a.purchase_date)}</td>
       <td style="text-align:right">${formatRM(a.purchase_price)}</td><td style="text-align:right">${formatRM(a.accumulated_dep||0)}</td>
       <td style="text-align:right">${formatRM(nbv)}</td>
       <td style="white-space:nowrap"><span style="color:${a.status==='active'?'var(--success)':'var(--text-3)'};font-weight:600">${a.status==='active'?t.active:t.disposed}</span></td>
@@ -19570,7 +19571,7 @@ async function _coaLoad() {
         <td>${a.is_active===false?`<span style="color:var(--text-3);font-size:11px">●</span>`:`<span style="color:var(--success);font-size:11px">●</span>`}</td>
         <td style="white-space:nowrap">
           <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" onclick="openPage('accounting',{view:'coa-form',id:'${a.id}'})"><i class="ti ti-edit"></i></button>
-          <button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" onclick="_coaDelete('${a.id}','${(a.name_en||'').replace(/'/g,"\\'")}')"><i class="ti ti-trash"></i></button>
+          <button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" data-id="${_aiEscapeHtml(a.id)}" data-name="${_aiEscapeHtml(a.name_en||'')}" onclick="_coaDelete('${a.id}',this.dataset.name)"><i class="ti ti-trash"></i></button>
         </td>
       </tr>`
     }).join('')}</tbody>
@@ -20460,7 +20461,7 @@ function _expRenderListTable() {
     <td style="white-space:nowrap"><span style="color:${statusColor(e.status)};font-weight:600">${statusLabel(e.status)}</span></td>
     <td style="text-align:center" onclick="event.stopPropagation()">
       <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)"
-        onclick="_expDelete('${e.id}','${(e.ref_no||e.description||'').replace(/'/g,"\\'")}','${String(e.status||'pending').replace(/'/g,"\\'")}')" title="${t.del||'Delete'}">
+        data-id="${_aiEscapeHtml(e.id)}" data-name="${_aiEscapeHtml(e.ref_no||e.description||'')}" data-status="${_aiEscapeHtml(e.status||'pending')}" onclick="_expDelete('${e.id}',this.dataset.name,this.dataset.status)" title="${t.del||'Delete'}">
         <i class="ti ti-trash"></i>
       </button>
     </td>
@@ -24796,9 +24797,9 @@ function _prodCategoryDatalistHtml(cats, selected) {
     seen.add(key)
     merged.push(k)
   })
-  const val = (selected || '').replace(/"/g, '"')
+  const val = _aiEscapeHtml(selected || '')
   const ph = isBm ? 'Contoh: Minuman, Barangan…' : 'e.g. Beverage, Goods…'
-  const opts = merged.map(c => `<option value="${String(c).replace(/"/g, '"')}"></option>`).join('')
+  const opts = merged.map(c => `<option value="${_aiEscapeHtml(c)}"></option>`).join('')
   return `<input id="pf-category" type="text" class="form-input" list="pf-category-list" value="${val}" placeholder="${ph}" autocomplete="off">
     <datalist id="pf-category-list">${opts}</datalist>`
 }
@@ -24807,7 +24808,7 @@ function _prodCategoryFilterOptionsHtml(cats, selected) {
   const ph = isBm ? 'Semua kategori' : 'All categories'
   const sel = (selected || '').trim()
   return `<option value="">${ph}</option>` + (cats || []).map(c => {
-    const esc = String(c).replace(/"/g, '"')
+    const esc = _aiEscapeHtml(c)
     return `<option value="${esc}" ${sel === c ? 'selected' : ''}>${esc}</option>`
   }).join('')
 }
@@ -25480,7 +25481,7 @@ function _invRenderListTable(t) {
       <span class="tbl-row-acts">
       ${overdue?`<button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" onclick="_invDraftReminder('${i.id}')"><i class="ti ti-mail"></i></button>`:''}
       ${(typeof canDelete==='function'&&canDelete('sales'))?`<button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)"
-        onclick="_invoiceDelete('${i.id}','${(i.ref_no||'').replace(/'/g,"\\'")}',${Number(i.paid_amt||0)})" title="${t.del||'Delete'}">
+        data-id="${_aiEscapeHtml(i.id)}" data-name="${_aiEscapeHtml(i.ref_no||'')}" onclick="_invoiceDelete('${i.id}',this.dataset.name,${Number(i.paid_amt||0)})" title="${t.del||'Delete'}">
         <i class="ti ti-trash"></i>
       </button>`:''}
       </span>
@@ -25996,7 +25997,7 @@ function _showPublicLinkModal(link, refNo) {
       <div class="modal-box-body">
         <p style="font-size:13px;color:var(--text-3);margin:0">${isBm?'Pelanggan boleh buka tanpa login (view-only).':'Customer can open without login (view-only).'}</p>
         ${refNo?`<div style="font-size:12px;color:var(--text-3)">${_aiEscapeHtml(refNo)}</div>`:''}
-        <input type="text" id="public-link-input" class="form-input" readonly value="${String(link).replace(/"/g,'"')}" style="font-size:12px" onclick="this.select()">
+        <input type="text" id="public-link-input" class="form-input" readonly value="${_aiEscapeHtml(link)}" style="font-size:12px" onclick="this.select()">
       </div>
       <div class="modal-box-footer" style="flex-wrap:wrap">
         <button class="btn btn-primary" style="flex:1" onclick="_copyPublicLink()"><i class="ti ti-copy"></i> ${isBm?'Salin link':'Copy link'}</button>
@@ -26804,7 +26805,7 @@ function _quoRenderListTable() {
   const statusLabel = s => String(s||'').toLowerCase()==='converted' ? (t.converted||'Converted') : (t.draft||'Draft')
   wrap.innerHTML = `<table><thead><tr><th>${t.quoNo}</th><th>${t.customer}</th><th>${t.date}</th><th style="text-align:right">${t.total}</th><th>${t.status}</th><th style="width:48px"></th></tr></thead>
   <tbody>${rows.map(q=>`<tr onclick="openPage('sales',{view:'quo-form',id:'${q.id}'})" style="cursor:pointer">
-    <td style="white-space:nowrap"><strong>${q.ref_no||'-'}</strong></td><td>${q.customer_name||'-'}</td><td style="white-space:nowrap">${formatDate(q.issue_date)}</td>
+    <td style="white-space:nowrap"><strong>${q.ref_no||'-'}</strong></td><td>${_aiEscapeHtml(q.customer_name||'-')}</td><td style="white-space:nowrap">${formatDate(q.issue_date)}</td>
     <td style="text-align:right">${formatRM(q.total)}</td><td>${statusLabel(q.status)}</td>
     <td style="text-align:center">
       ${(typeof canDelete==='function'&&canDelete('sales'))?`<button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)"
@@ -26888,7 +26889,7 @@ async function renderQuoForm(id=null) {
       <div class="form-group"><label class="form-label">${t.customer}</label>
         <select id="qf-customer" class="form-select">
           <option value="">-- ${APP.language==='bm'?'Pilih':'Select'} --</option>
-          ${customers.map(c=>`<option value="${c.id}" ${quo.customer_id===c.id?'selected':''}>${c.name}</option>`).join('')}
+          ${customers.map(c=>`<option value="${c.id}" ${quo.customer_id===c.id?'selected':''}>${_aiEscapeHtml(c.name)}</option>`).join('')}
         </select>
       </div>
       <div class="form-group"><label class="form-label">${t.date}</label><input id="qf-date" type="date" class="form-input" value="${quo.issue_date||''}"></div>
@@ -27161,7 +27162,7 @@ async function renderDOForm(params={}) {
   }
   const preInv = params.invoiceId || params.invoice_id || ''
   const preCust = params.customerId || params.customer_id || ''
-  const preAddr = (params.address || '').replace(/</g,'<')
+  const preAddr = _aiEscapeHtml(params.address || '')
 
   document.getElementById('main').innerHTML = `
   <div class="page-header"><div>
@@ -27518,8 +27519,8 @@ async function _suppLoad() {
   wrap.innerHTML = `<table><thead><tr><th>${t.name}</th><th>${t.phone}</th><th>${t.email}</th><th style="width:100px"></th></tr></thead>
   <tbody>${list.map(s=>`<tr>
     <td><strong>${_aiEscapeHtml(s.name)}</strong></td>
-    <td style="white-space:nowrap">${s.phone||'-'}</td>
-    <td>${s.email||'-'}</td>
+    <td style="white-space:nowrap">${_aiEscapeHtml(s.phone||'-')}</td>
+    <td>${_aiEscapeHtml(s.email||'-')}</td>
     <td style="white-space:nowrap">
       <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" title="${APP.language==='bm'?'Penyata Akaun':'Statement'}" onclick="openPage('purchasing',{view:'supplier-soa',id:'${s.id}'})"><i class="ti ti-file-analytics"></i></button>
       <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" onclick="openPage('purchasing',{view:'supplier-form',id:'${s.id}'})"><i class="ti ti-edit"></i></button>
@@ -27802,7 +27803,7 @@ function _poRenderListTable() {
     <td style="white-space:nowrap"><span style="color:${statusColor(p.status)};font-weight:600">${statusLabel(p.status)}</span></td>
     <td style="text-align:center" onclick="event.stopPropagation()">
       <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)"
-        onclick="_poDelete('${p.id}','${(p.po_no||'').replace(/'/g,"\\'")}','${String(p.status||'').replace(/'/g,"\\'")}')" title="${t.del||'Delete'}">
+        data-id="${_aiEscapeHtml(p.id)}" data-name="${_aiEscapeHtml(p.po_no||'')}" data-status="${_aiEscapeHtml(p.status||'')}" onclick="_poDelete('${p.id}',this.dataset.name,this.dataset.status)" title="${t.del||'Delete'}">
         <i class="ti ti-trash"></i>
       </button>
     </td>
@@ -27914,7 +27915,7 @@ async function renderPOForm(id=null) {
       <div class="form-group"><label class="form-label">${t.supplier}</label>
         <select id="pf-supplier" class="form-select">
           <option value="">-- ${APP.language==='bm'?'Pilih':'Select'} --</option>
-          ${suppliers.map(s=>`<option value="${s.id}" ${po.supplier_id===s.id?'selected':''}>${s.name}</option>`).join('')}
+          ${suppliers.map(s=>`<option value="${s.id}" ${po.supplier_id===s.id?'selected':''}>${_aiEscapeHtml(s.name)}</option>`).join('')}
         </select>
       </div>
       <div class="form-group"><label class="form-label">${t.orderDate}</label><input id="pf-order-date" type="date" class="form-input" value="${po.order_date||''}"></div>
@@ -28410,7 +28411,7 @@ function _billRenderListTable() {
     <td style="white-space:nowrap"><span style="color:${statusColor(b.status)};font-weight:600">${statusLabel(b.status)}</span></td>
     <td style="text-align:center" onclick="event.stopPropagation()">
       <button type="button" class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)"
-        onclick="_billDelete('${b.id}','${(b.bill_no||b.ref_no||'').replace(/'/g,"\\'")}',${Number(b.paid_amt||0)})" title="${t.del||'Delete'}">
+        data-id="${_aiEscapeHtml(b.id)}" data-name="${_aiEscapeHtml(b.bill_no||b.ref_no||'')}" onclick="_billDelete('${b.id}',this.dataset.name,${Number(b.paid_amt||0)})" title="${t.del||'Delete'}">
         <i class="ti ti-trash"></i>
       </button>
     </td>
@@ -28478,7 +28479,7 @@ async function renderSupplierBillForm(id=null) {
       <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.supplier}</label>
         <select id="bf-supplier" class="form-select" onchange="_billSupplierChanged(this.value)">
           <option value="">-- ${APP.language==='bm'?'Pilih':'Select'} --</option>
-          ${(suppliers||[]).map(s=>`<option value="${s.id}" ${bill.supplier_id===s.id?'selected':''}>${s.name}</option>`).join('')}
+          ${(suppliers||[]).map(s=>`<option value="${s.id}" ${bill.supplier_id===s.id?'selected':''}>${_aiEscapeHtml(s.name)}</option>`).join('')}
         </select>
       </div>
       <div class="form-group"><label class="form-label">${t.po}</label>
@@ -28983,7 +28984,7 @@ async function _cnSave(invoiceId) {
 // Print signature blocks: blank space + line + name + role (filled only). Centered.
 function _pdocSigPrintHtml(slots) {
   // slots: [{name, role}] — empty names skipped
-  const esc = s => String(s||'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>')
+  const esc = s => _aiEscapeHtml(s||'')
   const filled = (slots||[]).filter(s => s && String(s.name||'').trim())
   if(!filled.length) return ''
   const cells = filled.map(s =>
@@ -31275,7 +31276,7 @@ function _appRenderListTable() {
     <td style="white-space:nowrap"><span style="color:${statusColor(a.status)};font-weight:600">${statusLabel(a.status)}</span></td>
     <td style="white-space:nowrap">${a.interview_date?formatDate(a.interview_date):'-'}</td>
     <td onclick="event.stopPropagation()">
-      <button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" onclick="_appDelete('${a.id}','${(a.full_name||'').replace(/'/g,"\\'")}')" title="${t.del}"><i class="ti ti-trash"></i></button>
+      <button class="btn btn-outline btn-sm" style="padding:4px 8px;color:var(--danger);border-color:var(--danger)" data-id="${_aiEscapeHtml(a.id)}" data-name="${_aiEscapeHtml(a.full_name||'')}" onclick="_appDelete('${a.id}',this.dataset.name)" title="${t.del}"><i class="ti ti-trash"></i></button>
     </td>
   </tr>`).join('')}</tbody></table>`
 }
@@ -33798,7 +33799,7 @@ function _sdSigSlots() {
   })
 }
 function _sdBuildPrintSigsHtml() {
-  const esc = s => String(s||'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>')
+  const esc = s => _aiEscapeHtml(s||'')
   const items = []
   _sdSigSlots().forEach(s => {
     if(!s.name) return
@@ -33814,7 +33815,7 @@ function _sdBuildPrintSigsHtml() {
   return items.join('')
 }
 function _sdBuildPrintOnlySigsHtml() {
-  const esc = s => String(s||'').replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>')
+  const esc = s => _aiEscapeHtml(s||'')
   const filled = _sdSigSlots().filter(s => s.name)
   if(!filled.length) return ''
   const cells = filled.map(s =>
@@ -38616,7 +38617,7 @@ function _posRenderCart() {
     <div class="pos-line">
       ${c.image_url ? `<img class="pos-line-thumb" src="${_aiEscapeHtml(c.image_url)}" loading="lazy" alt="">` : ''}
       <div class="pos-line-info">
-        <div class="pos-line-name">${c.name}</div>
+        <div class="pos-line-name">${_aiEscapeHtml(c.name)}</div>
         <div class="pos-line-meta">${formatRM(c.unit_price)} × ${c.qty}</div>
       </div>
       <div class="pos-qty">
@@ -38916,7 +38917,7 @@ async function _posCheckout() {
   if(body) {
     body.innerHTML = `<div class="pos-receipt-box">
       <div style="text-align:center;margin-bottom:10px;font-weight:700">${isBm2?'Resit':'Receipt'} ${receiptNo}</div>
-      ${cartSnapshot.map(c=>`<div class="r-row"><span>${c.qty}× ${c.name}</span><span>${formatRM(c.qty*Number(c.unit_price||0))}</span></div>`).join('')}
+      ${cartSnapshot.map(c=>`<div class="r-row"><span>${c.qty}× ${_aiEscapeHtml(c.name)}</span><span>${formatRM(c.qty*Number(c.unit_price||0))}</span></div>`).join('')}
       <div class="r-row r-total"><span>${isBm2?'Jumlah':'Total'}</span><span>${formatRM(total)}</span></div>
       <div class="r-row"><span>${isBm2?'Bayaran':'Payment'}</span><span>${methodLabel}</span></div>
       ${change!==null ? `<div class="r-row"><span>${isBm2?'Diterima':'Tendered'}</span><span>${formatRM(tender)}</span></div><div class="r-row"><span>${isBm2?'Baki':'Change'}</span><span>${formatRM(change)}</span></div>` : ''}
@@ -40265,7 +40266,7 @@ function obRenderStep() {
     body += `
       <div style="font-size:22px;font-weight:700;color:var(--text);margin-bottom:6px;font-family:'Space Grotesk',sans-serif">${L==='bm'?'Nama syarikat anda?':'What is your company name?'}</div>
       <p style="font-size:13px;color:var(--text-3);margin:0 0 18px">${L==='bm'?'Akan dipaparkan pada invois & dokumen.':'Shown on invoices and documents.'}</p>
-      <input class="ob-input" id="ob-company" value="${(OB.data.company_name||'').replace(/"/g,'"')}" placeholder="${L==='bm'?'cth. Atas Angin My Sdn. Bhd.':'e.g. Atas Angin My Sdn. Bhd.'}" style="font-size:16px;padding:14px 16px" oninput="OB.data.company_name=this.value">
+      <input class="ob-input" id="ob-company" value="${_aiEscapeHtml(OB.data.company_name||'')}" placeholder="${L==='bm'?'cth. Atas Angin My Sdn. Bhd.':'e.g. Atas Angin My Sdn. Bhd.'}" style="font-size:16px;padding:14px 16px" oninput="OB.data.company_name=this.value">
       <div class="ob-actions" style="margin-top:24px">
         <button class="ob-btn ob-btn-outline" onclick="OB.step=0;obRenderStep()"><i class="ti ti-arrow-left"></i> ${L==='bm'?'Balik':'Back'}</button>
         <button class="ob-btn ob-btn-primary" onclick="obNext()">${L==='bm'?'Teruskan':'Continue'} <i class="ti ti-arrow-right"></i></button>
@@ -40931,10 +40932,10 @@ if('serviceWorker' in navigator){
 <script src="./print-hide-fabs.js?v=1"></script>
 <script src="./settings-roles-ui.js?v=2"></script>
 <script src="./role-permissions-sync.js?v=10"></script>
-<script src="./booking.js?v=4"></script>
-<script src="./sales-academy.js?v=20"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=20&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
+<script src="./booking.js?v=5"></script>
+<script src="./sales-academy.js?v=21"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=21&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
 <script src="./booking-shortcut.js?v=1"></script>
-<script src="./shifts.js?v=5"></script>
+<script src="./shifts.js?v=6"></script>
 <script src="./booking-token-fix.js?v=5"></script>
 <script src="./booking-pub-css.js?v=1"></script>
 <script src="./booking-pub-i18n.js?v=1"></script>
@@ -40943,7 +40944,7 @@ if('serviceWorker' in navigator){
 <script src="./pv-preview-scroll.js?v=4"></script>
 <script src="./pdoc-preview-light.js?v=1"></script>
 <script src="./pv-sig-boxes.js?v=1"></script>
-<script src="./projects.js?v=16"></script>
+<script src="./projects.js?v=17"></script>
 <script src="./pj-wa-css.js?v=2"></script>
 <script src="./pj-wa-core.js?v=2"></script>
 <script src="./pj-wa-pick.js?v=1"></script>
@@ -40968,10 +40969,10 @@ if('serviceWorker' in navigator){
 <script src="./pj-all-ui.js?v=5"></script>
 <script src="./pj-all-filter.js?v=2"></script>
 <script src="./pj-all-group.js?v=1"></script>
-<script src="./pj-share-core.js?v=4"></script>
+<script src="./pj-share-core.js?v=5"></script>
 <script src="./pj-share-wa.js?v=2"></script>
 <script src="./pj-done-auto.js?v=2"></script>
-<script src="./pj-share-tasks.js?v=1"></script>
+<script src="./pj-share-tasks.js?v=2"></script>
 <script src="./pj-pub-report-css.js?v=1"></script>
 <script src="./pj-pub-report.js?v=4"></script>
 <script src="./pj-ai-import.js?v=2"></script>
@@ -41201,7 +41202,7 @@ if('serviceWorker' in navigator){
 <script src="./bo-cust.js?v=1"></script>
 <script src="./bo-weekly.js?v=1"></script>
 <script src="./bo-qr.js?v=1"></script>
-<script src="./admin-health.js?v=1"></script>
+<script src="./admin-health.js?v=2"></script>
 <script src="./tenant-badge-id.js?v=1"></script>
 <script src="./pay-i18n.js?v=1"></script>
 <script src="./pay-core.js?v=1"></script>

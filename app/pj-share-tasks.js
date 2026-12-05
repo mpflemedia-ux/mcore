@@ -5,7 +5,7 @@
 (function () {
   if (window._pjShareTasks || !window.PJS) return; window._pjShareTasks = 1;
   function t(en, ms) { return window.APP && APP.language === 'bm' ? ms : en; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' }[c]; }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '\x26amp;', '<': '\x26lt;', '>': '\x26gt;', '"': '\x26quot;', "'": '\x26#39;' }[c]; }); }
 
   function decorate(st) {
     var main = document.getElementById('main'); if (!main || !PJS.can || !PJS.can()) return;
