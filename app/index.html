@@ -3278,7 +3278,7 @@ async function loadNotifications() {
   try {
     const today = new Date().toISOString().slice(0,10)
     const [{data: overdue}, {data: products}, {data: leaves}] = await Promise.all([
-      prefs.overdue ? sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,due_date').eq('tenant_id',APP.tenant.id).is('deleted_at',null).neq('status','paid').lt('due_date', today).limit(15) : Promise.resolve({data:[]}),
+      prefs.overdue ? sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,due_date'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)').lt('due_date', today).limit(15) : Promise.resolve({data:[]}),
       prefs.low_stock ? sb.from('products').select('id,name_en,name_bm,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null).limit(200) : Promise.resolve({data:[]}),
       prefs.leave ? sb.from('leave_requests').select('id,employee_id,start_date,status,leave_type').eq('tenant_id',APP.tenant.id).eq('status','pending').limit(10) : Promise.resolve({data:[]}),
     ])
@@ -3286,7 +3286,7 @@ async function loadNotifications() {
     const items = []
     const dismissed = new Set(prefs.dismissed || [])
     ;(overdue||[]).forEach(inv => {
-      const bal = Number(inv.total||0) - Number(inv.paid_amt||0)
+      const bal = _invBal(inv)
       const it = { kind:'overdue', ref:inv.id, ts:inv.due_date?new Date(inv.due_date).getTime():0, icon:'ti-file-invoice', color:'var(--danger)', text:isBm?('Invois tertunggak '+inv.ref_no):('Overdue invoice '+inv.ref_no), meta:(inv.customer_name||'')+' · '+formatRM(bal)+' · due '+formatDate(inv.due_date), go:()=>openPage('sales',{view:'inv-detail',id:inv.id}) }
       if(!dismissed.has(_notifFp(it))) items.push(it)
     })
@@ -6689,8 +6689,8 @@ function _dbIsSalesEligible(i) {
 function _dbPaidAmt(i) { return Number(i.paid_amt||0) }
 function _dbOutstanding(i) {
   const s = String(i.status||'').toLowerCase()
-  if(s === 'cancelled' || s === 'paid') return 0
-  return Math.max(0, Number(i.total||0) - Number(i.paid_amt||0))
+  if(s === 'cancelled' || s === 'paid' || s === 'credited') return 0
+  return _invBal(i)
 }
 
 
@@ -6994,7 +6994,7 @@ async function loadDashboardData() {
   let overdueCount = 0, overdueAmt = 0
   let overdueList = []
   try {
-    const {data: odRows} = await sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,status,due_date')
+    const {data: odRows} = await sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,status,due_date'+(await _invCreditCol()))
       .eq('tenant_id', APP.tenant.id).is('deleted_at', null)
       .neq('status', 'paid').neq('status', 'cancelled')
       .lt('due_date', todayStrDash).order('due_date',{ascending:true}).limit(500)
@@ -8192,8 +8192,8 @@ async function _dbLoadAiInsight() {
     const curSales = thisMonth.reduce((s,i)=>s+Number(i.total||0),0)
     const curPaid = thisMonth.reduce((s,i)=>s+Number(i.paid_amt||0),0)
 
-    const {data: unpaidInv} = await sb.from('invoices').select('total,paid_amt').eq('tenant_id',APP.tenant.id).is('deleted_at',null).neq('status','paid')
-    const outstanding = (unpaidInv||[]).reduce((s,i)=>s+(Number(i.total||0)-Number(i.paid_amt||0)),0)
+    const {data: unpaidInv} = await sb.from('invoices').select('total,paid_amt'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)')
+    const outstanding = (unpaidInv||[]).reduce((s,i)=>s+_invBal(i),0)
 
     const {data: allProducts} = await sb.from('products').select('name_en,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null)
     const lowStock = (allProducts||[]).filter(p=>Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
@@ -8287,7 +8287,7 @@ async function _dbLoadDailyDigest() {
     const today = new Date().toISOString().slice(0,10)
 
     const [{data: overdueInv}, {data: allProducts}] = await Promise.all([
-      sb.from('invoices').select('ref_no,customer_name,total,paid_amt,due_date').eq('tenant_id',APP.tenant.id).is('deleted_at',null).neq('status','paid').lt('due_date', today),
+      sb.from('invoices').select('ref_no,customer_name,total,paid_amt,due_date'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)').lt('due_date', today),
       sb.from('products').select('name_en,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null),
     ])
     const lowStock = (allProducts||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
@@ -8301,7 +8301,7 @@ async function _dbLoadDailyDigest() {
     ].filter(c=>c.days<=7).map(c=>`${c.label} deadline ${formatDate(c.deadline.toISOString().slice(0,10))} (${c.days<=0?'TODAY':c.days+' day(s) left'})`)
 
     const overdueLines = (overdueInv||[]).map(i => {
-      const outstanding = Number(i.total||0) - Number(i.paid_amt||0)
+      const outstanding = _invBal(i)
       return `${i.ref_no} — ${i.customer_name||'-'}, RM${outstanding.toFixed(2)} outstanding, due ${i.due_date}`
     })
     const lowStockLines = lowStock.map(p => `${p.name_en}: stock ${p.stock_qty}, reorder point ${p.reorder_point ?? 5}`)
@@ -16763,7 +16763,7 @@ async function _calcCOGS(table, idColumn, id) {
 // sourceTable/sourceId/dryRun pass straight through to _postJournalEntry —
 // see that function for what they do (source tracking + the historical
 // backfill's dry-run mode reuse this same function unchanged).
-async function _postSaleJournal({ description, entryDate, amount, cogsAmount, sourceTable, sourceId, dryRun, paymentMethod }) {
+async function _postSaleJournal({ description, entryDate, amount, cogsAmount, sourceTable, sourceId, dryRun, paymentMethod, taxRate }) {
   const debitKey = (paymentMethod && paymentMethod !== 'cash') ? 'bank' : 'cash'
   let cashAcc = await _getDefaultAccountId(debitKey)
   if(!cashAcc && debitKey === 'bank') cashAcc = await _getDefaultAccountId('cash') // fallback
@@ -16776,10 +16776,15 @@ async function _postSaleJournal({ description, entryDate, amount, cogsAmount, so
     console.warn('Journal auto-post skipped (Cash/Sales Revenue default account not configured):', description)
     return null
   }
+  // SST inside the amount (invoice tax_rate) goes to SST Payable when that default account is set; otherwise all to revenue (as before).
+  const rate = Number(taxRate || 0)
+  const sstAcc = rate > 0 ? await _getDefaultAccountId('sst_payable') : null
+  const taxPart = sstAcc ? Math.round(Number(amount) * rate / (1 + rate) * 100) / 100 : 0
   const lines = [
     { account_id: cashAcc, debit: amount, credit: 0 },
-    { account_id: revenueAcc, debit: 0, credit: amount },
+    { account_id: revenueAcc, debit: 0, credit: Math.round((Number(amount) - taxPart) * 100) / 100 },
   ]
+  if(taxPart > 0) lines.push({ account_id: sstAcc, debit: 0, credit: taxPart })
   if(cogsAmount > 0) {
     const cogsAcc = await _getDefaultAccountId('cogs')
     const invAcc = await _getDefaultAccountId('inventory')
@@ -17363,7 +17368,7 @@ async function renderCustomerSOA(id) {
 
   const [{data:cust}, {data:invs}, payRes] = await Promise.all([
     sb.from('customers').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single(),
-    sb.from('invoices').select('id,ref_no,issue_date,due_date,total,paid_amt,status')
+    sb.from('invoices').select('id,ref_no,issue_date,due_date,total,paid_amt,status'+(await _invCreditCol()))
       .eq('customer_id',id).eq('tenant_id',APP.tenant.id).is('deleted_at',null)
       .order('issue_date',{ascending:true}),
     sb.from('payments').select('id,ref_no,payment_date,amount,payment_method,notes,status')
@@ -17374,7 +17379,7 @@ async function renderCustomerSOA(id) {
   const pays = (payRes && payRes.data) ? payRes.data : []
 
   const rows = (invs||[]).map(inv => {
-    const bal = Math.max(0, Number(inv.total||0) - Number(inv.paid_amt||0))
+    const bal = _invBal(inv)
     return {...inv, balance: bal}
   })
   const outstanding = rows.reduce((s,r)=>s+r.balance, 0)
@@ -17528,7 +17533,7 @@ async function renderCustomerDetail(id) {
 
   const [{data:cust}, {data:invs}] = await Promise.all([
     sb.from('customers').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single(),
-    sb.from('invoices').select('id,ref_no,total,paid_amt,status,issue_date,due_date').eq('customer_id',id).eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('issue_date',{ascending:false}).limit(50)
+    sb.from('invoices').select('id,ref_no,total,paid_amt,status,issue_date,due_date'+(await _invCreditCol())).eq('customer_id',id).eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('issue_date',{ascending:false}).limit(50)
   ])
 
   if(!cust) { document.getElementById('main').innerHTML='<div class="empty-state"><p>Customer not found.</p></div>'; return }
@@ -17560,7 +17565,7 @@ async function renderCustomerDetail(id) {
   const subCollected = subPays.reduce((s,p)=>s+Number(p.amount||0),0)
   const totalSpent = invCollected + subCollected
   const outstanding = (invs||[]).filter(i => String(i.status||'').toLowerCase() !== 'cancelled')
-    .reduce((s,i)=>s+Math.max(0, Number(i.total||0)-Number(i.paid_amt||0)),0)
+    .reduce((s,i)=>s+_invBal(i),0)
   let lastOrder = '-'
   const invDate = (invs||[]).length && invs[0].issue_date ? invs[0].issue_date : null
   const payDate = subPays.length && subPays[0].payment_date ? subPays[0].payment_date : null
@@ -17618,7 +17623,7 @@ async function renderCustomerDetail(id) {
             <div class="crm-detail-inv-card-meta">${i.issue_date ? new Date(i.issue_date).toLocaleDateString('en-MY') : '-'}</div>
           </div>`}).join('')}</div><div class="crm-detail-inv-table-wrap" style="overflow-x:auto;-webkit-overflow-scrolling:touch"><table class="crm-detail-inv-table" style="width:max-content;min-width:100%"><thead><tr><th>Ref</th><th>Date</th><th style="text-align:right">Total</th><th style="text-align:right">Paid</th><th style="text-align:right">Bal</th><th>Status</th></tr></thead><tbody>
           ${(invs||[]).map(i=>{
-            const bal = Math.max(0, Number(i.total||0)-Number(i.paid_amt||0))
+            const bal = _invBal(i)
             const st = String(i.status||'')
             const badge = st==='paid'?'badge-green':st==='partial'?'badge-yellow':st==='cancelled'?'badge-gray':'badge-red'
             return `<tr style="cursor:pointer" onclick="if(canAccess('sales'))openPage('sales',{view:'inv-detail',id:'${i.id}'});else showToast(APP.language==='bm'?'Akses ditolak.':'Access denied.','warning')">
@@ -17873,6 +17878,8 @@ const DEFAULT_ACCOUNT_MAPPING_KEYS = [
   { key:'commission_expense', accountType:'expense',  en:'Commission Expense',       bm:'Perbelanjaan Komisen',      required:false },
   { key:'employee_advance',   accountType:'asset',    en:'Employee Advance',         bm:'Pendahuluan Pekerja',       required:false },
   { key:'ot_expense',         accountType:'expense',  en:'Overtime Expense',         bm:'Perbelanjaan OT',           required:false },
+  { key:'sst_payable',        accountType:'liability', en:'SST Payable',             bm:'SST Belum Bayar',           required:false },
+  { key:'zakat_payable',      accountType:'liability', en:'Zakat Payable (PZB)',     bm:'Zakat Belum Bayar (PZB)',   required:false },
 ]
 
 /** Free plan gets basic accounting only: Chart of Accounts + Journal Entries.
@@ -25373,12 +25380,12 @@ async function renderInvList() {
     title:'Invois', add:'Invois Baru', invNo:'No. Invois', customer:'Pelanggan', date:'Tarikh', due:'Tarikh Akhir',
     total:'Jumlah', paid:'Dibayar', status:'Status', unpaid:'Belum Dibayar', partial:'Separa', paidFull:'Selesai', noData:'Tiada invois lagi',
     draftReminder:'Draf Peringatan', close:'Tutup', copy:'Salin',
-    all:'Semua', cancelled:'Dibatalkan', filter:'Tapis', del:'Padam'
+    all:'Semua', cancelled:'Dibatalkan', credited:'Dikreditkan', filter:'Tapis', del:'Padam'
   } : {
     title:'Invoices', add:'New Invoice', invNo:'Invoice No.', customer:'Customer', date:'Date', due:'Due Date',
     total:'Total', paid:'Paid', status:'Status', unpaid:'Unpaid', partial:'Partial', paidFull:'Paid', noData:'No invoices yet',
     draftReminder:'Draft Reminder', close:'Close', copy:'Copy',
-    all:'All', cancelled:'Cancelled', filter:'Filter', del:'Delete'
+    all:'All', cancelled:'Cancelled', credited:'Credited', filter:'Filter', del:'Delete'
   }
   document.getElementById('main').innerHTML = `
   <div class="page-header"><div><div class="page-title">${t.title}</div></div>
@@ -25416,7 +25423,7 @@ async function renderInvList() {
 function _invRenderStatusFilters(t) {
   const bar = document.getElementById('inv-status-filters')
   if(!bar) return
-  const counts = { all:0, unpaid:0, partial:0, paid:0, cancelled:0 }
+  const counts = { all:0, unpaid:0, partial:0, paid:0, credited:0, cancelled:0 }
   ;(_invListCache||[]).forEach(i => {
     counts.all++
     const s = String(i.status||'unpaid').toLowerCase()
@@ -25428,6 +25435,7 @@ function _invRenderStatusFilters(t) {
     {k:'unpaid', label:t.unpaid},
     {k:'partial', label:t.partial},
     {k:'paid', label:t.paidFull},
+    {k:'credited', label:t.credited||(APP.language==='bm'?'Dikreditkan':'Credited')},
     {k:'cancelled', label:t.cancelled||'Cancelled'},
   ]
   bar.innerHTML = tabs.map(tab => {
@@ -25465,11 +25473,11 @@ function _invRenderListTable(t) {
     return
   }
   const today = new Date().toISOString().slice(0,10)
-  const statusColor = s => s==='paid'?'var(--success)':s==='partial'?'var(--warning)':s==='cancelled'?'var(--text-3)':'var(--danger)'
-  const statusLabel = s => s==='paid'?t.paidFull:s==='partial'?t.partial:s==='cancelled'?(t.cancelled||'Cancelled'):t.unpaid
+  const statusColor = s => s==='paid'?'var(--success)':s==='partial'?'var(--warning)':(s==='cancelled'||s==='credited')?'var(--text-3)':'var(--danger)'
+  const statusLabel = s => s==='paid'?t.paidFull:s==='partial'?t.partial:s==='cancelled'?(t.cancelled||'Cancelled'):s==='credited'?(t.credited||(APP.language==='bm'?'Dikreditkan':'Credited')):t.unpaid
   wrap.innerHTML = `<table><thead><tr><th>${t.invNo}</th><th>${t.customer}</th><th>${t.date}</th><th>${t.due}</th><th class="num">${t.total}</th><th class="num">${t.paid}</th><th>${t.status}</th><th></th></tr></thead>
   <tbody>${rows.map(i=>{
-    const overdue = i.status!=='paid' && i.status!=='cancelled' && i.due_date && i.due_date < today
+    const overdue = i.status!=='paid' && i.status!=='cancelled' && i.status!=='credited' && i.due_date && i.due_date < today
     const custName = i.customer_name || '—'
     return `<tr onclick="if(canAccess('sales'))openPage('sales',{view:'inv-detail',id:'${i.id}'});else showToast(APP.language==='bm'?'Akses ditolak.':'Access denied.','warning')" style="cursor:pointer">
     <td style="white-space:nowrap"><strong>${i.ref_no||'—'}</strong></td><td><span class="tcell" title="${_aiEscapeHtml(custName)}">${_aiEscapeHtml(custName)}</span></td>
@@ -25493,24 +25501,22 @@ function _invRenderListTable(t) {
 
 async function _invoiceDelete(id, refNo, paidAmt) {
   const isBm = APP.language==='bm'
-  if(Number(paidAmt||0) > 0.005) {
-    if(!confirm(isBm
-      ? `Invois ${refNo||''} ada bayaran. Padam juga akan clear bayaran & journal berkaitan. Teruskan?`
-      : `Invoice ${refNo||''} has payments. Delete will also clear related payments & journals. Continue?`)) return
-  } else {
-    if(!confirm(isBm
-      ? `Padam invois ${refNo||''}? Tindakan ini tidak boleh dibatalkan.`
-      : `Delete invoice ${refNo||''}? This cannot be undone.`)) return
+  // Payments are never cleared from here: they must be voided first (pay-void.js → reason + reversal journal).
+  const {data: cur} = await sb.from('invoices').select('paid_amt').eq('id', id).eq('tenant_id', APP.tenant.id).maybeSingle()
+  if(Number((cur && cur.paid_amt != null) ? cur.paid_amt : paidAmt || 0) > 0.005) {
+    showToast(isBm
+      ? `Invois ${refNo||''} ada bayaran. Batalkan (Void) bayaran dahulu di halaman invois, kemudian padam.`
+      : `Invoice ${refNo||''} has payments. Void the payments on the invoice page first, then delete.`, 'warning')
+    openPage('sales', {view:'inv-detail', id})
+    return
   }
+  if(!confirm(isBm
+    ? `Padam invois ${refNo||''}? Invois akan dialih ke arkib (soft delete).`
+    : `Delete invoice ${refNo||''}? The invoice will be archived (soft delete).`)) return
   try {
-    if(typeof _invClearPayments === 'function') await _invClearPayments(id)
-    if(typeof _invClearPaymentJournals === 'function') await _invClearPaymentJournals(id)
-    let {error} = await sb.from('invoices').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
-    if(error && /deleted_at|column/i.test(error.message||'')) {
-      ;({error} = await sb.from('invoices').delete().eq('id', id).eq('tenant_id', APP.tenant.id))
-    }
+    // Soft delete only; invoice_items stay so the archived invoice can still be audited.
+    const {error} = await sb.from('invoices').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
     if(error) { showToast('Error: '+error.message, 'error'); return }
-    try { await sb.from('invoice_items').delete().eq('invoice_id', id) } catch(e) {}
     auditLog('delete', 'invoices', id)
     showToast(isBm?'Invois dipadam.':'Invoice deleted.', 'success')
     renderInvList()
@@ -25569,14 +25575,18 @@ async function renderInvForm(id=null) {
     save:'Simpan', cancel:'Batal', required:'Pelanggan dan sekurang-kurangnya satu item diperlukan.',
     stUnpaid:'Belum dibayar', stPartial:'Separa', stPaid:'Lunas', stCancelled:'Dibatalkan',
     salesPerson:'Sales Person', channel:'Saluran', none:'— Tiada —', retail:'Retail', event:'Event', platform:'Platform',
-    statusLocked:'Diurus melalui bayaran — guna Rekod Bayaran/Batal di skrin Invois.'
+    statusLocked:'Diurus melalui bayaran — guna Rekod Bayaran/Batal di skrin Invois.',
+    statusDerived:'Status ikut bayaran yang direkod. Untuk Dibayar, rekod bayaran.', recordPayBtn:'Rekod bayaran',
+    cancelNeedsVoid:'Invois ini ada bayaran direkod. Batalkan (Void) bayaran di skrin Invois dahulu, kemudian batalkan invois.'
   } : {
     addTitle:'New Invoice', editTitle:'Edit Invoice', back:'Invoices',
     customer:'Customer *', date:'Date *', due:'Due Date', status:'Status', addLine:'Add Item',
     save:'Save', cancel:'Cancel', required:'Customer and at least one item are required.',
     stUnpaid:'Unpaid', stPartial:'Partial', stPaid:'Paid', stCancelled:'Cancelled',
     salesPerson:'Sales Person', channel:'Channel', none:'— None —', retail:'Retail', event:'Event', platform:'Platform',
-    statusLocked:'Managed via payments — use Record Payment/Void on the Invoice screen.'
+    statusLocked:'Managed via payments — use Record Payment/Void on the Invoice screen.',
+    statusDerived:'Status follows recorded payments. To mark Paid, record a payment.', recordPayBtn:'Record payment',
+    cancelNeedsVoid:'This invoice has recorded payments. Void them on the Invoice screen first, then cancel the invoice.'
   }
   await _slLoadProducts()
   const customers = await _slLoadCustomers()
@@ -25621,7 +25631,11 @@ async function renderInvForm(id=null) {
           return `<select id="if-status" class="form-select">
             <option value="unpaid" ${curStatus!=='cancelled'?'selected':''}>${t.stUnpaid}</option>
             <option value="cancelled" ${curStatus==='cancelled'?'selected':''}>${t.stCancelled}</option>
-          </select>`
+          </select>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px">
+            <span style="font-size:11px;color:var(--text-3)">${t.statusDerived}</span>
+            ${curStatus!=='cancelled'?`<button type="button" class="btn btn-outline btn-sm" style="white-space:nowrap" onclick="openPage('sales',{view:'inv-detail',id:'${id}'});setTimeout(function(){var el=document.getElementById('inv-pay-section');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},700)"><i class="ti ti-cash"></i> ${t.recordPayBtn}</button>`:''}
+          </div>`
         })()}
       </div>
       <div class="form-group"><label class="form-label">${t.salesPerson}</label>
@@ -25646,8 +25660,7 @@ async function renderInvForm(id=null) {
           <label class="form-label">${APP.language==='bm'?'Kadar SST':'SST Rate'}</label>
           <select id="if-sst-rate" class="form-select" onchange="_slUpdateTotal()">
             <option value="0" ${Number(inv.tax_rate||0)===0?'selected':''}>${APP.language==='bm'?'Tiada SST (0%)':'No SST (0%)'}</option>
-            <option value="0.06" ${Number(inv.tax_rate||0)===0.06?'selected':''}>SST 6%</option>
-            <option value="0.08" ${Number(inv.tax_rate||0)===0.08?'selected':''}>SST 8%</option>
+            ${_sstRateOptions(inv.tax_rate)}
           </select>
         </div>
         <div style="text-align:right;min-width:200px" id="sl-grand-total"></div>
@@ -25663,7 +25676,7 @@ async function renderInvForm(id=null) {
     const taxType = APP.tenant.tax_type || APP.tenant.config?.tax_type
     if(taxType === 'sst_registered') {
       const sel = document.getElementById('if-sst-rate')
-      if(sel && !inv.tax_rate) { sel.value = '0.06'; }
+      if(sel && !inv.tax_rate) { sel.value = String(_sstDefaultRate()); }
     }
   }
   _slRenderItems()
@@ -25714,8 +25727,38 @@ async function _invClearPayments(invoiceId) {
   } catch(e) { console.warn('_invClearPayments', e) }
 }
 
+// Invoice status from money actually recorded: balance = total − credited − paid.
+// SST rates offered on sales documents (Malaysia: 5% / 6% / 8% / 10%). Default = tenants.config.sst_default_rate, else 8%.
+const SST_RATES = [0.05, 0.06, 0.08, 0.10]
+function _sstDefaultRate() {
+  const r = Number(APP.tenant?.config?.sst_default_rate)
+  return SST_RATES.includes(r) ? r : 0.08
+}
+function _sstRateOptions(cur) {
+  const c = Number(cur || 0)
+  const rates = SST_RATES.includes(c) || c === 0 ? SST_RATES : SST_RATES.concat([c]).sort((a,b)=>a-b)
+  return rates.map(r => `<option value="${r}" ${c===r?'selected':''}>SST ${Math.round(r*100)}%</option>`).join('')
+}
+// Outstanding = total − credited (credit notes) − paid. credit_total is optional until the P5 migration runs.
+function _invBal(i) {
+  return Math.max(0, Math.round((Number(i?.total||0) - Number(i?.credit_total||0) - Number(i?.paid_amt||0)) * 100) / 100)
+}
+// Resolves to ',credit_total' when the column exists, '' otherwise (probed once per session).
+let _invCreditColP = null
+function _invCreditCol() {
+  if(!_invCreditColP) _invCreditColP = sb.from('invoices').select('credit_total').limit(1).then(r => r.error ? '' : ',credit_total', () => '')
+  return _invCreditColP
+}
+function _invDerivedStatus(total, paid, credited) {
+  const T = Number(total || 0), P = Number(paid || 0), C = Number(credited || 0)
+  const due = Math.round((T - C - P) * 100) / 100
+  if(due <= 0.005 && P > 0.005) return 'paid'
+  if(due <= 0.005 && C > 0.005) return 'credited'
+  if(P > 0.005) return 'partial'
+  return 'unpaid'
+}
 async function _invSave(id) {
-  const t = APP.language==='bm' ? {required:'Pelanggan dan sekurang-kurangnya satu item diperlukan.'} : {required:'Customer and at least one item are required.'}
+  const t = APP.language==='bm' ? {required:'Pelanggan dan sekurang-kurangnya satu item diperlukan.', cancelNeedsVoid:'Invois ini ada bayaran direkod. Batalkan (Void) bayaran di skrin Invois dahulu, kemudian batalkan invois.'} : {required:'Customer and at least one item are required.', cancelNeedsVoid:'This invoice has recorded payments. Void them on the Invoice screen first, then cancel the invoice.'}
   const customerId = document.getElementById('if-customer').value
   const errEl = document.getElementById('inv-form-err')
   errEl.style.display='none'
@@ -25738,14 +25781,19 @@ async function _invSave(id) {
     sales_person_id: document.getElementById('if-sales-person')?.value || null,
     channel: document.getElementById('if-channel')?.value || 'retail'
   }
-  // Keep paid_amt consistent with status when user changes status manually
-  if(status === 'paid') {
-    if(!(await _guardTxnQuota())) return
-    payload.paid_amt = total
-  }
-  else if(status === 'unpaid' || status === 'cancelled') payload.paid_amt = 0
-  // partial: leave paid_amt as-is on update; on create stay 0
-  else if(!id) payload.paid_amt = 0
+  // Status is DERIVED from recorded payments (payments table → paid_amt via _paySave/_payVoid), never typed.
+  // Only Cancelled can be chosen by hand, and only when no payment is recorded (void payments first).
+  if(id) {
+    const {data: cur} = await sb.from('invoices').select('paid_amt,credit_total').eq('id', id).eq('tenant_id', APP.tenant.id).maybeSingle()
+      .then(r => (r.error && /credit_total/i.test(r.error.message||'')) ? sb.from('invoices').select('paid_amt').eq('id', id).eq('tenant_id', APP.tenant.id).maybeSingle() : r)
+    const paidNow = Number(cur?.paid_amt || 0), creditNow = Number(cur?.credit_total || 0)
+    if(status === 'cancelled') {
+      if(paidNow > 0.005) { errEl.textContent = t.cancelNeedsVoid; errEl.style.display = 'block'; return }
+      payload.status = 'cancelled'
+    } else {
+      payload.status = _invDerivedStatus(total, paidNow, creditNow)
+    }
+  } else payload.paid_amt = 0
   // Optional tax columns — ignore if schema belum ada
   payload.subtotal = subtotal
   payload.tax_rate = rate
@@ -25765,7 +25813,7 @@ async function _invSave(id) {
       ({error} = await trySave(stripTax(payload), true))
     }
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
-    await sb.from('invoice_items').delete().eq('invoice_id', id)
+    await sb.from('invoice_items').delete().eq('invoice_id', id).eq('tenant_id', APP.tenant.id)
   } else {
     const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'INV'}).then(r=>r, ()=>({data:null}))
     payload.ref_no = refData || await _genFallbackRefNo('invoices','ref_no','INV')
@@ -25785,11 +25833,6 @@ async function _invSave(id) {
   const {error: itemsErr} = await sb.from('invoice_items').insert(itemsPayload)
   if(itemsErr) { errEl.textContent='Error: '+itemsErr.message; errEl.style.display='block'; return }
 
-  // If unpaid/cancelled — clear payments + related sale journals so Dashboard P&L matches
-  if(invId && (status === 'unpaid' || status === 'cancelled')) {
-    await _invClearPayments(invId)
-    await _invClearPaymentJournals(invId)
-  }
 
   // Stock: on create (or when not cancelled), deduct product-linked lines once.
   // Updates: skip re-deduct to avoid double-hit; user can adjust stock manually if lines change.
@@ -26089,7 +26132,7 @@ async function _tryShowPublicInvoice() {
     const inv = data
     const items = inv.items || []
     const _pub = _publicPayBlock(inv)
-    const balance = Number(inv.total||0) - Number(inv.paid_amt||0)
+    const balance = _invBal(inv)
     let showPayOnline = false
     if (balance > 0.005) {
       try {
@@ -26125,7 +26168,7 @@ async function _tryShowPublicInvoice() {
         <div>SST: MYR ${Number(inv.tax_amt||0).toFixed(2)}</div>`:''}
         <div style="font-size:18px;font-weight:700;margin-top:6px">Total: MYR ${Number(inv.total||0).toFixed(2)}</div>
         <div style="color:#16a34a">Paid: MYR ${Number(inv.paid_amt||0).toFixed(2)}</div>
-        <div style="color:#dc2626">Balance: MYR ${(Number(inv.total||0)-Number(inv.paid_amt||0)).toFixed(2)}</div>
+        <div style="color:#dc2626">Balance: MYR ${_invBal(inv).toFixed(2)}</div>
       </div>
       ${_pub.pay||''}
       <div style="margin-top:20px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap" class="no-print">
@@ -26372,9 +26415,9 @@ async function renderInvDetail(id) {
   const _bt = (typeof _pdocCustBillTo==='function' && custPhone) ? _pdocCustBillTo(custPhone) : {addr:'',pe:''}
   const custAddr = _bt.addr || (custPhone ? [custPhone.address_line1, [custPhone.postcode,custPhone.city].filter(Boolean).join(' '), custPhone.state].filter(Boolean).join(', ') : '')
   const custPe = _bt.pe || (custPhone ? [custPhone.phone, custPhone.email].filter(Boolean).join(' · ') : '')
-  const balance = Number(inv.total||0) - Number(inv.paid_amt||0)
-  const statusColor = s => s==='paid'?'var(--success)':s==='partial'?'var(--warning)':'var(--danger)'
-  const statusLabel = s => s==='paid'?t.paidFull:s==='partial'?t.partial:t.unpaid
+  const balance = _invBal(inv)
+  const statusColor = s => s==='paid'?'var(--success)':s==='partial'?'var(--warning)':(s==='cancelled'||s==='credited')?'var(--text-3)':'var(--danger)'
+  const statusLabel = s => s==='paid'?t.paidFull:s==='partial'?t.partial:s==='credited'?(APP.language==='bm'?'Dikreditkan':'Credited'):s==='cancelled'?(APP.language==='bm'?'Dibatalkan':'Cancelled'):t.unpaid
   const printFilename = `Invoice_${inv.ref_no}_${_pdocSlug(inv.customer_name)}_${_pdocDateStamp(inv.issue_date)}`
   const tn = await _pdocGetTenant()
   let invTerms = String((tn && tn.invoice_terms) || ((APP.tenant.config||{}).company_profile||{}).invoice_terms || '').trim()
@@ -26633,7 +26676,8 @@ async function _payVoid(invoiceId, allocationId, paymentId, amount) {
     : 'Void this payment? Invoice balance will be restored. Related journal entries (if any) will be removed when possible.'
   if(!confirm(msg)) return
   try {
-    const {data: inv} = await sb.from('invoices').select('id,total,paid_amt,status,ref_no').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
+    let {data: inv, error: invErr} = await sb.from('invoices').select('id,total,paid_amt,status,ref_no,credit_total').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
+    if(invErr && /credit_total/i.test(invErr.message||'')) ({data: inv} = await sb.from('invoices').select('id,total,paid_amt,status,ref_no').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single())
     if(!inv) { showToast(isBm?'Invois tidak dijumpai.':'Invoice not found.', 'error'); return }
 
     if(allocationId) {
@@ -26649,9 +26693,7 @@ async function _payVoid(invoiceId, allocationId, paymentId, amount) {
     }
 
     const newPaid = Math.max(0, Number(inv.paid_amt||0) - Number(amount||0))
-    let newStatus = 'unpaid'
-    if(newPaid >= Number(inv.total||0) - 0.005) newStatus = 'paid'
-    else if(newPaid > 0.005) newStatus = 'partial'
+    const newStatus = _invDerivedStatus(inv.total, newPaid, inv.credit_total)
     await sb.from('invoices').update({ paid_amt: newPaid, status: newStatus }).eq('id', invoiceId).eq('tenant_id', APP.tenant.id)
 
     // After void: if invoice fully unpaid, clear all related sale journals
@@ -26677,7 +26719,8 @@ async function _paySave(invoiceId, balance) {
   const payDate = document.getElementById('pay-date')?.value
   if(payDate && !assertNotPeriodLocked(payDate)) return
 
-  const {data: inv} = await sb.from('invoices').select('ref_no,customer_id,customer_name,total,paid_amt,status').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
+  let {data: inv, error: invErr} = await sb.from('invoices').select('ref_no,customer_id,customer_name,total,paid_amt,status,tax_rate,credit_total').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
+  if(invErr && /credit_total|tax_rate/i.test(invErr.message||'')) ({data: inv} = await sb.from('invoices').select('ref_no,customer_id,customer_name,total,paid_amt,status').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single())
   if(!inv) { errEl.textContent='Invoice not found.'; errEl.style.display='block'; return }
 
   if(window.PAYX&&PAYX.before&&!(await PAYX.before('inv'))) return
@@ -26697,7 +26740,7 @@ async function _paySave(invoiceId, balance) {
   if(allocErr) { errEl.textContent='Error: '+allocErr.message; errEl.style.display='block'; return }
 
   const newPaid = Number(inv.paid_amt||0) + amount
-  const newStatus = newPaid >= Number(inv.total) - 0.005 ? 'paid' : 'partial'
+  const newStatus = _invDerivedStatus(inv.total, newPaid, inv.credit_total)
   // Count only flips to paid once — block if this payment would complete the invoice at quota
   if(newStatus === 'paid' && String(inv.status||'') !== 'paid') {
     if(!(await _guardTxnQuota())) return
@@ -26713,6 +26756,7 @@ async function _paySave(invoiceId, balance) {
       amount, cogsAmount: cogs,
       sourceTable: 'invoices', sourceId: invoiceId,
       paymentMethod: document.getElementById('pay-method').value,
+      taxRate: inv.tax_rate,
     })
     if(posted === null) {
       /* toast already from _damToastMissing if defaults missing */
@@ -26819,17 +26863,13 @@ function _quoRenderListTable() {
 async function _quoDelete(id, refNo) {
   const isBm = APP.language==='bm'
   const msg = isBm
-    ? `Padam sebut harga ${refNo||''}? Tindakan ini tidak boleh dibatalkan.`
-    : `Delete quotation ${refNo||''}? This cannot be undone.`
+    ? `Padam sebut harga ${refNo||''}? Sebut harga akan dialih ke arkib (soft delete).`
+    : `Delete quotation ${refNo||''}? The quotation will be archived (soft delete).`
   if(!confirm(msg)) return
   try {
-    // Soft-delete if column exists; fallback hard delete
-    let {error} = await sb.from('quotations').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
-    if(error && /deleted_at|column/i.test(error.message||'')) {
-      ;({error} = await sb.from('quotations').delete().eq('id', id).eq('tenant_id', APP.tenant.id))
-    }
+    // Soft delete only; quotation_items stay with the archived quotation.
+    const {error} = await sb.from('quotations').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
     if(error) { showToast('Error: '+error.message, 'error'); return }
-    try { await sb.from('quotation_items').delete().eq('quotation_id', id) } catch(e) {}
     auditLog('delete', 'quotations', id)
     showToast(isBm?'Sebut harga dipadam.':'Quotation deleted.', 'success')
     renderQuoList()
@@ -26898,7 +26938,16 @@ async function renderQuoForm(id=null) {
     <div style="padding:0 20px">
       <div style="overflow-x:auto"><table>${_slItemsTableHead()}<tbody id="sl-items-body"></tbody></table></div>
       <button class="btn btn-outline btn-sm" style="margin-top:8px" onclick="_slAddItem()"><i class="ti ti-plus"></i> ${t.addLine}</button>
-      <div style="text-align:right;margin-top:12px;font-weight:700;font-size:16px" id="sl-grand-total"></div>
+      <div style="display:flex;justify-content:flex-end;align-items:flex-start;gap:24px;margin-top:16px;flex-wrap:wrap">
+        <div class="form-group" style="margin:0;min-width:160px">
+          <label class="form-label">${APP.language==='bm'?'Kadar SST':'SST Rate'}</label>
+          <select id="if-sst-rate" class="form-select" onchange="_slUpdateTotal()">
+            <option value="0" ${Number(quo.tax_rate||0)===0?'selected':''}>${APP.language==='bm'?'Tiada SST (0%)':'No SST (0%)'}</option>
+            ${_sstRateOptions(quo.tax_rate)}
+          </select>
+        </div>
+        <div style="text-align:right;min-width:200px;font-weight:700;font-size:16px" id="sl-grand-total"></div>
+      </div>
     </div>
     <div style="padding:20px;display:flex;gap:12px">
       <button id="qf-save" class="btn btn-primary" onclick="_quoSave('${id||''}')"><i class="ti ti-check"></i> ${t.save}</button>
@@ -26949,6 +26998,7 @@ async function renderQuoForm(id=null) {
     </div>
     <div style="padding:8px 24px 20px;display:flex;justify-content:flex-end">
       <div style="min-width:240px;font-size:13px;overflow-x:auto">
+        ${Number(quo.tax_rate||0)>0?`<div style="display:flex;justify-content:space-between;padding:4px 0;color:#64748B"><span>SST (${(Number(quo.tax_rate)*100).toFixed(0)}%)</span><span>${formatRM(quo.tax_amt!=null?quo.tax_amt:Math.round(quoSubtotal*Number(quo.tax_rate)*100)/100)}</span></div>`:''}
         <div style="display:flex;justify-content:space-between;white-space:nowrap;min-width:max-content;padding:10px 0 6px;border-top:2px solid #0E7490;margin-top:6px;font-weight:700;font-size:16px;font-family:'Space Grotesk',sans-serif">
           <span>${isBmQ?'Jumlah Besar':'Grand Total'}</span><span style="color:#0E7490">${formatRM(quo.total!=null?quo.total:quoSubtotal)}</span>
         </div>
@@ -26957,6 +27007,12 @@ async function renderQuoForm(id=null) {
     <div style="padding:0 16px 8px">${_pdocNoSigNote(isBmQ)}</div>
     <div class="pdoc-footer-note">${_aiEscapeHtml((tn&&tn.name)||APP.tenant.name||'')}</div>
   </div>`:''}`
+  // Default SST for a new quotation — same rule as the invoice form.
+  if(!id && APP.tenant) {
+    const taxType = APP.tenant.tax_type || APP.tenant.config?.tax_type
+    const sel = document.getElementById('if-sst-rate')
+    if(taxType === 'sst_registered' && sel) sel.value = String(_sstDefaultRate())
+  }
   _slRenderItems()
 }
 
@@ -26968,26 +27024,33 @@ async function _quoSave(id) {
   errEl.style.display='none'
   const validItems = _slItems.filter(it=>it.description && Number(it.qty)>0)
   if(!customerId || validItems.length===0) { errEl.textContent=t.required; errEl.style.display='block'; return }
-  const total = validItems.reduce((s,it)=>s+Number(it.qty||0)*Number(it.unit_price||0),0)
+  // Same calc as the invoice form (_slUpdateTotal: subtotal + SST on subtotal).
+  const calc = _slUpdateTotal()
+  const total = calc.total
 
   const customerName = document.getElementById('qf-customer').selectedOptions[0]?.textContent || ''
   const payload = {
     tenant_id: APP.tenant.id, customer_id: customerId, customer_name: customerName,
     issue_date: document.getElementById('qf-date').value,
     valid_until: document.getElementById('qf-valid').value||null,
-    total: total, updated_at: new Date().toISOString()
+    total: total, subtotal: calc.subtotal, tax_rate: calc.rate, tax_amt: calc.tax,
+    updated_at: new Date().toISOString()
   }
+  const stripTax = (p) => { const q = {...p}; delete q.subtotal; delete q.tax_rate; delete q.tax_amt; return q }
+  const isColErr = (e) => e && /subtotal|tax_rate|tax_amt|column/i.test(e.message||'')
 
   let quoId = id
   if(id) {
-    const {error} = await sb.from('quotations').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
+    let {error} = await sb.from('quotations').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
+    if(isColErr(error)) ({error} = await sb.from('quotations').update(stripTax(payload)).eq('id',id).eq('tenant_id',APP.tenant.id))
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
-    await sb.from('quotation_items').delete().eq('quotation_id', id)
+    await sb.from('quotation_items').delete().eq('quotation_id', id).eq('tenant_id', APP.tenant.id)
   } else {
     const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'QUO'}).then(r=>r, ()=>({data:null}))
     payload.ref_no = refData || await _genFallbackRefNo('quotations','ref_no','QUO')
     payload.status = 'draft'
-    const {data, error} = await sb.from('quotations').insert(payload).select('id').single()
+    let {data, error} = await sb.from('quotations').insert(payload).select('id').single()
+    if(isColErr(error)) ({data, error} = await sb.from('quotations').insert(stripTax(payload)).select('id').single())
     if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
     quoId = data.id
   }
@@ -27010,15 +27073,22 @@ async function _quoConvert(quoId) {
   if(!quo || !items || items.length===0) { showToast('Nothing to convert', 'error'); return }
 
   const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'INV'}).then(r=>r, ()=>({data:null}))
-  const {data: newInv, error} = await sb.from('invoices').insert({
+  const invRow = {
     tenant_id: APP.tenant.id, customer_id: quo.customer_id, customer_name: quo.customer_name, ref_no: refData || await _genFallbackRefNo('invoices','ref_no','INV'),
     issue_date: new Date().toISOString().slice(0,10), total: quo.total, status:'unpaid', paid_amt:0
-  }).select('id').single()
+  }
+  // Carry SST from the quotation so the invoice journal splits SST the same way.
+  if(quo.tax_rate != null) Object.assign(invRow, { subtotal: quo.subtotal, tax_rate: quo.tax_rate, tax_amt: quo.tax_amt })
+  let {data: newInv, error} = await sb.from('invoices').insert(invRow).select('id').single()
+  if(error && /subtotal|tax_rate|tax_amt|column/i.test(error.message||'')) {
+    const q = {...invRow}; delete q.subtotal; delete q.tax_rate; delete q.tax_amt
+    ;({data: newInv, error} = await sb.from('invoices').insert(q).select('id').single())
+  }
   if(error) { showToast('Error: '+error.message, 'error'); return }
 
   const itemsPayload = items.map(it => ({ tenant_id: APP.tenant.id, invoice_id: newInv.id, product_id: it.product_id, description: it.description, qty: it.qty, unit_price: it.unit_price, line_total: it.line_total }))
   await sb.from('invoice_items').insert(itemsPayload)
-  await sb.from('quotations').update({status:'converted'}).eq('id',quoId)
+  await sb.from('quotations').update({status:'converted'}).eq('id',quoId).eq('tenant_id',APP.tenant.id)
 
   showToast(APP.language==='bm'?'Ditukar kepada invois!':'Converted to invoice!', 'success')
   openPage('sales',{view:'inv-detail',id:newInv.id})
@@ -28903,15 +28973,24 @@ async function _cnSave(invoiceId) {
   const refunded = !!document.getElementById('cn-refund')?.checked
   if(amount <= 0) { if(errEl){errEl.textContent=isBm?'Jumlah tidak sah.':'Invalid amount.'; errEl.style.display='block'} return }
 
-  const {data: inv} = await sb.from('invoices').select('id,ref_no,customer_id,customer_name,total,paid_amt,status').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
-  if(!inv) { if(errEl){errEl.textContent='Invoice not found.'; errEl.style.display='block'} return }
+  const {data: inv, error: invSelErr} = await sb.from('invoices').select('id,ref_no,customer_id,customer_name,total,paid_amt,status,tax_rate,credit_total').eq('id',invoiceId).eq('tenant_id',APP.tenant.id).single()
+  if(invSelErr && /credit_total|column/i.test(invSelErr.message||'')) {
+    if(errEl){errEl.textContent=isBm?'Kolum credit_total belum wujud — jalankan migration audit P5 dahulu.':'Column credit_total missing — run the audit P5 migration first.'; errEl.style.display='block'}
+    return
+  }
+  if(!inv) { if(errEl){errEl.textContent=isBm?'Invois tidak dijumpai.':'Invoice not found.'; errEl.style.display='block'} return }
 
   const paid = Number(inv.paid_amt||0)
+  const credited = Number(inv.credit_total||0)
+  if(!refunded && amount > Number(inv.total||0) - credited - paid + 0.005) {
+    if(errEl){errEl.textContent=isBm?'Kredit tidak boleh melebihi baki belum dibayar.':'Credit cannot exceed the outstanding balance.'; errEl.style.display='block'}
+    return
+  }
   if(refunded && amount > paid + 0.005) {
     if(errEl){errEl.textContent=isBm?'Bayaran balik tidak boleh melebihi jumlah dibayar.':'Refund cannot exceed amount paid.'; errEl.style.display='block'}
     return
   }
-  if(amount > Number(inv.total||0) + 0.005) {
+  if(amount > Number(inv.total||0) - credited + 0.005) {
     if(errEl){errEl.textContent=isBm?'Jumlah tidak boleh melebihi jumlah invois.':'Amount cannot exceed invoice total.'; errEl.style.display='block'}
     return
   }
@@ -28938,31 +29017,30 @@ async function _cnSave(invoiceId) {
     return
   }
 
-  let newPaid = paid
-  let newTotal = Number(inv.total||0)
-  if(refunded) {
-    newPaid = Math.max(0, paid - amount)
-  } else {
-    newTotal = Math.max(0, newTotal - amount)
-  }
-  const newStatus = newPaid < 0.005 ? 'unpaid' : (newPaid >= newTotal - 0.005 ? 'paid' : 'partial')
-  const invPatch = { paid_amt: newPaid, status: newStatus }
-  if(!refunded) invPatch.total = newTotal
-  await sb.from('invoices').update(invPatch).eq('id', invoiceId).eq('tenant_id', APP.tenant.id)
+  // invoices.total is never overwritten: the credited amount is tracked in credit_total.
+  // Refund: money goes back → paid_amt drops and the credit reduces what is billed.
+  const newPaid = refunded ? Math.max(0, Math.round((paid - amount)*100)/100) : paid
+  const newCredit = Math.round((credited + amount)*100)/100
+  const newStatus = _invDerivedStatus(inv.total, newPaid, newCredit)
+  await sb.from('invoices').update({ paid_amt: newPaid, credit_total: newCredit, status: newStatus }).eq('id', invoiceId).eq('tenant_id', APP.tenant.id)
 
   if(refunded) {
     try {
       const salesAcc = await _getDefaultAccountId('sales_revenue')
       const cashAcc = await _getDefaultAccountId('cash')
       if(salesAcc && cashAcc) {
+        // Same SST split as _postSaleJournal: SST portion reverses SST Payable when mapped.
+        const rate = Number(inv.tax_rate || 0)
+        const sstAcc = rate > 0 ? await _getDefaultAccountId('sst_payable') : null
+        const tax = sstAcc ? Math.round(amount * rate / (1 + rate) * 100) / 100 : 0
+        const cnLines = [{ account_id: salesAcc, debit: Math.round((amount - tax)*100)/100, credit: 0 }]
+        if(tax > 0) cnLines.push({ account_id: sstAcc, debit: tax, credit: 0 })
+        cnLines.push({ account_id: cashAcc, debit: 0, credit: amount })
         await _postJournalEntry({
           description: `Credit Note / Refund ${refNo} (INV ${inv.ref_no||''})`,
           entryDate: creditDate,
           entryType: 'auto',
-          lines: [
-            { account_id: salesAcc, debit: amount, credit: 0 },
-            { account_id: cashAcc, debit: 0, credit: amount },
-          ],
+          lines: cnLines,
           sourceTable: 'credit_notes', sourceId: cn.id,
         })
       } else {
@@ -39625,7 +39703,7 @@ async function renderArAgingReport() {
   const rows = []
   const buckets = { current:0, d30:0, d60:0, d90:0, d90p:0 }
   ;(data||[]).forEach(inv => {
-    const bal = Math.max(0, Number(inv.total||0) - Number(inv.paid_amt||0))
+    const bal = _invBal(inv)
     if(bal <= 0.005) return
     const due = inv.due_date ? new Date(inv.due_date) : (inv.issue_date ? new Date(inv.issue_date) : today)
     due.setHours(0,0,0,0)
@@ -39715,7 +39793,7 @@ async function _salesRepLoad() {
   const result = document.getElementById('sales-rep-result')
 
   // Invoice leg (cash-recognised via paid_amt on Paid|Partial only)
-  const {data} = await sb.from('invoices').select('total,paid_amt,status').eq('tenant_id',APP.tenant.id).is('deleted_at',null).gte('issue_date',from).lte('issue_date',to)
+  const {data} = await sb.from('invoices').select('total,paid_amt,status'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).gte('issue_date',from).lte('issue_date',to)
   const invRows = data || []
 
   // POS leg — completed sales are cash at counter; count full total (same as Dashboard)
@@ -39747,7 +39825,7 @@ async function _salesRepLoad() {
   const totalIssued = active.reduce((s,i)=>s+Number(i.total||0),0)
   const invPaid = active.reduce((s,i)=>s+Number(i.paid_amt||0),0)
   const invRecognised = eligible.reduce((s,i)=>s+Number(i.paid_amt||0),0)
-  const outstanding = active.reduce((s,i)=>s+Math.max(0, Number(i.total||0)-Number(i.paid_amt||0)),0)
+  const outstanding = active.reduce((s,i)=>s+_invBal(i),0)
   // Combined KPIs (aligned with Dashboard loadDashboardData)
   const recognised = invRecognised + posTotal
   const totalPaid = invPaid + posTotal
@@ -41276,7 +41354,7 @@ if('serviceWorker' in navigator){
 <script src="./pay-core.js?v=1"></script>
 <script src="./pay-ui.js?v=1"></script>
 <script src="./pay-sheet.js?v=3"></script>
-<script src="./pay-void.js?v=3"></script>
+<script src="./pay-void.js?v=4"></script>
 <script src="./pay-vlist.js?v=1"></script>
 <script src="./pay-claim.js?v=3"></script>
 <script src="./pay-rcpt.js?v=1"></script>

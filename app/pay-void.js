@@ -67,7 +67,7 @@
     try {
       if (!(await P.has('payment_voids'))) { ok[P.tid()] = false; V._legacy = 1; return _payVoid(invoiceId, allocationId, paymentId, amount); }
       var tid = P.tid(), amt = Number(amount || 0);
-      var inv = (await q(sb.from('invoices').select('id,total,paid_amt,status,ref_no').eq('id', invoiceId).eq('tenant_id', tid).single())).data;
+      var inv = (await q(sb.from('invoices').select('*').eq('id', invoiceId).eq('tenant_id', tid).single())).data;
       if (!inv) return P.toast(P.bm() ? 'Invois tidak dijumpai.' : 'Invoice not found.', 'error');
       var pay = paymentId ? (await q(sb.from('payments').select('*').eq('id', paymentId).eq('tenant_id', tid).maybeSingle())).data : null;
       if (!canVoid(pay && pay.payment_date)) return;
@@ -77,7 +77,7 @@
       if (a.error) return P.toast(t('vArch') + a.error.message, 'error');
       if (allocationId) { var e1 = await sb.from('payment_allocations').delete().eq('id', allocationId).eq('tenant_id', tid); if (e1.error) return P.toast(t('err') + e1.error.message, 'error'); }
       if (paymentId) { var o = (await q(sb.from('payment_allocations').select('id').eq('payment_id', paymentId).limit(1))).data; if (!o || !o.length) await sb.from('payments').delete().eq('id', paymentId).eq('tenant_id', tid); }
-      var np = Math.max(0, Number(inv.paid_amt || 0) - amt), ns = np >= Number(inv.total || 0) - 0.005 ? 'paid' : np > 0.005 ? 'partial' : 'unpaid';
+      var np = Math.max(0, Number(inv.paid_amt || 0) - amt), ns = typeof _invDerivedStatus === 'function' ? _invDerivedStatus(inv.total, np, inv.credit_total) : (np >= Number(inv.total || 0) - 0.005 ? 'paid' : np > 0.005 ? 'partial' : 'unpaid');
       await sb.from('invoices').update({ paid_amt: np, status: ns }).eq('id', invoiceId).eq('tenant_id', tid);
       var je = null; try { je = await V.revInv(inv, pay, amt, ns); } catch (e) { console.error('void reversal', e); P.toast(t('err') + (e.message || e), 'error'); }
       P.audit('delete', 'payments', paymentId || allocationId); finish(a.data && a.data.id, je);
