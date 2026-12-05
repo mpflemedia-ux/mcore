@@ -11,6 +11,14 @@
   function isBm() {
     try { return APP.language === 'bm'; } catch (e) { return false; }
   }
+  /* Same gate as RLS emp__access_level() on payroll_records writes (owner/admin/PA or HR Employees / HR Payroll /
+     Accounting / Payment Vouchers). Approvers without it (e.g. a manager approving OT) must not try to write. */
+  function canWritePayroll() {
+    try { if (typeof isPlatformAdmin === 'function' && isPlatformAdmin()) return true; } catch (e) {}
+    if (typeof canAccess !== 'function') return true;
+    return ['hr', 'hr_employees', 'hr_payroll', 'accounting', 'vouchers'].some(function (m) { try { return canAccess(m); } catch (e) { return false; } });
+  }
+  window._otCanWritePayroll = canWritePayroll;
   function r2(n) {
     return Math.round(Number(n || 0) * 100) / 100;
   }
@@ -150,12 +158,16 @@
       payload.balance_outstanding = r2(netPay - Number(row.amount_paid || 0));
     }
 
-    var up = await sb.from('payroll_records').update(payload).eq('id', row.id).eq('tenant_id', APP.tenant.id);
+    // .select('id'): RLS silently matches 0 rows when the user may not write → treat as a write error, never silent.
+    var up = await sb.from('payroll_records').update(payload).eq('id', row.id).eq('tenant_id', APP.tenant.id).select('id');
     if (up.error && /ot_amount/i.test(up.error.message || '')) {
       console.error('payroll_records.ot_amount column missing — run supabase/hr_ot_payroll_integration_01.sql', up.error);
       var soft = { net_pay: netPay };
       if (payload.balance_outstanding != null) soft.balance_outstanding = payload.balance_outstanding;
-      up = await sb.from('payroll_records').update(soft).eq('id', row.id).eq('tenant_id', APP.tenant.id);
+      up = await sb.from('payroll_records').update(soft).eq('id', row.id).eq('tenant_id', APP.tenant.id).select('id');
+    }
+    if (!up.error && Array.isArray(up.data) && up.data.length === 0) {
+      up = { error: { message: isBm() ? 'tiada akses tulis payroll' : 'no payroll write access' } };
     }
     if (up.error) {
       console.error('_otResyncExistingPayroll write', up.error);
@@ -191,8 +203,18 @@
       showToast(bm ? 'OT OK — tarikh tuntutan tidak sah untuk slip' : 'OT OK — claim date invalid for payslip', 'error');
       return;
     }
-    var r = await _otResyncExistingPayroll(claim.employee_id, per.month, per.year);
     var approved = expectStatus === 'approved';
+    if (!canWritePayroll()) {
+      // No payroll write (RLS) → skip cleanly. The payroll run post-pass and SD "Recalculate statutory" re-sum approved OT.
+      showToast(
+        approved
+          ? (bm ? 'OT diluluskan — gaji akan dikemas kini bila HR jalankan / kira semula payroll' : 'OT approved — payroll will update when HR runs/recalculates payroll')
+          : (bm ? 'OT ditolak — gaji akan dikemas kini bila HR jalankan / kira semula payroll' : 'OT rejected — payroll will update when HR runs/recalculates payroll'),
+        'info'
+      );
+      return;
+    }
+    var r = await _otResyncExistingPayroll(claim.employee_id, per.month, per.year);
     if (r.reason === 'no_slip') {
       showToast(
         approved
