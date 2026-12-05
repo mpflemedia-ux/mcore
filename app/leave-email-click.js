@@ -43,7 +43,7 @@
         body: { tenant_id: APP.tenant.id, to: emp.email, subject: sub, text: text }
       });
       console.log('send-email', res);
-      if (res.error) throw res.error;
+      if (res.error) throw new Error(typeof window._sendEmailErrMsg === 'function' ? window._sendEmailErrMsg(res.error) : (res.error.message || 'send failed'));
       if (res.data && res.data.success === false) throw new Error(res.data.error || 'send failed');
       showToast('Slip sent to ' + emp.email, 'success');
     } catch (err) {
