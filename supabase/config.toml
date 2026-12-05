@@ -17,3 +17,11 @@ verify_jwt = false
 # FFM cron: x-push-secret from pg_cron (PUSH_CRON_SECRET), checked inside.
 [functions.ffm-cron]
 verify_jwt = false
+
+# Auth hardening (PR #1139): gateway verifies JWT; tenant membership checked inside.
+[functions.send-email]
+verify_jwt = true
+
+# Auth checked inside (service-role bearer from sd-result / pj-report, or user JWT via auth.getUser).
+[functions.telegram-send]
+verify_jwt = false
