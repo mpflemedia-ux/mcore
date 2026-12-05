@@ -20522,8 +20522,8 @@ async function _expClearJournals(claimId) {
       .is('deleted_at', null)
     const ids = (entries||[]).map(e => e.id)
     if(!ids.length) return 0
-    await sb.from('journal_lines').delete().in('entry_id', ids)
-    await sb.from('journal_entries').delete().in('id', ids).eq('tenant_id', APP.tenant.id)
+    // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+    await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
     return ids.length
   } catch(e) {
     console.warn('_expClearJournals', e)
@@ -23504,6 +23504,11 @@ function _recoDeleteAllUpdateBtn() {
 // real DOM, not a browser-enforced gate.
 async function _recoDeleteAllBankReconData() {
   const isBm = APP.language==='bm'
+  // Permanent wipe → Owner/Admin only (same rule as every delete; journal_entries hard delete is owner/admin in RLS).
+  if (typeof canDelete === 'function' && !canDelete('accounting')) {
+    showToast(isBm?'Hanya Owner/Admin boleh padam semua data Bank Recon.':'Only Owner/Admin can delete all Bank Recon data.', 'error')
+    return
+  }
   if (_recoPosting) {
     showToast(isBm?'Sedang memproses, sila tunggu...':'Already processing, please wait...', 'warning')
     return
@@ -25737,8 +25742,8 @@ async function _invClearPaymentJournals(invoiceId) {
       .is('deleted_at', null)
     const ids = (entries||[]).map(e => e.id)
     if(!ids.length) return 0
-    await sb.from('journal_lines').delete().in('entry_id', ids)
-    await sb.from('journal_entries').delete().in('id', ids).eq('tenant_id', APP.tenant.id)
+    // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+    await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
     return ids.length
   } catch(e) {
     console.warn('_invClearPaymentJournals', e)
@@ -28768,8 +28773,8 @@ async function _billPayClearJournals(paymentId, billId) {
         .is('deleted_at', null)
       const ids = (entries||[]).map(e => e.id)
       if(ids.length) {
-        await sb.from('journal_lines').delete().in('entry_id', ids)
-        await sb.from('journal_entries').delete().in('id', ids).eq('tenant_id', APP.tenant.id)
+        // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+        await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
         cleared += ids.length
       }
     }
@@ -28785,8 +28790,8 @@ async function _billPayClearJournals(paymentId, billId) {
         .is('deleted_at', null)
       const ids = (entries||[]).map(e => e.id)
       if(ids.length) {
-        await sb.from('journal_lines').delete().in('entry_id', ids)
-        await sb.from('journal_entries').delete().in('id', ids).eq('tenant_id', APP.tenant.id)
+        // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+        await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
         cleared += ids.length
       }
     }
@@ -29274,8 +29279,8 @@ async function _pvClearJournals(pvId) {
       .is('deleted_at', null)
     const ids = (entries||[]).map(e => e.id)
     if(!ids.length) return 0
-    await sb.from('journal_lines').delete().in('entry_id', ids)
-    await sb.from('journal_entries').delete().in('id', ids).eq('tenant_id', APP.tenant.id)
+    // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+    await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', ids).eq('tenant_id', APP.tenant.id)
     return ids.length
   } catch(e) {
     console.warn('_pvClearJournals', e)
@@ -31246,16 +31251,17 @@ async function _payrollRecordDelete(id, name, month, year) {
     : ('Delete payroll record ' + label + '?\n\nRelated journal entries (if any) will also be removed. This cannot be undone.')
   if(!confirm(msg)) return
   try {
-    // Remove linked auto-posted journals first (lines then headers)
+    // Soft-delete linked auto-posted journals first
     const {data: entries} = await sb.from('journal_entries')
       .select('id')
       .eq('tenant_id', APP.tenant.id)
       .eq('source_table', 'payroll_records')
       .eq('source_id', id)
+      .is('deleted_at', null)
     const entryIds = (entries||[]).map(e => e.id)
     if(entryIds.length) {
-      await sb.from('journal_lines').delete().in('entry_id', entryIds)
-      await sb.from('journal_entries').delete().in('id', entryIds).eq('tenant_id', APP.tenant.id)
+      // Soft delete (deleted_at) — reports/ledgers already skip it; lines stay for audit.
+      await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', entryIds).eq('tenant_id', APP.tenant.id)
     }
     const {error} = await sb.from('payroll_records').delete().eq('id', id).eq('tenant_id', APP.tenant.id)
     if(error) { showToast('Error: '+error.message, 'error'); return }
