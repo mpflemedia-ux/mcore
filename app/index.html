@@ -16852,7 +16852,7 @@ async function _postJournalEntry({ description, entryDate, entryType, lines, sou
 // already been posted?" check.
 async function _journalAlreadyPosted(sourceTable, sourceId) {
   const {data} = await sb.from('journal_entries').select('id')
-    .eq('tenant_id', APP.tenant.id).eq('source_table', sourceTable).eq('source_id', sourceId).limit(1)
+    .eq('tenant_id', APP.tenant.id).eq('source_table', sourceTable).eq('source_id', sourceId).is('deleted_at', null).limit(1)
   return !!(data && data.length)
 }
 
@@ -30547,12 +30547,12 @@ async function _woLoadCheck(id) {
 // brackets) — NOT a byte-exact reproduction of the official RM-rounded
 // wage-band lookup tables KWSP/PERKESO publish for every RM20/RM100
 // increment, and PCB here has NO individual relief (spouse/child/insurance/
-// etc) beyond EPF + standard personal relief. Verify against official
+// etc) beyond EPF + standard personal relief + RM400 rebate (zakat offsets PCB). Verify against official
 // KWSP/PERKESO/LHDN tables or a licensed accountant before real submission.)
 // ═══════════════════════════════════════════════════════════════════════════
 
-const HR_DISCLAIMER_EN = 'Calculations use the latest statutory rate structure known to this system (age/wage-tiered EPF, SOCSO/EIS with wage ceiling, progressive PCB brackets) — NOT the exact official RM-rounded wage-band tables, and PCB has no individual relief (spouse/child/insurance, etc). Please verify with KWSP/PERKESO/LHDN or a licensed accountant before official submission, especially for PCB.'
-const HR_DISCLAIMER_BM = 'Kalkulasi guna struktur kadar berkanun terkini yang diketahui sistem (EPF ikut tier umur/gaji, SOCSO/EIS dengan siling gaji, PCB ikut jadual bertingkat) — BUKAN jadual RM tepat rasmi KWSP/PERKESO, dan PCB tiada relief individu (pasangan/anak/insurans, dll). Sila semak dengan KWSP/PERKESO/LHDN atau akauntan bertauliah sebelum penyerahan rasmi, terutama untuk PCB.'
+const HR_DISCLAIMER_EN = 'Calculations use the latest statutory rate structure known to this system (age/wage-tiered EPF, SOCSO/EIS with wage ceiling, progressive PCB brackets with the RM400 individual rebate, zakat offset against PCB, overtime counted for SOCSO/EIS/PCB but not EPF) — NOT the exact official RM-rounded wage-band tables, and PCB has no other individual relief (spouse/child/insurance, etc). Please verify with KWSP/PERKESO/LHDN or a licensed accountant before official submission, especially for PCB.'
+const HR_DISCLAIMER_BM = 'Kalkulasi guna struktur kadar berkanun terkini yang diketahui sistem (EPF ikut tier umur/gaji, SOCSO/EIS dengan siling gaji, PCB ikut jadual bertingkat dengan rebat individu RM400, zakat mengurangkan PCB, OT dikira untuk SOCSO/EIS/PCB tetapi bukan EPF) — BUKAN jadual RM tepat rasmi KWSP/PERKESO, dan PCB tiada relief individu lain (pasangan/anak/insurans, dll). Sila semak dengan KWSP/PERKESO/LHDN atau akauntan bertauliah sebelum penyerahan rasmi, terutama untuk PCB.'
 
 function _ageFromIC(icNo) {
   if(!icNo) return null
@@ -30625,12 +30625,16 @@ function _calcPayroll(employee) {
   const flags = _payrollAllowanceFlags()
   let epfAdd = 0, socsoAdd = 0, pcbAdd = 0
   allow.forEach(a => { const f = flags[a.type] || flags.other; if(f.epf) epfAdd += a.amount; if(f.socso) socsoAdd += a.amount; if(f.pcb) pcbAdd += a.amount })
-  const epfWage = b + epfAdd, socsoWageRaw = b + socsoAdd, pcbWage = b + pcbAdd
+  // Overtime (employee.ot_amount, approved OT for the period): wages for SOCSO/EIS and taxable for PCB,
+  // NOT EPF wages (KWSP excludes overtime). Callers add OT to net pay themselves (as before).
+  const otAdd = Math.max(0, Number(employee?.ot_amount) || 0)
+  const epfWage = b + epfAdd, socsoWageRaw = b + socsoAdd + otAdd, pcbWage = b + pcbAdd + otAdd
 
   // EPF (KWSP) — Third Schedule, simplified to the published percentage tiers
-  // (age 60+: employee 0%; employer 4% ≤RM5,000 wage, 6.5% above)
+  // (age 60+ citizen: employee 0%; employer 4% flat for all wages)
+  // Note: KWSP rounds contributions per wage band (to the ringgit); this uses exact percentages, so a few sen to RM1 can differ.
   const epf_employee = isSenior ? 0 : r2(epfWage * 0.11)
-  const epf_employer = isSenior ? r2(epfWage * (epfWage <= 5000 ? 0.04 : 0.065)) : r2(epfWage * (epfWage <= 5000 ? 0.13 : 0.12))
+  const epf_employer = isSenior ? r2(epfWage * 0.04) : r2(epfWage * (epfWage <= 5000 ? 0.13 : 0.12))
 
   // SOCSO (PERKESO) — band table above, ceiling RM6,000; age 60+ = Category 2 (employment injury only, employer-only)
   const band = _socsoEisBand(socsoWageRaw)
@@ -30643,7 +30647,8 @@ function _calcPayroll(employee) {
 
   // PCB — progressive resident-individual tax brackets on annualized chargeable
   // income (wage×12 − EPF relief capped RM4,000/yr − RM9,000 personal relief),
-  // divided back to a monthly estimate. NO other individual relief applied.
+  // less the RM400 individual rebate when chargeable income ≤ RM35,000, divided back
+  // to a monthly estimate. No other individual relief applied.
   const annualWage = pcbWage * 12
   const epfRelief = Math.min(epf_employee * 12, 4000)
   const chargeableIncome = Math.max(0, annualWage - epfRelief - 9000)
@@ -30659,11 +30664,14 @@ function _calcPayroll(employee) {
     annualTax += (Math.min(chargeableIncome, band.upTo) - prevCap) * band.rate
     prevCap = band.upTo
   }
-  const pcb = r2(annualTax / 12)
+  if(chargeableIncome <= 35000) annualTax = Math.max(0, annualTax - 400)
+  const pcbGross = r2(annualTax / 12)
 
-  // PZB — fixed monthly zakat (employee deduction only). 0 if not enabled.
+  // PZB — fixed monthly zakat. Zakat paid through payroll reduces PCB (LHDN): PCB = max(0, PCB − zakat);
+  // zakat itself is still deducted once.
   const zakatOn = !!(employee && (employee.zakat_enabled === true || employee.zakat_enabled === 'true' || employee.zakat_enabled === 1))
   const zakat = zakatOn ? r2(Math.max(0, Number(employee.zakat_amount) || 0)) : 0
+  const pcb = r2(Math.max(0, pcbGross - zakat))
 
   const allowTotal = allow.reduce((s,a) => s + a.amount, 0)
   const net_pay = r2(b + allowTotal - epf_employee - socso_employee - eis_employee - pcb - zakat)
@@ -30912,7 +30920,7 @@ async function renderEmployeeForm(id, fromApplicantId) {
           <label class="form-label">${isBm?'Jumlah zakat sebulan (RM)':'Monthly zakat amount (RM)'}</label>
           <input id="emp-zakat-amt" type="number" step="0.01" min="0" class="form-input" value="${emp?.zakat_amount??''}" placeholder="0.00">
         </div>
-        <p style="font-size:11px;color:var(--text-3);margin:6px 0 0">${isBm?'Jumlah tetap dipotong setiap run payroll. Bukan PCB (LHDN).':'Fixed amount deducted each payroll run. Not PCB (LHDN).'}</p>
+        <p style="font-size:11px;color:var(--text-3);margin:6px 0 0">${isBm?'Jumlah tetap dipotong setiap run payroll. Zakat ini mengurangkan PCB (LHDN) bulan yang sama.':'Fixed amount deducted each payroll run. This zakat reduces the same month\'s PCB (LHDN).'}</p>
       </div>
       <div class="form-group"><label class="form-label">${t.bankName}</label><input id="emp-bank-name" class="form-input" placeholder="Maybank / CIMB / ..." value="${_aiEscapeHtml(emp?.bank_name||'')}"></div>
       <div class="form-group"><label class="form-label">${t.bankAcc}</label><input id="emp-bank-acc" class="form-input" placeholder="1234567890" value="${_aiEscapeHtml(emp?.bank_account_no||'')}"></div>
@@ -31637,13 +31645,13 @@ async function renderPayrollRun() {
     title:'Jalankan Payroll', back:'SDM & Gaji', month:'Bulan', year:'Tahun', run:'Jalankan Payroll',
     noData:'Tiada pekerja aktif.', name:'Nama', salary:'Gaji Pokok', already:'(sudah dijana — tanda untuk jana semula)', selectAll:'Pilih semua',
     noIc:'(tiada IC — anggap bawah 60 tahun untuk EPF/SOCSO/EIS)',
-    pcbNote:'PCB dikira ikut jadual bertingkat asas sahaja — TIDAK mengambil kira relief individu (pasangan, anak, insurans, dll). Sila semak dengan akauntan sebelum penyerahan rasmi.',
+    pcbNote:'PCB dikira ikut jadual bertingkat + rebat RM400 + tolakan zakat sahaja — TIDAK mengambil kira relief individu lain (pasangan, anak, insurans, dll). Sila semak dengan akauntan sebelum penyerahan rasmi.',
     regenWarn:'Menanda pekerja yang "sudah dijana" akan OVERWRITE rekod payroll sedia ada untuk period ini (basic salary + semua kalkulasi EPF/SOCSO/EIS/PCB dikira semula dari data pekerja terkini).'
   } : {
     title:'Run Payroll', back:'HR & Payroll', month:'Month', year:'Year', run:'Run Payroll',
     noData:'No active employees.', name:'Name', salary:'Basic Salary', already:'(already generated — check to regenerate)', selectAll:'Select all',
     noIc:'(no IC on file — assumed under 60 for EPF/SOCSO/EIS)',
-    pcbNote:'PCB is calculated using basic progressive brackets only — does NOT account for individual reliefs (spouse, child, insurance, etc). Please verify with an accountant before official submission.',
+    pcbNote:'PCB is calculated using progressive brackets + RM400 rebate + zakat offset only — does NOT account for other individual reliefs (spouse, child, insurance, etc). Please verify with an accountant before official submission.',
     regenWarn:'Checking an "already generated" employee will OVERWRITE their existing payroll record for this period (basic salary + all EPF/SOCSO/EIS/PCB figures recalculated from current employee data).'
   }
   const now = new Date()
@@ -31778,6 +31786,17 @@ async function _postPayrollJournal(calc, month, year, sourceId, dryRun, entryDat
   if(socsoTotal > 0) lines.push({ account_id: socsoAcc, debit: 0, credit: socsoTotal })
   if(eisTotal > 0) lines.push({ account_id: eisAcc, debit: 0, credit: eisTotal })
   if(calc.pcb > 0) lines.push({ account_id: pcbAcc, debit: 0, credit: calc.pcb })
+  // Zakat (PZB) is deducted from net pay and owed to the zakat body. Add its credit line only when the
+  // entry is short by exactly the zakat amount (never double-posts if zakat is already carried elsewhere).
+  const zakatAmt = Math.round(Number(calc.zakat||0) * 100)
+  if(zakatAmt > 0) {
+    const drC = Math.round(lines.reduce((s,l)=>s+Number(l.debit||0),0) * 100)
+    const crC = Math.round(lines.reduce((s,l)=>s+Number(l.credit||0),0) * 100)
+    if(drC - crC === zakatAmt) {
+      const zakatAcc = (await _getDefaultAccountId('zakat_payable')) || pcbAcc
+      lines.push({ account_id: zakatAcc, debit: 0, credit: zakatAmt / 100 })
+    }
+  }
   return await _postJournalEntry({
     description: `Payroll ${String(month).padStart(2,'0')}/${year}`,
     entryDate: entryDate || new Date().toISOString().slice(0,10),
@@ -31785,6 +31804,50 @@ async function _postPayrollJournal(calc, month, year, sourceId, dryRun, entryDat
     lines,
     sourceTable: 'payroll_records', sourceId, dryRun,
   })
+}
+
+// Soft-delete (deleted_at) every active journal entry of one payroll record — used before re-posting so a
+// payroll re-run never leaves duplicate journals. Returns the number of entries cleared.
+async function _payrollJournalSoftClear(prId) {
+  if(!prId) return 0
+  const {data, error} = await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() })
+    .eq('tenant_id', APP.tenant.id).eq('source_table', 'payroll_records').eq('source_id', prId)
+    .is('deleted_at', null).select('id')
+  if(error) throw error
+  return (data || []).length
+}
+
+// Post the payroll journal for one saved payroll record exactly once, from the STORED row (after OT /
+// statutory adjustments), replacing any earlier active journal for the same record.
+// Returns { ok:true, result } or { ok:false, error }.
+async function _payrollPostJournalOnce(prId, month, year) {
+  if(!prId) return { ok: false, error: new Error('no payroll record id') }
+  try {
+    const {data: row, error} = await sb.from('payroll_records').select('*').eq('id', prId).eq('tenant_id', APP.tenant.id).maybeSingle()
+    if(error) throw error
+    if(!row) throw new Error('payroll record not found')
+    // Existing journal inside a locked period → leave the books alone (no clear, no re-post)
+    const {data: olds} = await sb.from('journal_entries').select('id,entry_date')
+      .eq('tenant_id', APP.tenant.id).eq('source_table', 'payroll_records').eq('source_id', prId).is('deleted_at', null)
+    const lock = (typeof getBooksLockDate === 'function') ? getBooksLockDate() : null
+    if(lock && (olds || []).some(e => e.entry_date && String(e.entry_date).slice(0,10) <= lock)) {
+      throw new Error(APP.language === 'bm' ? ('Jurnal payroll sedia ada dalam tempoh dikunci (sehingga ' + formatDate(lock) + ')') : ('Existing payroll journal is in a locked period (through ' + formatDate(lock) + ')'))
+    }
+    if((olds || []).length) await _payrollJournalSoftClear(prId)
+    const post = (typeof window._postPayrollJournal === 'function') ? window._postPayrollJournal : _postPayrollJournal
+    const result = await post(row, month, year, prId)
+    return { ok: true, result }
+  } catch(e) {
+    console.error('Payroll journal post failed for record ' + prId + ':', e)
+    return { ok: false, error: e }
+  }
+}
+function _payrollJournalFailToast(n) {
+  if(!n) return
+  const isBm = APP.language === 'bm'
+  showToast(isBm
+    ? `Jurnal payroll gagal untuk ${n} slip — semak akaun lalai di Tetapan, kemudian jalankan semula payroll.`
+    : `Payroll journal failed for ${n} payslip(s) — check default accounts in Settings, then re-run payroll.`, 'error')
 }
 
 function _payrollToggleAll(src) {
@@ -31808,10 +31871,10 @@ async function _payrollRunExecute() {
   const checks = Array.from(document.querySelectorAll('.payroll-emp-check:checked'))
   const result = document.getElementById('payroll-run-result')
   if(checks.length===0) { showToast(isBm?'Tiada pekerja dipilih':'No employees selected', 'error'); return }
-  let okCount = 0, errCount = 0, otTotal = 0, otDiag = []
+  let okCount = 0, errCount = 0, otTotal = 0, otDiag = [], jFail = 0
   for(const chk of checks) {
     const empId = chk.value
-    const {data: emp} = await sb.from('employees').select('basic_salary,ic_no').eq('id',empId).eq('tenant_id',APP.tenant.id).single()
+    const {data: emp} = await sb.from('employees').select('basic_salary,ic_no,zakat_enabled,zakat_amount').eq('id',empId).eq('tenant_id',APP.tenant.id).single()
     if(!emp) { errCount++; continue }
     const calc = _calcPayroll(emp)
     // OT roadmap Phase 7 — pull APPROVED, not-yet-paid ot_claims for this employee in this
@@ -31850,6 +31913,8 @@ async function _payrollRunExecute() {
       }
     } catch(e) { console.error('ot_claims lookup for payroll', e) }
     const otAmount = Math.round(otRows.reduce((s,c) => s + Number(c.approved_amount != null ? c.approved_amount : c.amount || 0), 0) * 100) / 100
+    // OT counts for SOCSO/EIS/PCB (not EPF) — recompute statutory with it, then add OT to net pay.
+    if(otAmount > 0) { const c2 = _calcPayroll({ ...emp, ot_amount: otAmount }); ['socso_employee','socso_employer','eis_employee','eis_employer','pcb','net_pay'].forEach(k => { calc[k] = c2[k] }) }
     calc.ot_amount = otAmount; if(otAmount > 0) { calc.net_pay = Math.round((calc.net_pay + otAmount) * 100) / 100; otTotal += otAmount }
     otDiag.push(emp && empId ? (empId.slice(0,8) + ':' + otRows.length + ' claim(s)/RM' + otAmount) : '')
     const payload = { tenant_id: APP.tenant.id, employee_id: empId, month, year, ...calc }
@@ -31870,9 +31935,11 @@ async function _payrollRunExecute() {
         const { error: markErr } = await sb.from('ot_claims').update({ payroll_record_id: prRow.id }).in('id', otRows.map(c=>c.id))
         if(markErr) console.error('ot_claims mark paid failed', markErr)
       }
-      try { await _postPayrollJournal(calc, month, year, prRow?.id) } catch(e) { console.error('Payroll journal post failed for employee '+empId+':', e) }
+      const jr = await _payrollPostJournalOnce(prRow?.id, month, year)
+      if(!jr.ok) jFail++
     }
   }
+  _payrollJournalFailToast(jFail)
   console.log('[payroll run] OT diag:', otDiag.filter(Boolean).join(' | '))
   result.innerHTML = `<span style="color:var(--success)">${isBm?`${okCount} slip gaji dijana`:`${okCount} payslip(s) generated`}</span>` + (errCount>0?`, <span style="color:var(--danger)">${errCount} ${isBm?'gagal':'failed'}</span>`:'') + (otTotal>0?`, <span style="color:var(--text-2)">OT ${formatRM(otTotal)}</span>`:'')
   showToast((isBm?'Payroll selesai dijalankan':'Payroll run complete') + (otTotal>0?(' · OT '+formatRM(otTotal)):(isBm?' · Tiada OT ditemui':' · No OT found')), 'success')
@@ -33078,12 +33145,12 @@ async function renderPayslipDetail(id) {
     back:'SDM & Gaji', period:'Tempoh', basic:'Gaji Pokok', epf:'EPF (Pekerja/Majikan)', socso:'SOCSO (Pekerja/Majikan)',
     eis:'EIS (Pekerja/Majikan)', pcb:'PCB', netPay:'Gaji Bersih', notFound:'Rekod payroll tidak dijumpai.',
     aiNoteTitle:'Nota AI Slip Gaji', getNote:'Dapatkan Nota', noteHint:'Klik untuk ringkasan ringkas slip gaji dalam bahasa mudah.', print:'Cetak',
-    pcbNote:'PCB asas sahaja — tiada relief individu (pasangan, anak, insurans, dll).', advance:'Pendahuluan'
+    pcbNote:'PCB asas (rebat RM400 + tolakan zakat) — tiada relief individu lain (pasangan, anak, insurans, dll).', advance:'Pendahuluan'
   } : {
     back:'HR & Payroll', period:'Period', basic:'Basic Salary', epf:'EPF (Employee/Employer)', socso:'SOCSO (Employee/Employer)',
     eis:'EIS (Employee/Employer)', pcb:'PCB', netPay:'Net Pay', notFound:'Payroll record not found.',
     aiNoteTitle:'AI Payslip Note', getNote:'Get Note', noteHint:'Click for a brief plain-language summary of this payslip.', print:'Print',
-    pcbNote:'Basic PCB only — no individual relief (spouse, child, insurance, etc).', advance:'Advance'
+    pcbNote:'Basic PCB (RM400 rebate + zakat offset) — no other individual relief (spouse, child, insurance, etc).', advance:'Advance'
   }
   const {data: rec} = await sb.from('payroll_records').select('*,employees(name,position,bank_name,bank_account_no,epf_no,socso_no,phone,email)').eq('id',id).eq('tenant_id',APP.tenant.id).single()
   if(!rec) { document.getElementById('main').innerHTML = `<div class="empty-state" style="padding:60px"><p>${t.notFound}</p></div>`; return }
@@ -41082,13 +41149,13 @@ if('serviceWorker' in navigator){
 <script src="./sd-table-fit.js?v=9"></script>
 <script src="./sd-dark-contrast.js?v=1"></script>
 <script src="./payslip-scroll.js?v=2"></script>
-<script src="./payslip-statutory-partial-a.js?v=3"></script>
+<script src="./payslip-statutory-partial-a.js?v=4"></script>
 <script src="./payslip-statutory-partial-b.js?v=3"></script>
 <script src="./payslip-statutory-partial.js?v=2"></script>
 <script src="./payslip-pay-date.js?v=1"></script>
-<script src="./ot-payroll-resync.js?v=1"></script>
+<script src="./ot-payroll-resync.js?v=2"></script>
 <script src="./sd-mobile-cards.js?v=3"></script>
-<script src="./sd-tools.js?v=3"></script>
+<script src="./sd-tools.js?v=4"></script>
 <script src="./sd-signatures.js?v=2"></script>
 <script src="./sd-mobile-view.js?v=3"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
