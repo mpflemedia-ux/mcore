@@ -1,7 +1,8 @@
-# NexERP — Handoff / Status
-**Updated:** 4 Aug 2026 (MVP launch-ready declaration)  
-**Repo:** https://github.com/mpflemedia-ux/nexerp  
-**Live:** https://mpflemedia-ux.github.io/nexerp/app/
+# M-Core (NexERP) — Handoff / Status
+**Updated:** 5 Dec 2026 (repo/URL moved; audit fix phases P1–P8)  
+**Repo:** https://github.com/mpflemedia-ux/mcore (old `nexerp` repo is no longer used)  
+**Live:** https://mpflemedia.my/app/  
+**Rules:** see `CLAUDE.md` (source of truth for stack, modules and work rules)
 
 ## MVP = COMPLETE for SME daily ops
 
@@ -48,15 +49,16 @@ ALTER TABLE invoices ADD COLUMN IF NOT EXISTS tax_amt numeric default 0;
 
 ## Architecture
 
-- Single-file Vanilla JS: `app/index.html`
+- Vanilla JS monolith `app/index.html` + patch modules `app/*.js` (loaded with `?v=N`); service worker `app/sw.js` (`mcore-shell-vNN`)
 - Supabase Auth + RLS + `ai-proxy` edge function
-- GitHub Pages deploy from `main`
+- GitHub Pages deploy from `main` → https://mpflemedia.my/app/
+- SQL: migrations in `supabase/migrations/<YYYYMMDDHHMMSS>_*.sql`, run manually in Supabase SQL Editor
 - EN/BM + dark/light
 
 ## Continue work
 
 ```
-Read HANDOFF.md + CLAUDE.md in mpflemedia-ux/nexerp.
+Read HANDOFF.md + CLAUDE.md in mpflemedia-ux/mcore.
 MVP is launch-ready. Only do Phase 2 items or bugfixes from smoke tests.
 Next: [bug or Phase-2 feature]
 ```
@@ -75,3 +77,9 @@ Next: [bug or Phase-2 feature]
 - [ ] Settings → Download Backup
 
 *End.*
+
+## Known notes (audit Dec 2026)
+
+- **L6 — EPF rounding (note only, no change):** `_calcPayroll` rounds EPF to sen (`r2`). The KWSP Third Schedule uses wage bands with
+  contributions in whole ringgit (rounded up). For wages above RM5,000 the percentage is applied and rounded up to the next ringgit.
+  Payslips can differ from the official table by under RM1. Verify against the KWSP schedule before changing the calculation.
