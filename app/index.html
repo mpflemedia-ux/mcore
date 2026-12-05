@@ -16844,10 +16844,30 @@ async function _postJournalEntry({ description, entryDate, entryType, lines, sou
     line_no: i+1, debit_amt: Number(l.debit||0), credit_amt: Number(l.credit||0),
   }))
   const {error: linesErr} = await sb.from('journal_lines').insert(linesPayload)
-  if(linesErr) throw linesErr
+  if(linesErr) {
+    // No transaction from the client: undo the header (soft delete) so no entry is left without lines.
+    await _jnlCompensateHeader(entry.id)
+    _jnlFailToast(description)
+    throw linesErr
+  }
 
   auditLog('create','journal_entries', entry.id)
   return { ...entry, totalDebit, totalCredit }
+}
+
+// Compensation when journal_lines fail after the header was written (client has no transaction).
+async function _jnlCompensateHeader(entryId) {
+  try {
+    await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).eq('id', entryId).eq('tenant_id', APP.tenant.id)
+  } catch(e) { console.error('journal compensate', entryId, e) }
+}
+function _jnlFailToast(description) {
+  const isBm = APP.language==='bm'
+  try {
+    showToast(isBm
+      ? `Jurnal gagal disimpan${description ? ' ('+description+')' : ''} — tiada entri separuh dibuat. Sila cuba lagi.`
+      : `Journal could not be saved${description ? ' ('+description+')' : ''} — no partial entry was left. Please try again.`, 'error')
+  } catch(e) {}
 }
 
 // Checks whether a journal entry has already been posted for a specific
@@ -20131,10 +20151,14 @@ async function _jnlSave(id) {
   }
 
   let entryId = id
+  let oldLines = null
   if(id) {
     const {error} = await sb.from('journal_entries').update(entryPayload).eq('id',id).eq('tenant_id',APP.tenant.id)
     if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
-    await sb.from('journal_lines').delete().eq('entry_id', id)
+    // Keep the old lines so they can be put back if the new lines fail.
+    const {data: prev} = await sb.from('journal_lines').select('account_id,line_no,debit_amt,credit_amt').eq('entry_id', id).eq('tenant_id', APP.tenant.id)
+    oldLines = prev || []
+    await sb.from('journal_lines').delete().eq('entry_id', id).eq('tenant_id', APP.tenant.id)
   } else {
     const {data: refData} = await sb.rpc('next_ref_no', {doc_type:'JNL'}).then(r=>r, ()=>({data:null}))
     entryPayload.ref_no = refData || await _genFallbackRefNo('journal_entries','ref_no','JNL')
@@ -20152,7 +20176,17 @@ async function _jnlSave(id) {
   const {error: linesErr} = await sb.from('journal_lines').insert(linesPayload)
 
   btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'
-  if(linesErr) { errEl.textContent='Error: '+linesErr.message; errEl.style.display='block'; return }
+  if(linesErr) {
+    if(id) {
+      if(oldLines && oldLines.length) {
+        try { await sb.from('journal_lines').insert(oldLines.map(l => ({ ...l, tenant_id: APP.tenant.id, entry_id: id }))) } catch(e) { console.error('journal restore lines', e) }
+      }
+    } else {
+      await _jnlCompensateHeader(entryId)
+    }
+    _jnlFailToast(entryPayload.description)
+    errEl.textContent='Error: '+linesErr.message; errEl.style.display='block'; return
+  }
 
   auditLog(id?'update':'create','journal_entries', entryId)
   showToast(APP.language==='bm'?'Entri jurnal disimpan!':'Journal entry saved!', 'success')
