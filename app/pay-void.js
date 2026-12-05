@@ -1,10 +1,12 @@
 /* M-Core payment attachments - Phase 2: Void with reason + archive (payment_voids), books-lock check (owner / PA only inside a locked period),
-   reversal journal on every void incl. partial (journals are no longer deleted), voided list per invoice / bill. Needs pay_attach_02.sql; until then Void is unchanged. v1 */
+   reversal journal on every void incl. partial (journals are no longer deleted), voided list per invoice / bill. Needs pay_attach_02.sql (payment_voids); without it Void shows an error — the legacy hard-delete fallback was removed. v2 */
 (function () {
   var P = window.PAYX; if (!P || window.PAYV) return;
   var V = window.PAYV = {}, E = P.esc, t = P.t, ok = {};
   /* sync gate used by the index.html hook; V.inv / V.bill re-check async and hand back to the original code when SQL 02 has not run */
-  V.on = function () { if (V._legacy) { V._legacy = 0; return false; } return ok[P.tid()] !== false; };
+  /* payment_voids is live → always route voids here; there is no hard-delete fallback any more */
+  V.on = function () { return true; };
+  V.noTable = function () { P.toast(P.bm() ? 'Void tidak tersedia: jadual payment_voids tiada. Tiada apa dipadam — hubungi sokongan.' : 'Void unavailable: payment_voids table is missing. Nothing was deleted — contact support.', 'error'); };
   V.probe = function () { var k = P.tid(); if (ok[k] == null) { ok[k] = 0; P.has('payment_voids').then(function (v) { ok[k] = !!v; }); } };
   function today() { try { return typeof _dbTodayYMD === 'function' ? _dbTodayYMD() : new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   /* reason sheet; resolves the reason or null */
@@ -65,7 +67,7 @@
   /* replaces _payVoid when SQL 02 has run (hook at the top of _payVoid in index.html) */
   V.inv = async function (invoiceId, allocationId, paymentId, amount) {
     try {
-      if (!(await P.has('payment_voids'))) { ok[P.tid()] = false; V._legacy = 1; return _payVoid(invoiceId, allocationId, paymentId, amount); }
+      if (!(await P.has('payment_voids'))) { ok[P.tid()] = false; return V.noTable(); }
       var tid = P.tid(), amt = Number(amount || 0);
       var inv = (await q(sb.from('invoices').select('*').eq('id', invoiceId).eq('tenant_id', tid).single())).data;
       if (!inv) return P.toast(P.bm() ? 'Invois tidak dijumpai.' : 'Invoice not found.', 'error');
@@ -88,7 +90,7 @@
     try {
       /* PV-created payment: cascade to the PV void path (index.html) so PV, cashbook row and PV journals follow, bill reversed once */
       if (!pvChecked && typeof _billPayVoidViaPV === 'function' && (await _billPayVoidViaPV(billId, paymentId, amount))) return;
-      if (!(await P.has('payment_voids'))) { ok[P.tid()] = false; V._legacy = 1; return _billPayVoid(billId, paymentId, amount); }
+      if (!(await P.has('payment_voids'))) { ok[P.tid()] = false; return V.noTable(); }
       var tid = P.tid(), amt = Number(amount || 0);
       var bill = (await q(sb.from('supplier_bills').select('id,total,paid_amt,status,bill_no,supplier_id,suppliers(name)').eq('id', billId).eq('tenant_id', tid).single())).data;
       if (!bill) return P.toast(P.bm() ? 'Bil tidak dijumpai.' : 'Bill not found.', 'error');
