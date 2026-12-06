@@ -89,7 +89,7 @@ Bila template ni muncul: **jangan** sentuh fail. Setuju arah ≠ Proceed — tun
 - **SQL: tulis sahaja, JANGAN run.** Idempotent (`IF NOT EXISTS`, `ON CONFLICT`, `DO $$ … $$`, `to_regclass()` guard), semua dalam **SATU** code block. Mike run di Supabase SQL Editor. Simpan juga dalam `supabase/migrations/<timestamp>_<nama>.sql`.
 - **tenant_id** wajib dalam setiap table, query (`.eq('tenant_id', APP.tenant.id)`) dan RLS. RLS ialah perlindungan sebenar (anon key memang public).
 - **Soft delete** (`deleted_at`) — jangan hard delete (kecuali flow sedia ada yang memang delete, cth payroll record/journal).
-- **EN/BM** untuk semua teks UI: `APP.language==='bm' ? 'BM' : 'EN'` atau `LANG[APP.language].x`. Default EN.
+- **EN/BM** untuk semua teks UI: `APP.language==='bm' ? 'BM' : 'EN'` atau `LANG[APP.language].x`. Default **BM** (keputusan produk, PR #443) — pilihan user yang disimpan (`localStorage nexerp_lang` → `user_profiles.language`) didahulukan.
 - **Design tokens sedia ada sahaja** (tiada hex baru): `--primary`, `--primary-dark`, `--primary-light`, `--on-primary`, `--secondary`, `--success`, `--warning`, `--danger`, `--info`, `--bg`, `--bg-card`, `--bg-sidebar`, `--text`, `--text-2`, `--text-3`, `--text-inv`, `--border`, `--border-2`, `--shadow-sm/--shadow/--shadow-lg`, `--radius-sm/--radius/--radius-lg`, `--font`, `--transition`. Dark override di `[data-theme="dark"]`. Class sedia ada: `.btn .btn-outline .btn-sm`, dll.
 - **Butang**: teks satu baris (`white-space:nowrap`), container `flex-wrap:wrap` + gap. Ikon sahaja → ada `title`/aria-label.
 - **Check**: dark + light, mobile ~380px + desktop. Tiada label/badge "NEW".

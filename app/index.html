@@ -267,13 +267,13 @@ input,select,textarea{font-family:inherit}
 #main{flex:1 1 0;min-height:0;height:auto;overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:24px;overscroll-behavior:contain}
 
 /* AUTH */
-.auth-card{background:#22262B;border-radius:var(--radius-lg);border:1px solid rgba(231,233,235,.10);padding:40px;width:100%;max-width:420px;box-shadow:0 24px 48px rgba(0,0,0,.35)}
+.auth-card{background:var(--bg-card);border-radius:var(--radius-lg);border:1px solid var(--border);padding:40px;width:100%;max-width:420px;box-shadow:0 24px 48px rgba(0,0,0,.35)}
 .auth-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px}
 .auth-logo .logo-icon{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--secondary));display:flex;align-items:center;justify-content:center;color:var(--on-primary);font-size:22px;font-weight:800}
-.auth-logo .logo-text{font-size:22px;font-weight:800;color:#fff}
-.auth-logo .logo-sub{font-size:11px;color:rgba(255,255,255,.4)}
-.auth-tabs{display:flex;gap:4px;background:rgba(255,255,255,.05);border-radius:var(--radius-sm);padding:4px;margin-bottom:28px}
-.auth-tab{flex:1;padding:8px;border-radius:6px;font-size:13px;font-weight:500;color:rgba(255,255,255,.5);transition:all var(--transition);text-align:center;cursor:pointer}
+.auth-logo .logo-text{font-size:22px;font-weight:800;color:var(--text)}
+.auth-logo .logo-sub{font-size:11px;color:var(--text-3)}
+.auth-tabs{display:flex;gap:4px;background:var(--bg);border-radius:var(--radius-sm);padding:4px;margin-bottom:28px}
+.auth-tab{flex:1;padding:8px;border-radius:6px;font-size:13px;font-weight:500;color:var(--text-2);transition:all var(--transition);text-align:center;cursor:pointer}
 .auth-tab.active{background:var(--primary);color:var(--on-primary)}
 .auth-form{display:flex;flex-direction:column;gap:16px}
 .form-group{display:flex;flex-direction:column;gap:6px}
@@ -328,18 +328,22 @@ input[type="date"],input[type="time"],input[type="datetime-local"],input[type="w
 .btn-block{width:100%}
 .btn-icon{padding:8px}
 .btn i{font-size:16px}
-.auth-link{text-align:center;font-size:13px;color:rgba(255,255,255,.4)}
+.auth-lang{display:flex;justify-content:flex-end;gap:6px;margin:-16px -16px 8px 0}
+.auth-lang button{font-size:12px;font-weight:700;color:var(--text-2);padding:4px 12px;min-height:32px;border:1px solid var(--border);border-radius:999px;white-space:nowrap;background:transparent}
+.auth-lang button.on{color:var(--primary);border-color:var(--primary)}
+@media (max-width:768px){.auth-lang button{min-height:44px;min-width:44px}}
+.auth-link{text-align:center;font-size:13px;color:var(--text-2)}
 .auth-link a{color:var(--primary);font-weight:500;cursor:pointer}
-.auth-error{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);border-radius:var(--radius-sm);padding:10px 12px;color:#FCA5A5;font-size:13px;display:none}
+.auth-error{background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);border-radius:var(--radius-sm);padding:10px 12px;color:var(--danger);font-size:13px;display:none}
 .auth-error.show{display:block}
-.auth-success{background:rgba(22,163,74,.15);border:1px solid rgba(22,163,74,.3);border-radius:var(--radius-sm);padding:10px 12px;color:#86EFAC;font-size:13px;display:none}
+.auth-success{background:rgba(22,163,74,.15);border:1px solid rgba(22,163,74,.3);border-radius:var(--radius-sm);padding:10px 12px;color:var(--success);font-size:13px;display:none}
 .auth-success.show{display:block}
 .input-group{position:relative}
 .input-group .form-input{padding-left:36px}
 .input-group .form-input.has-eye{padding-right:42px}
 .input-group .input-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:16px;pointer-events:none}
-.eye-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#CBD5E1;font-size:17px;cursor:pointer;padding:3px;transition:color .15s;z-index:5;pointer-events:all;line-height:1}
-.eye-toggle:hover{color:#fff}
+.eye-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--text-3);font-size:17px;cursor:pointer;padding:3px;transition:color .15s;z-index:5;pointer-events:all;line-height:1}
+.eye-toggle:hover{color:var(--text)}
 
 /* COMPONENTS */
 .card{background:var(--bg-card);border-radius:var(--radius);border:1px solid var(--border);padding:20px;box-shadow:var(--shadow-sm)}
@@ -1882,12 +1886,13 @@ html[data-skip-intro="1"] #intro-skip {
 
 <div id="auth-page">
   <div class="auth-card">
+    <div class="auth-lang" role="group" aria-label="Language / Bahasa"><button type="button" id="auth-lang-en" onclick="_authSetLang('en')">EN</button><button type="button" id="auth-lang-bm" onclick="_authSetLang('bm')">BM</button></div>
     <div class="auth-logo" style="justify-content:center;margin-bottom:16px;flex-direction:column;align-items:center;border:0;gap:10px">
       <img src="assets/m-core-logo.png" alt="M-Core" width="120" height="auto" style="height:88px;width:auto;object-fit:contain;display:block" decoding="async">
-      <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(231,233,235,.45)">MPFLE Media</div>
+      <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)">MPFLE Media</div>
     </div>
     <div style="text-align:center;margin-bottom:20px;margin-top:-16px">
-      <div id="auth-tagline" style="color:rgba(255,255,255,.4);font-size:10px;letter-spacing:.5px">Business OS for books, payroll, stock & sales</div>
+      <div id="auth-tagline" style="color:var(--text-2);font-size:12px;letter-spacing:.3px">Business OS for books, payroll, stock & sales</div>
     </div>
     <div class="auth-tabs">
       <div class="auth-tab active" onclick="switchAuthTab('login')" id="tab-login">Sign In</div>
@@ -2263,6 +2268,8 @@ const APP = window.APP = {
   tenantConfig: { modules:{}, features:{}, roles:{} },
   language: 'bm', theme: 'light', currentPage: null,
 }
+// Saved device choice wins over the BM default (login page + first paint)
+try { const _l0 = localStorage.getItem('nexerp_lang'); if(_l0 === 'en' || _l0 === 'bm') { APP.language = _l0; APP.user.language = _l0 } } catch(e) {}
 
 /** Normalize tenant UUID — never pass string "null" to PostgREST */
 function _validTenantId(id) {
@@ -5481,7 +5488,7 @@ async function doRegister() {
       // audited here; this covers the default regardless of whatever that
       // RPC does internally. Fire-and-forget, same pattern as other
       // best-effort writes in this file — never blocks/awaits registration.
-      sb.from('user_profiles').update({language: 'bm'}).eq('id', data.user.id).then(()=>{},()=>{})
+      sb.from('user_profiles').update({language: 'bm'}).eq('id', data.user.id).is('language', null).then(()=>{},()=>{})
       if(rpcError) {
         console.error('register_tenant error:', rpcError)
         // Still allow account — onboarding can repair tenant link
@@ -5939,7 +5946,7 @@ async function loadUserSession(user, opts={}) {
     APP.user.permissions = _perms || {}
     // Best-effort last_login stamp
     sb.from('user_profiles').update({last_login: new Date().toISOString()}).eq('id', user.id).then(()=>{},()=>{})
-    APP.language=profile.language||'bm'
+    APP.language=_lsLang()||profile.language||'bm'
     APP.theme = localStorage.getItem('nexerp_theme') || profile.theme || 'light'
     applyTheme(APP.theme)
     // Always prefer profile.tenant_id (even when tenants embed/select fails RLS)
@@ -6077,9 +6084,23 @@ function _resetSessionLoadGuard() {
 // Only login+register are covered (matches what was actually asked) —
 // the forgot-password/reset-OTP/PIN panels are a separate, not-yet-covered
 // gap if that's wanted later.
+// Saved language choice on this device ('en' | 'bm' | null). BM is the product default when nothing is saved.
+function _lsLang() {
+  try { const l = localStorage.getItem('nexerp_lang'); return (l === 'en' || l === 'bm') ? l : null } catch(e) { return null }
+}
+function _authSetLang(l) {
+  if(l !== 'en' && l !== 'bm') return
+  APP.language = l
+  _lsSet('nexerp_lang', l)
+  _applyAuthPageLang()
+}
 function _applyAuthPageLang() {
   const isBm = APP.language === 'bm'
   const set = (id, text) => { const el = document.getElementById(id); if(el) el.textContent = text }
+  set('auth-tagline', (LANG[APP.language] || LANG.bm).tagline)
+  const en = document.getElementById('auth-lang-en'), bm = document.getElementById('auth-lang-bm')
+  if(en) { en.classList.toggle('on', !isBm); en.setAttribute('aria-pressed', String(!isBm)) }
+  if(bm) { bm.classList.toggle('on', isBm); bm.setAttribute('aria-pressed', String(isBm)) }
   set('tab-login', isBm ? 'Log Masuk' : 'Sign In')
   set('tab-register', isBm ? 'Daftar' : 'Register')
   set('lbl-login-email', isBm ? 'Emel' : 'Email')
@@ -6319,6 +6340,7 @@ function applyTheme(t) {
 }
 async function toggleLang() {
   APP.language=APP.language==='en'?'bm':'en'
+  _lsSet('nexerp_lang', APP.language)
   const tagline = LANG[APP.language].tagline
   const authTag = document.getElementById('auth-tagline')
   if(authTag) authTag.textContent = tagline
