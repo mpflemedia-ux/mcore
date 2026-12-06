@@ -80,10 +80,10 @@
   A['wk-src'] = async function (b) {
     var to = b.getAttribute('data-v'), from = st.plan.sales_source;
     if (to === from || st.busy || !SP.isAdmin()) return;
-    if (st.wk && st.wk.dirty && !window.confirm(t('Discard unsaved changes?', 'Buang perubahan yang belum disimpan?'))) return;
-    if (hasData(from) && !window.confirm(to === 'auto'
+    if (st.wk && st.wk.dirty && !(await _confirmSheet(t('Discard unsaved changes?', 'Buang perubahan yang belum disimpan?')))) return;
+    if (hasData(from) && !(await _confirmSheet(to === 'auto'
       ? t('Switch to Auto from M-Core sales? Numbers typed manually are kept, but hidden while Auto is on.', 'Tukar ke Auto dari jualan M-Core? Nombor yang ditaip disimpan, tetapi disembunyikan semasa Auto aktif.')
-      : t('Switch to Manual entry? Auto numbers are kept; the PIC will type weekly actuals.', 'Tukar ke Taip sendiri? Nombor auto disimpan; PIC akan taip jualan mingguan.'))) return;
+      : t('Switch to Manual entry? Auto numbers are kept; the PIC will type weekly actuals.', 'Tukar ke Taip sendiri? Nombor auto disimpan; PIC akan taip jualan mingguan.')))) return;
     busy(true);
     try {
       var res = await sb.from('sales_plans').update({ sales_source: to }).eq('id', st.plan.id).eq('tenant_id', SP.tid());

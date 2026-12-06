@@ -96,7 +96,7 @@
   A['rp-del'] = async function (btn) {
     var r = st.repays.find(function (x) { return SP.same(x.id, btn.getAttribute('data-id')); });
     if (!r || !SP.isAdmin() || st.busy) return;
-    if (!window.confirm(t('Delete this repayment of ' + SP.money(r.amount, st.plan.currency) + '? A reversal journal dated today will be posted.', 'Padam bayaran ' + SP.money(r.amount, st.plan.currency) + ' ini? Jurnal pembalikan bertarikh hari ini akan disiarkan.'))) return;
+    if (!(await _confirmSheet(t('Delete this repayment of ' + SP.money(r.amount, st.plan.currency) + '? A reversal journal dated today will be posted.', 'Padam bayaran ' + SP.money(r.amount, st.plan.currency) + ' ini? Jurnal pembalikan bertarikh hari ini akan disiarkan.')))) return;
     st.busy = true;
     try {
       var ok = await SP.reverseRepay(r); st.busy = false;

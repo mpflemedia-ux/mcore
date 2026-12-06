@@ -466,8 +466,8 @@
     var tot = (ST.basic || 0) + num(ST.mon && ST.mon.commission_total);
     if (!(tot > 0)) return toast(L('Amount must be greater than 0.', 'Amaun mesti lebih daripada 0.'), 'error');
     var co = ST.basic === null && ST.cfgRow && ST.cfgRow.pay_basis === 'commission_only';
-    if (!confirm(co ? L('Create one Payment Voucher for ' + rm(tot) + ' (commission only) for ' + mlabel(ST.m, ST.y) + '?', 'Buat satu Baucar Bayaran ' + rm(tot) + ' (komisen sahaja) untuk ' + mlabel(ST.m, ST.y) + '?')
-      : L('Create one Payment Voucher for ' + rm(tot) + ' (basic + commissions) for ' + mlabel(ST.m, ST.y) + '?', 'Buat satu Baucar Bayaran ' + rm(tot) + ' (asas + komisen) untuk ' + mlabel(ST.m, ST.y) + '?'))) return;
+    if (!(await _confirmSheet(co ? L('Create one Payment Voucher for ' + rm(tot) + ' (commission only) for ' + mlabel(ST.m, ST.y) + '?', 'Buat satu Baucar Bayaran ' + rm(tot) + ' (komisen sahaja) untuk ' + mlabel(ST.m, ST.y) + '?')
+      : L('Create one Payment Voucher for ' + rm(tot) + ' (basic + commissions) for ' + mlabel(ST.m, ST.y) + '?', 'Buat satu Baucar Bayaran ' + rm(tot) + ' (asas + komisen) untuk ' + mlabel(ST.m, ST.y) + '?')))) return;
     var args = { p_emp: ST.emp, p_month: ST.m, p_year: ST.y };
     if (ST.v4 && S.ext.desc) { var dsc = S.ext.desc(ST); if (dsc) args.p_desc = dsc; }
     var r = await sb.rpc('svc_create_pv', args);
@@ -508,7 +508,7 @@
     toast(L('Scheme saved', 'Skim disimpan')); await refresh();
   }
   async function delLog(id, b) {
-    if (!confirm(L('Delete this log?', 'Padam log ini?'))) return;
+    if (!(await _confirmSheet(L('Delete this log?', 'Padam log ini?')))) return;
     await busy(b, (async function () {
       var r = await sb.from('svc_logs').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', tid());
       if (r.error) return toast(errMsg(r.error), 'error');
@@ -517,7 +517,7 @@
   }
 
   async function delItem(id, b) {
-    if (!confirm(L('Delete this product item?', 'Padam item produk ini?'))) return;
+    if (!(await _confirmSheet(L('Delete this product item?', 'Padam item produk ini?')))) return;
     await busy(b, (async function () {
       var r = await sb.from('svc_product_logs').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', tid());
       if (r.error) return toast(errMsg(r.error), 'error');
@@ -578,7 +578,7 @@
     });
     var del = o.querySelector('#svc-c-del');
     if (del) del.onclick = async function () {
-      if (!confirm(L('Delete this code? Existing logs keep their code.', 'Padam kod ini? Log sedia ada kekal dengan kod.'))) return;
+      if (!(await _confirmSheet(L('Delete this code? Existing logs keep their code.', 'Padam kod ini? Log sedia ada kekal dengan kod.')))) return;
       var res = await sb.from('svc_price_codes').update({ deleted_at: new Date().toISOString() }).eq('id', x.id).eq('tenant_id', tid());
       if (res.error) return toast(errMsg(res.error), 'error');
       o.remove(); CODES.t = null; toast(L('Deleted', 'Dipadam')); await refresh();
@@ -1003,7 +1003,7 @@
     var W = window.WAD;
     if (!W || typeof W.open !== 'function') return toast(L('WhatsApp share is not available.', 'Kongsi WhatsApp tidak tersedia.'), 'error');
     if (!ST.hr) return toast(L('Only Owner/HR can share signing links.', 'Hanya Owner/HR boleh kongsi pautan tandatangan.'), 'error');
-    if (role === 'prepared' && stNow() === 'draft' && !confirm(L('Submit this month first? The numbers are frozen for signing.', 'Hantar bulan ini dahulu? Angka dibekukan untuk tandatangan.'))) return;
+    if (role === 'prepared' && stNow() === 'draft' && !(await _confirmSheet(L('Submit this month first? The numbers are frozen for signing.', 'Hantar bulan ini dahulu? Angka dibekukan untuk tandatangan.')))) return;
     var wasDraft = role === 'prepared' && stNow() === 'draft';
     try { if (!(await ensureSubmitted(role))) return toast(L('Submit the month first.', 'Hantar bulan ini dahulu.'), 'error'); }
     catch (e) { return toast(sigErr(e), 'error'); }
@@ -1043,7 +1043,7 @@
       : L('No one else to notify.', 'Tiada orang lain untuk dimaklumkan.'), 'warning');
   }
   async function resetSigs() {
-    var reason = window.prompt(L('Void ' + sigN() + ' signature(s) and stop all links? Reason (optional):', 'Batalkan ' + sigN() + ' tandatangan dan hentikan semua pautan? Sebab (pilihan):'), '');
+    var reason = await _promptSheet(L('Void ' + sigN() + ' signature(s) and stop all links? Reason (optional):', 'Batalkan ' + sigN() + ' tandatangan dan hentikan semua pautan? Sebab (pilihan):'), '');
     if (reason === null) return;
     var r = await sb.rpc('svc_sign_reset', Object.assign(base(), { p_reason: reason || null }));
     if (r.error) return toast(sigErr(r.error), 'error');

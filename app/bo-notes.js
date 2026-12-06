@@ -30,7 +30,7 @@
           var mine = n.created_by && n.created_by === B.uid(), can = mine || B.owner();
           return '<div class="bo-ni"><p>' + E(n.body) + '</p><div class="bo-nm"><span>' + E(B.date(n.created_at) + ' ' + B.time(n.created_at) + (n.created_by_name ? ' · ' + n.created_by_name : '')) + '</span>' + (can ? '<button type="button" data-d="' + E(n.id) + '">' + E(t('nDel')) + '</button>' : '') + '</div></div>';
         }).join('') : '<div class="bo-nm" style="padding:4px 0">' + E(t('nNone')) + '</div>';
-        L.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { if (!confirm(t('nDelQ'))) return; b.disabled = true; del(b.dataset.d).then(load, function (e) { b.disabled = false; B.toast(t('err') + ((e && e.message) || e), 'error'); }); }; });
+        L.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = async function () { if (!(await _confirmSheet(t('nDelQ')))) return; b.disabled = true; del(b.dataset.d).then(load, function (e) { b.disabled = false; B.toast(t('err') + ((e && e.message) || e), 'error'); }); }; });
       }, function (e) { L.innerHTML = '<div class="bo-nm">' + E(t('err') + ((e && e.message) || e)) + '</div>'; });
     }
     sv.onclick = function () {

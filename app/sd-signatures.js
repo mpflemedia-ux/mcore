@@ -340,7 +340,7 @@
   async function reset() {
     var b = S.batch || window._sdCurrentBatch; if (!b) return;
     if (!canHR()) { toast(L('Only HR managers can reset signatures.', 'Hanya pengurus HR boleh set semula tandatangan.'), 'error'); return; }
-    var reason = window.prompt(L('Reset all signatures and unlock for editing? All ' + count() + ' signature(s) will be voided and links stop working. Reason (optional):',
+    var reason = await _promptSheet(L('Reset all signatures and unlock for editing? All ' + count() + ' signature(s) will be voided and links stop working. Reason (optional):',
       'Set semula semua tandatangan dan buka kunci untuk edit? Kesemua ' + count() + ' tandatangan akan dibatalkan dan pautan tidak lagi berfungsi. Sebab (pilihan):'), '');
     if (reason === null) return;
     var r = await sb.rpc('sd_sign_reset', { p_batch: b.id, p_reason: String(reason || '').trim() || null });

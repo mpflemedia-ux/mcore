@@ -72,7 +72,7 @@
       drawQr(url).then(function (cv) { var h = m.querySelector('#pl-qr'); if (h) { h.innerHTML = ''; h.appendChild(cv); } }, function () { var h = m.querySelector('#pl-qr'); if (h) h.innerHTML = '<span class="cob-xs" style="padding:8px;display:block;color:#475569">' + SD.L('QR unavailable offline', 'QR tidak tersedia luar talian') + '</span>'; });
       m.querySelector('#pl-cp').onclick = function () { try { navigator.clipboard.writeText(url); SD.toast(SD.L('Link copied', 'Link disalin'), 'success'); } catch (e) {} };
       m.querySelector('#pl-dl').onclick = function () { var cv = m.querySelector('#pl-qr canvas'); if (!cv) return; var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'mcore-link-awam-qr.png'; document.body.appendChild(a); a.click(); a.remove(); };
-      m.querySelector('#pl-rs').onclick = function () { if (confirm(SD.L('Reset the link? The old link and QR stop working immediately.', 'Tetap semula link? Link dan QR lama terus berhenti berfungsi.'))) save(true); };
+      m.querySelector('#pl-rs').onclick = async function () { if ((await _confirmSheet(SD.L('Reset the link? The old link and QR stop working immediately.', 'Tetap semula link? Link dan QR lama terus berhenti berfungsi.')))) save(true); };
     }
     var sv = m.querySelector('#pl-sv'); if (sv) { sv.disabled = noC; sv.onclick = function () { save(false); }; }
     function save(reset) {

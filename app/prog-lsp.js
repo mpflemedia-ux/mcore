@@ -187,7 +187,7 @@
     if (what === 'lead-stage') {
       var to = el.value, reason = null;
       if (to === 'lost') {
-        reason = window.prompt(T('lostReason')) || '';
+        reason = (await _promptSheet(T('lostReason'))) || '';
         if (reason.trim().length < 3) { toast(T('reasonReq'), 'error'); el.value = el.getAttribute('data-from'); return; }
       }
       try { await rpc('prog_lead_set_stage', { p_lead: id, p_stage: to, p_reason: reason }); toast(T('saved')); }
@@ -341,22 +341,22 @@
   }
   function enr(id) { return ENR.filter(function (e) { return String(e.id) === String(id); })[0]; }
   async function enrIssue(id) {
-    if (!window.confirm(T('issueConfirm'))) return;
+    if (!(await _confirmSheet(T('issueConfirm')))) return;
     await rpc('prog_issue_deposit', { p_enrolment: id }); toast(T('issued')); return rerender();
   }
   async function enrBalance(id) { await rpc('prog_issue_balance', { p_enrolment: id }); toast(T('balDone')); return rerender(); }
   async function enrExtend(id) {
-    var d = parseInt(window.prompt(T('extendAsk'), '7') || '', 10);
+    var d = parseInt((await _promptSheet(T('extendAsk'), '7')) || '', 10);
     if (!(d >= 1 && d <= 60)) return;
     await rpc('prog_extend_hold', { p_enrolment: id, p_days: d }); toast(T('extended')); return rerender();
   }
   async function enrHrd(id, cur) {
-    var no = window.prompt(T('hrdAsk'), cur || '');
+    var no = await _promptSheet(T('hrdAsk'), cur || '');
     if (no == null) return;
     await rpc('prog_set_hrd_approval', { p_enrolment: id, p_no: no }); toast(T('hrdSaved')); return rerender();
   }
   async function enrCancel(id) {
-    var why = window.prompt(T('cancelAsk')) || '';
+    var why = (await _promptSheet(T('cancelAsk'))) || '';
     if (why.trim().length < 3) { if (why) toast(T('reasonReq'), 'error'); return; }
     await rpc('prog_cancel_enrolment', { p_enrolment: id, p_reason: why }); toast(T('cancelled')); return rerender();
   }
@@ -441,7 +441,7 @@
   }
   async function doSettle() {
     var total = UNS.reduce(function (s, u) { return s + Number(u.amount || 0); }, 0);
-    if (!UNS.length || !window.confirm(T('settleAsk', { amount: rm(total) }))) return;
+    if (!UNS.length || !(await _confirmSheet(T('settleAsk', { amount: rm(total) })))) return;
     await rpc('prog_settle', { p_programme: SET_PG.id, p_to: S.upTo || today(), p_settled_on: val('pl-st-on') || today(), p_bank_ref: val('pl-st-ref') || null, p_note: val('pl-st-note') || null });
     toast(T('settledOk')); return rerender();
   }

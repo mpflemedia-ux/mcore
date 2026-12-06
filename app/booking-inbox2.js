@@ -58,10 +58,10 @@
   };
   B.bindExtra = function (root, d, buildX) {
     root.querySelectorAll('[data-bkinb="copy"]').forEach(function (b) {
-      b.onclick = function () {
+      b.onclick = async function () {
         var v = b.getAttribute('data-v') || '';
         if (navigator.clipboard) navigator.clipboard.writeText(v).then(function () { toast(APP.language === 'bm' ? 'Disalin' : 'Copied'); });
-        else prompt('Copy', v);
+        else await _promptSheet('Copy', v);
       };
     });
     var wa = root.querySelector('[data-bkinb="wa"]');
@@ -82,8 +82,8 @@
       };
     });
     root.querySelectorAll('[data-bkinb="rj"]').forEach(function (b) {
-      b.onclick = function () {
-        var why = prompt(t('reject')); if (!why || why.length < 3) return;
+      b.onclick = async function () {
+        var why = await _promptSheet(t('reject')); if (!why || why.length < 3) return;
         var x = buildX(d, b.getAttribute('data-cid')); if (!x || !V) return;
         V.reject(x, why).then(function () { toast(t('rejected')); B.mount(root.parentNode, d.bk.id, 'proof'); }, function (e) { toast(t('fail', { e: (e && e.message) || e }), 'error'); });
       };

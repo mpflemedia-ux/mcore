@@ -46,7 +46,7 @@
     if (typeof isPlatformAdmin === 'function' && !isPlatformAdmin()) return;
     var row = (window._adminAnnRows || []).find(function (a) { return a.id === id; }) || {};
     var label = (isBm() ? row.message_bm : row.message_en) || id;
-    if (!confirm(isBm() ? ('Padam pengumuman ini?\n' + label) : ('Delete this announcement?\n' + label))) return;
+    if (!(await _confirmSheet(isBm() ? ('Padam pengumuman ini?\n' + label) : ('Delete this announcement?\n' + label)))) return;
     var del = await sb.from('platform_announcements').delete().eq('id', id);
     if (del.error) {
       var off = await sb.from('platform_announcements').update({ is_active: false }).eq('id', id);

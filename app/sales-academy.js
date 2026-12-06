@@ -392,7 +392,7 @@
       if (act === 'done-module') markDone('module', btn.getAttribute('data-id'), 20);
       if (act === 'csv') exportCsv(data);
       if (act === 'log') {
-        var notes = window.prompt(t('Activity note', 'Nota aktiviti'));
+        var notes = await _promptSheet(t('Activity note', 'Nota aktiviti'));
         if (!notes) return;
         var actor = actorFor(btn.getAttribute('data-id'));
         if (!actor) return;

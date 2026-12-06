@@ -81,10 +81,10 @@
   async function resetDemo() {
     if (!inS() || busy) return;
     if (!(APP.tenant && String(APP.tenant.code) === 'DEMO')) return;
-    if (!window.confirm(L(
+    if (!(await _confirmSheet(L(
       'Reset ALL demo tenant data to a fresh demo? This permanently deletes every customer, invoice, product, notification, payment claim, WhatsApp/share history, public link, and salary disbursement batch/approval for the DEMO tenant, then repopulates original sample data with today\'s date. This cannot be undone.',
       'Reset SEMUA data demo tenant ke demo baharu? Ni akan padam kekal semua customer, invois, produk, notifikasi, tuntutan bayaran, sejarah WhatsApp/kongsi, pautan awam dan batch/kelulusan salary disbursement untuk tenant DEMO, lepas tu isi semula data sample asal ikut tarikh hari ini. Tindakan ni tak boleh undo.'
-    ))) return;
+    )))) return;
     busy = true;
     toast(L('Resetting and repopulating demo data…', 'Sedang reset dan isi semula data demo…'), 'warning');
     try {

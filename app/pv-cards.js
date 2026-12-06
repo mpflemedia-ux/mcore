@@ -547,11 +547,11 @@
     if (!title) return fail(L('Title is required.', 'Tajuk diperlukan.'));
     var valid = S.lines.filter(function (l) { return String(l.payee_name || '').trim() && Number(l.amount) > 0; });
     if (!valid.length) return fail(L('Add at least one payee with an amount.', 'Tambah sekurang-kurangnya seorang penerima dengan jumlah.'));
-    if (valid.length < S.lines.length && !confirm(L('Payees without a name or amount will be dropped. Continue?', 'Penerima tanpa nama atau jumlah akan dibuang. Teruskan?'))) return false;
+    if (valid.length < S.lines.length && !(await _confirmSheet(L('Payees without a name or amount will be dropped. Continue?', 'Penerima tanpa nama atau jumlah akan dibuang. Teruskan?')))) return false;
     if (!quiet) {
       var hits = await C.dupCheck({ lines: valid, date: b.batch_date, batchId: b.id });
       S.dup = hits; var db = $('pvc-dupbox'); if (db) db.innerHTML = C.dupHtml(hits);
-      if (hits.length && !confirm(L('Possible duplicate payment (same payee and amount this month). Save anyway?', 'Kemungkinan bayaran berganda (penerima dan jumlah sama bulan ini). Simpan juga?'))) return false;
+      if (hits.length && !(await _confirmSheet(L('Possible duplicate payment (same payee and amount this month). Save anyway?', 'Kemungkinan bayaran berganda (penerima dan jumlah sama bulan ini). Simpan juga?')))) return false;
     }
     if (btn) btn.disabled = true;
     var tot = r2(valid.reduce(function (s, l) { return s + Number(l.amount); }, 0));
@@ -678,7 +678,7 @@
   }
   async function failLine(i) {
     var l = S.lines[i]; if (!l) return;
-    var why = prompt(L('Why did this payment fail? (e.g. wrong account no.)', 'Kenapa bayaran ini gagal? (cth. no. akaun salah)'), '');
+    var why = await _promptSheet(L('Why did this payment fail? (e.g. wrong account no.)', 'Kenapa bayaran ini gagal? (cth. no. akaun salah)'), '');
     if (why === null) return;
     var r = await sb.from('payment_voucher_batch_lines').update({ pay_status: 'failed', fail_reason: String(why || '').trim().slice(0, 300) || null, updated_at: new Date().toISOString() }).eq('id', l.id).eq('tenant_id', T());
     if (r.error) { X.toast(r.error.message, 'error'); return; }
@@ -719,7 +719,7 @@
   };
 
   async function delBatch() {
-    if (!confirm(L('Delete this draft disbursement?', 'Padam draf penyaluran ini?'))) return;
+    if (!(await _confirmSheet(L('Delete this draft disbursement?', 'Padam draf penyaluran ini?')))) return;
     var r = await sb.from('payment_voucher_batches').update({ deleted_at: new Date().toISOString() }).eq('id', S.b.id).eq('tenant_id', T()).eq('status', 'draft');
     if (r.error) { X.toast(r.error.message, 'error'); return; }
     try { auditLog('delete', 'payment_voucher_batches', S.b.id); } catch (e) {}
@@ -727,7 +727,7 @@
     openPage('vouchers', { view: 'disbursements' });
   }
   async function voidBatch() {
-    if (!confirm(L('Void this disbursement? Signatures and links stop working.', 'Batalkan penyaluran ini? Tandatangan dan pautan tidak lagi berfungsi.'))) return;
+    if (!(await _confirmSheet(L('Void this disbursement? Signatures and links stop working.', 'Batalkan penyaluran ini? Tandatangan dan pautan tidak lagi berfungsi.')))) return;
     var r = await sb.from('payment_voucher_batches').update({ status: 'void', updated_at: new Date().toISOString() }).eq('id', S.b.id).eq('tenant_id', T()).in('status', ['draft', 'shared', 'pending']);
     if (r.error) { X.toast(r.error.message, 'error'); return; }
     X.notify('pv_void', { kind: 'pvd', id: S.b.id });

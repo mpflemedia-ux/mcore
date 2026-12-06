@@ -231,7 +231,7 @@
       var tok = await ensureToken();
       if (!tok) { showToast('Run booking SQL first', 'error'); return; }
       try { await navigator.clipboard.writeText(publicUrl(tok)); showToast(isBm ? 'Link disalin' : 'Link copied', 'success'); }
-      catch (e) { prompt('Public booking link', publicUrl(tok)); }
+      catch (e) { await _promptSheet('Public booking link', publicUrl(tok)); }
     };
     if (!window.sb || !APP.tenant) return;
     var day = myToday();

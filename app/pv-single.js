@@ -204,7 +204,7 @@
     if (!(Number(v.amount) > 0)) return fail(L('Amount must be greater than 0.', 'Jumlah mesti lebih daripada 0.'));
     var cur = await sb.from('payment_vouchers').select('status').eq('id', v.id).eq('tenant_id', X.tid()).maybeSingle();
     if (cur.data && X.locked(cur.data.status)) { S.dirty = false; X.toast(L('This voucher is locked (shared or signed). Reloading.', 'Baucar ini dikunci (dikongsi atau ditandatangani). Memuat semula.'), 'error'); renderPVDetail(v.id); return false; }
-    if (!quiet && S.dup.length && !confirm(L('Possible duplicate payment this month. Save anyway?', 'Kemungkinan bayaran berganda bulan ini. Simpan juga?'))) return false;
+    if (!quiet && S.dup.length && !(await _confirmSheet(L('Possible duplicate payment this month. Save anyway?', 'Kemungkinan bayaran berganda bulan ini. Simpan juga?')))) return false;
     var row = { updated_at: new Date().toISOString() };
     FIELDS.forEach(function (k) { if (v[k] !== undefined) row[k] = v[k] === '' ? null : v[k]; });
     row.payee_name = String(v.payee_name).trim(); row.amount = X.r2(v.amount);

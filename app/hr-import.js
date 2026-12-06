@@ -291,7 +291,7 @@
     if (!S || !S.list || !can()) return;
     var picks = [].filter.call(document.querySelectorAll('.hri-row:checked'), function () { return true; }).map(function (c) { return S.list[Number(c.getAttribute('data-i'))]; }).filter(function (e) { return e && !e.blocked; });
     if (!picks.length) return;
-    if (!window.confirm(L('Import ' + picks.length + ' employee record(s) into this company?', 'Import ' + picks.length + ' rekod pekerja ke syarikat ini?'))) return;
+    if (!(await _confirmSheet(L('Import ' + picks.length + ' employee record(s) into this company?', 'Import ' + picks.length + ' rekod pekerja ke syarikat ini?')))) return;
     b.disabled = true; b.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px"></div>';
     var up = 0, add = 0, fail = [], noNew = false;
     for (var i = 0; i < picks.length; i++) {

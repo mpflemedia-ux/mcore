@@ -198,7 +198,7 @@
     var b = bq.data; if (!b) return;
     var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', X.tid()).order('sort_order');
     var src = (lq.data || []);
-    if (!confirm(L('Make a new draft copy of ' + (b.ref_no || '') + ' with ' + src.length + ' payee(s)? Pay status, receipts and signatures are not copied.', 'Buat salinan draf baharu ' + (b.ref_no || '') + ' dengan ' + src.length + ' penerima? Status bayaran, resit dan tandatangan tidak disalin.'))) return;
+    if (!(await _confirmSheet(L('Make a new draft copy of ' + (b.ref_no || '') + ' with ' + src.length + ' payee(s)? Pay status, receipts and signatures are not copied.', 'Buat salinan draf baharu ' + (b.ref_no || '') + ' dengan ' + src.length + ' penerima? Status bayaran, resit dan tandatangan tidak disalin.')))) return;
     try {
       var ref = typeof _genFallbackRefNo === 'function' ? await _genFallbackRefNo('payment_voucher_batches', 'ref_no', 'PVD') : 'PVD-' + Date.now().toString().slice(-6);
       var total = src.reduce(function (a, l) { return a + (Number(l.amount) || 0); }, 0);

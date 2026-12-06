@@ -76,7 +76,7 @@
   }
   async function delRow(id) {
     var isBm = APP.language === 'bm';
-    if (!confirm(isBm ? 'Padam rekod komisyen ini?' : 'Delete this commission record?')) return;
+    if (!(await _confirmSheet(isBm ? 'Padam rekod komisyen ini?' : 'Delete this commission record?'))) return;
     var { error } = await sb.from('sales_commissions').update({
       deleted_at: new Date().toISOString()
     }).eq('id', id).eq('tenant_id', APP.tenant.id);
