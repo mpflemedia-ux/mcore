@@ -883,7 +883,7 @@ html[data-skip-intro="1"] #intro-skip {
     display: block !important;
     width: 100% !important;
   }
-  #sidebar, #header, .no-print, .page-header, .acc-tabs, #acc-tabs { display:none !important; }
+  #sidebar, #header, .no-print, .page-header, .acc-tabs, #acc-tabs, #broadcast-banner-wrap, .broadcast-banner { display:none !important; }
   .acc-print-body { display:block !important; }
   .acc-print-title { display:block !important; font-size:16px; font-weight:700; margin:0 0 12px 0; color:#000 !important; }
   #main > * { break-inside: avoid; }
@@ -899,8 +899,8 @@ html[data-skip-intro="1"] #intro-skip {
     margin: 0 !important;
     padding: 0 !important;
   }
-  #main-area { margin:0 !important; }
-  #main { padding:0 !important; overflow: visible !important; }
+  #main-area { margin:0 !important; background:#fff !important; }
+  #main { padding:0 !important; overflow: visible !important; background:#fff !important; background-image:none !important; }
   body, html { background:#fff !important; }
   .card { box-shadow:none !important; border:1px solid #ccc !important; break-inside:avoid; }
   /* Horizontal scroll wraps clip paged media — same issue as .pdoc-sd-scroll */
@@ -974,7 +974,7 @@ html[data-skip-intro="1"] #intro-skip {
 .pdoc-budget-bar .amt { font-weight:800; font-size:30px; font-family:'Space Grotesk',sans-serif; letter-spacing:-.02em; }
 @media print { .print-only { display:block !important; } }
 @media screen { .print-only { display:none !important; } }
-.pdoc-footer-note { text-align:center; font-size:10px; color:#94A3B8; padding:12px 24px 14px; border-top:1px solid #F1F5F9; }
+.pdoc-footer-note { text-align:center; font-size:10px; color:#64748B; padding:12px 24px 14px; border-top:1px solid #F1F5F9; }
 .pdoc-payslip-subtitle { font-size:11px; color:var(--pdoc-accent); font-weight:700; letter-spacing:.06em; margin-top:2px; text-transform:uppercase; }
 .pdoc-amt-pos { color:var(--success); }
 .pdoc-amt-neg { color:var(--danger); }
@@ -26777,7 +26777,7 @@ async function renderInvDetail(id) {
             <td style="padding:10px 24px;border-bottom:1px solid #F1F5F9">${_aiEscapeHtml(it.description||'')}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9">${it.qty}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9;white-space:nowrap">${formatRM(it.unit_price)}</td>
-            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600">${formatRM(it.line_total)}</td>
+            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600;white-space:nowrap!important;word-break:normal!important">${formatRM(it.line_total)}</td>
           </tr>`).join('')||`<tr><td colspan="4" style="padding:16px 24px;color:#94A3B8">${isBm?'Tiada item':'No items'}</td></tr>`}
         </tbody>
       </table>
@@ -27194,7 +27194,7 @@ async function renderQuoForm(id=null) {
             <td style="padding:10px 24px;border-bottom:1px solid #F1F5F9">${_aiEscapeHtml(it.description||'')}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9">${it.qty}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9;white-space:nowrap">${formatRM(it.unit_price)}</td>
-            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600">${formatRM(Number(it.qty||0)*Number(it.unit_price||0))}</td>
+            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600;white-space:nowrap!important;word-break:normal!important">${formatRM(Number(it.qty||0)*Number(it.unit_price||0))}</td>
           </tr>`).join('')||`<tr><td colspan="4" style="padding:16px 24px;color:#94A3B8">${isBmQ?'Tiada item':'No items'}</td></tr>`}
         </tbody>
       </table>
@@ -28425,7 +28425,7 @@ async function renderPODetail(id) {
             <td style="padding:10px 24px;border-bottom:1px solid #F1F5F9">${_aiEscapeHtml(it.description||prodName(it.products)||'')}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9">${it.qty}</td>
             <td style="text-align:right;padding:10px 12px;border-bottom:1px solid #F1F5F9;white-space:nowrap">${formatRM(it.unit_cost)}</td>
-            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600">${formatRM(it.line_total)}</td>
+            <td style="text-align:right;padding:10px 24px;border-bottom:1px solid #F1F5F9;font-weight:600;white-space:nowrap!important;word-break:normal!important">${formatRM(it.line_total)}</td>
           </tr>`).join('')||`<tr><td colspan="4" style="padding:16px 24px;color:#94A3B8">${isBm?'Tiada item':'No items'}</td></tr>`}
         </tbody>
       </table>
@@ -29232,7 +29232,7 @@ function _pdocNoSigNote(isBm) {
   const msg = isBm
     ? 'Dokumen ini dijana oleh komputer. Tandatangan tidak diperlukan.'
     : 'This is a computer generated document. Signature is not required.'
-  return `<div style="text-align:center;margin-top:28px;font-size:11px;font-style:italic;color:#94A3B8">${msg}</div>`
+  return `<div style="text-align:center;margin-top:28px;font-size:11px;font-style:italic;color:#64748B">${msg}</div>`
 }
 
 function renderPaymentVouchers(params={}) {
@@ -41389,14 +41389,14 @@ if('serviceWorker' in navigator){
 <script src="./sd-signatures.js?v=3"></script>
 <script src="./sd-mobile-view.js?v=3"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
-<script src="./payslip-cards.js?v=3"></script>
+<script src="./payslip-cards.js?v=4"></script>
 <script src="./pv-core.js?v=4"></script>
 <script src="./pv-cards.js?v=5"></script>
 <script src="./pv-single.js?v=5"></script>
 <script src="./pv-signatures.js?v=6"></script>
 <script src="./pv-bulk-share.js?v=4"></script>
 <script src="./pv-tools.js?v=2"></script>
-<script src="./pv-print.js?v=6"></script>
+<script src="./pv-print.js?v=7"></script>
 <script src="./booking-free-confirm.js?v=2"></script>
 <script src="./settings-form-fit.js?v=4"></script>
 <script src="./keep-page-scroll.js?v=1"></script>

@@ -83,7 +83,9 @@
     '.psc-q{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));z-index:9000;background:var(--bg-card);color:var(--text);border:1px solid var(--border);border-radius:99px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;font-size:12.5px;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px)}' +
     '.psc-q span{overflow:hidden;text-overflow:ellipsis}.psc-q .btn{min-height:30px;padding:4px 10px;font-size:12px;white-space:nowrap}' +
     '#psc-print{display:none}' +
-    '@media print{#main:has(#psc-print){background:var(--bg-card)!important;background-image:none!important}' +
+    '@media print{#main:has(#psc-print){background:#fff!important;background-image:none!important}' +
+    /* Printed paper: fixed light hex (never the app's dark-theme tokens), even when Ctrl+P is used in dark mode. */
+    '#psc-print{--text:#0F172A;--text-2:#475569;--text-3:#64748B;--bg:#fff;--bg-card:#fff;--border:#D0D5DB;--border-2:#B8BFC7;--primary:#0E7490;--primary-dark:#0C6178;--primary-light:#E6FAFD;--on-primary:#fff;--success:#16A34A;--danger:#DC2626;--warning:#D97706;--info:#0891B2;color:#0F172A;background:#fff}' +
     '#main .psc-view:not(.psc-pslip),#main .psc-bar,#main .psc-grid,#main .psc-tbar,.psc-q,#payslip-pay-date-editor,#payslip-partial-editor{display:none!important}' +
     '#psc-print{display:block!important;break-inside:auto!important}' +
     '#psc-print .psc-pslip{break-after:page;page-break-after:always;display:flex;flex-direction:column;gap:7px;max-width:none;margin:0}' +

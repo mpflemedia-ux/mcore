@@ -40,6 +40,8 @@
     var s = document.createElement('style'); s.id = 'pvp-css';
     s.textContent =
       '#pvp-print{display:none}' +
+      /* Printed paper: fixed light hex, never the app's dark-theme tokens. */
+      '#pvp-print{--text:#0F172A;--text-2:#475569;--text-3:#64748B;--bg:#fff;--bg-card:#fff;--bg-hover:#F1F5F9;--border:#D0D5DB;--border-2:#B8BFC7;--primary:#0E7490;--primary-dark:#0C6178;--primary-light:#E6FAFD;--success:#16A34A;--danger:#DC2626;--warning:#D97706;color:#0F172A;background:#fff}' +
       '.pvp-sheet{background:var(--bg-card);color:var(--text);font-size:11px;line-height:1.4;padding:0}' +
       '.pvp-h{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid var(--pdoc-accent,var(--primary));padding:0 0 10px;margin:0 0 12px}' +
       '.pvp-co{display:flex;gap:10px;align-items:center;min-width:0}.pvp-co img{max-height:44px;max-width:120px;object-fit:contain}' +
