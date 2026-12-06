@@ -3344,6 +3344,7 @@ async function loadNotifications() {
     const dismissed = new Set(prefs.dismissed || [])
     ;(overdue||[]).forEach(inv => {
       const bal = _invBal(inv)
+      if(bal <= 0.005) return
       const it = { kind:'overdue', ref:inv.id, ts:inv.due_date?new Date(inv.due_date).getTime():0, icon:'ti-file-invoice', color:'var(--danger)', text:isBm?('Invois tertunggak '+inv.ref_no):('Overdue invoice '+inv.ref_no), meta:(inv.customer_name||'')+' · '+formatRM(bal)+' · due '+formatDate(inv.due_date), go:()=>openPage('sales',{view:'inv-detail',id:inv.id}) }
       if(!dismissed.has(_notifFp(it))) items.push(it)
     })
@@ -25664,9 +25665,9 @@ async function renderInvList() {
 
   const wrap = document.getElementById('inv-list-wrap')
   try { await _invProcessDueRecurring() } catch(e) { console.warn('recurring process', e) }
-  const {data, error} = await sb.from('invoices').select('id,ref_no,issue_date,due_date,total,paid_amt,status,customer_name')
+  const {data, error} = await sb.from('invoices').select('id,ref_no,issue_date,due_date,total,paid_amt,status,customer_name'+(await _invCreditCol()))
     .eq('tenant_id', APP.tenant.id).is('deleted_at', null).order('issue_date',{ascending:false})
-  if(error) { wrap.innerHTML = `<div class="empty-state" style="padding:40px"><p style="color:var(--danger)">Error: ${error.message}</p></div>`; return }
+  if(error) { wrap.innerHTML = `<div class="empty-state" style="padding:40px"><p style="color:var(--danger)">${_errMsg(error)}</p></div>`; return }
   if(!data || data.length===0) { wrap.innerHTML = `<div class="empty-state" style="padding:60px"><p>${t.noData}</p></div>`; return }
   _invListCache = data
   if(typeof _invStatusFilter === 'undefined' || _invStatusFilter === null) window._invStatusFilter = 'all'
@@ -25674,20 +25675,31 @@ async function renderInvList() {
   _invRenderListTable(t)
 }
 
+// Overdue = still open (not paid / credited / cancelled), past due date (Malaysia date), with a real balance
+// after payments AND credit notes (_invBal). Used by the Overdue tab, the dashboard shortcut and the reminder button.
+function _invIsOverdue(i, today) {
+  const s = String(i && i.status || 'unpaid').toLowerCase()
+  if(s === 'paid' || s === 'cancelled' || s === 'credited') return false
+  const d = today || ((typeof _dbTodayYMD === 'function') ? _dbTodayYMD() : new Date().toISOString().slice(0,10))
+  return !!(i.due_date && String(i.due_date).slice(0,10) < d && _invBal(i) > 0.005)
+}
 function _invRenderStatusFilters(t) {
   const bar = document.getElementById('inv-status-filters')
   if(!bar) return
-  const counts = { all:0, unpaid:0, partial:0, paid:0, credited:0, cancelled:0 }
+  const counts = { all:0, unpaid:0, partial:0, overdue:0, paid:0, credited:0, cancelled:0 }
+  const today = (typeof _dbTodayYMD === 'function') ? _dbTodayYMD() : new Date().toISOString().slice(0,10)
   ;(_invListCache||[]).forEach(i => {
     counts.all++
     const s = String(i.status||'unpaid').toLowerCase()
-    if(counts[s] !== undefined) counts[s]++
+    if(counts[s] !== undefined && s !== 'overdue') counts[s]++
     else if(s !== 'cancelled') counts.unpaid++
+    if(_invIsOverdue(i, today)) counts.overdue++
   })
   const tabs = [
     {k:'all', label:t.all||'All'},
     {k:'unpaid', label:t.unpaid},
     {k:'partial', label:t.partial},
+    {k:'overdue', label:t.overdue||(APP.language==='bm'?'Lewat Tempoh':'Overdue')},
     {k:'paid', label:t.paidFull},
     {k:'credited', label:t.credited||(APP.language==='bm'?'Dikreditkan':'Credited')},
     {k:'cancelled', label:t.cancelled||'Cancelled'},
@@ -25709,7 +25721,8 @@ function _invRenderListTable(t) {
   window._invListT = t
   const filter = window._invStatusFilter || 'all'
   let rows = _invListCache || []
-  if(filter !== 'all') rows = rows.filter(i => String(i.status||'unpaid').toLowerCase() === filter)
+  if(filter === 'overdue') rows = rows.filter(i => _invIsOverdue(i))
+  else if(filter !== 'all') rows = rows.filter(i => String(i.status||'unpaid').toLowerCase() === filter)
   rows = _listApplySort(rows, 'inv', {
     date: r => r.issue_date || r.invoice_date || r.date || '',
     due: r => r.due_date || '',
@@ -25726,12 +25739,12 @@ function _invRenderListTable(t) {
     wrap.innerHTML = `<div class="empty-state" style="padding:48px"><p>${t.noData}</p>${cta}</div>`
     return
   }
-  const today = new Date().toISOString().slice(0,10)
+  const today = (typeof _dbTodayYMD === 'function') ? _dbTodayYMD() : new Date().toISOString().slice(0,10)
   const statusColor = s => s==='paid'?'var(--success)':s==='partial'?'var(--warning)':(s==='cancelled'||s==='credited')?'var(--text-3)':'var(--danger)'
   const statusLabel = s => s==='paid'?t.paidFull:s==='partial'?t.partial:s==='cancelled'?(t.cancelled||'Cancelled'):s==='credited'?(t.credited||(APP.language==='bm'?'Dikreditkan':'Credited')):t.unpaid
   wrap.innerHTML = `<table><thead><tr><th>${t.invNo}</th><th>${t.customer}</th><th>${t.date}</th><th>${t.due}</th><th class="num">${t.total}</th><th class="num">${t.paid}</th><th>${t.status}</th><th></th></tr></thead>
   <tbody>${rows.map(i=>{
-    const overdue = i.status!=='paid' && i.status!=='cancelled' && i.status!=='credited' && i.due_date && i.due_date < today
+    const overdue = _invIsOverdue(i, today)
     const custName = i.customer_name || '—'
     return `<tr onclick="if(canAccess('sales'))openPage('sales',{view:'inv-detail',id:'${i.id}'});else showToast(APP.language==='bm'?'Akses ditolak.':'Access denied.','warning')" style="cursor:pointer">
     <td style="white-space:nowrap"><strong>${i.ref_no||'—'}</strong></td><td><span class="tcell" title="${_aiEscapeHtml(custName)}">${_aiEscapeHtml(custName)}</span></td>
