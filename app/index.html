@@ -1751,6 +1751,46 @@ html[data-skip-intro="1"] #intro-skip {
     overflow: hidden !important;
   }
 }
+
+/* MOBILE BASE — UI audit phase 1 (tokens only; laptop ≥769px unchanged) */
+.btn{white-space:nowrap}
+.modal-box{max-height:calc(100dvh - 32px)}
+@media (max-width:768px){
+  /* UI-01: 16px fields — no iOS focus zoom */
+  .form-input,.form-select,textarea,#main input:not([type=checkbox]):not([type=radio]):not([type=range]),#main select,#main textarea{font-size:16px!important}
+  /* UI-03: 44px tap targets */
+  .btn,.btn-sm{min-height:44px}
+  .btn-icon{min-width:44px}
+  .header-btn{width:44px;height:44px}
+  .header-actions{gap:0}
+  .auth-tab{min-height:44px;display:flex;align-items:center;justify-content:center}
+  .eye-toggle{padding:12px;right:0}
+  .input-group .form-input.has-eye{padding-right:48px}
+  /* UI-14: readable minimums */
+  .form-label{font-size:12px}
+  .toast{font-size:14px}
+  #main [style*="font-size:8px"]:not([class*="pdoc"] *),#main [style*="font-size:9px"]:not([class*="pdoc"] *),
+  #main [style*="font-size:10px"]:not([class*="pdoc"] *),#main [style*="font-size:10.5px"]:not([class*="pdoc"] *){font-size:11px!important}
+}
+@media (max-width:640px){
+  /* UI-04: header actions wrap, full-width stack, primary first */
+  .page-header{flex-wrap:wrap;gap:10px}
+  .page-header>div:first-child{flex:1 1 100%;min-width:0}
+  .page-header>div:not(:first-child){flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+  .page-header>.btn,.page-header>div:not(:first-child)>.btn{flex:1 1 auto;justify-content:center}
+  .page-header .btn-primary{order:-1;flex-basis:100%}
+  /* UI-11: single-column forms */
+  .form-row{grid-template-columns:1fr}
+  /* UI-06: modal as bottom sheet, footer above the home indicator */
+  .modal-overlay.active{align-items:flex-end}
+  .modal-box{margin:0;max-width:100%!important;border-radius:var(--radius-lg) var(--radius-lg) 0 0;max-height:calc(100dvh - 24px)}
+  .modal-box-footer{flex-wrap:wrap;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .modal-box-footer .btn{flex:1 1 auto;justify-content:center}
+  /* UI-12: toasts at the bottom, clear of the right-hand FAB column and sticky bars */
+  #toast-container{top:auto;left:12px;right:76px;bottom:calc(16px + env(safe-area-inset-bottom,0px));flex-direction:column-reverse}
+  .toast{min-width:0;max-width:none;width:100%}
+  body:has(.pvc-bar) #toast-container,body:has(#main .sp-foot) #toast-container,body:has(.pmb-bar) #toast-container{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
 </style>
 <script src="./public-inv-scroll.js?v=5"></script><link rel="stylesheet" href="./print-multipage.css?v=1"><link rel="stylesheet" href="./settings-audit-mobile.css?v=1"><script src="./public-apply-scroll.js?v=1"></script>
 <style id="sd-paper-off">/* SD: the white paper is never shown (cards = only UI, sd-mobile-cards.js / sd-mobile-view.js); #sd-pdoc stays as hidden input layer, its loading/empty/error state + Generate Payslip card stay visible */
