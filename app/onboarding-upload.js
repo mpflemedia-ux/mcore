@@ -103,8 +103,8 @@
       if (r.error) throw r.error; S.com.push(r.data); C.drawItem();
     }).catch(function (e) { C.toast(C.err(e), 'error'); });
   }
-  function setSt(st) {
-    var S = C.IS, why = st === 'na' ? window.prompt(L('Reason (optional)', 'Sebab (pilihan)'), '') : '';
+  async function setSt(st) {
+    var S = C.IS, why = st === 'na' ? (await _promptSheet(L('Reason (optional)', 'Sebab (pilihan)'), '')) : '';
     if (why === null) return;
     sb.rpc('cob_set_status', { p_item: S.it.id, p_status: st, p_reason: why || null }).then(function (r) {
       if (r.error) throw r.error; C.itemView(S.it.id, S.page, S.back);

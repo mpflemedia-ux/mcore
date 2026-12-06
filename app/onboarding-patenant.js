@@ -18,18 +18,18 @@
         draw(); return;
       }
       m.firstChild.onclick = function (ev) { var b = ev.target.closest('[data-a]'); if (b) act(b.dataset.a); };
-      function act(a) {
+      async function act(a) {
         if (a === 'back') return C.go('cob_admin', {});
         if (a === 'review') return C.go('cob_admin', { view: 'review', tenant: tid });
         if (a === 'pdf') return C.print();
         if (a === 'remind') return C.remind([tid]);
         if (a === 'start') return sb.rpc('cob_start', { p_tenant: tid }).then(done).catch(fail);
         if (a === 'pic') {
-          var n = window.prompt(L('M-Core PIC name', 'Nama PIC M-Core'), d.cl.pic_name || ''); if (n === null) return;
+          var n = await _promptSheet(L('M-Core PIC name', 'Nama PIC M-Core'), d.cl.pic_name || ''); if (n === null) return;
           return sb.from('cob_checklists').update({ pic_name: n.trim() || null, pic_user_id: n.trim() ? d.cl.pic_user_id : null }).eq('id', d.cl.id).select('id').then(chk).then(done).catch(fail);
         }
         if (a === 'target') {
-          var v = window.prompt(L('Target date (YYYY-MM-DD)', 'Tarikh sasaran (YYYY-MM-DD)'), d.cl.target_date || ''); if (v === null) return;
+          var v = await _promptSheet(L('Target date (YYYY-MM-DD)', 'Tarikh sasaran (YYYY-MM-DD)'), d.cl.target_date || ''); if (v === null) return;
           if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return C.toast(L('Use YYYY-MM-DD', 'Guna YYYY-MM-DD'), 'warning');
           return sb.from('cob_checklists').update({ target_date: v.trim() || null }).eq('id', d.cl.id).select('id').then(chk).then(done).catch(fail);
         }

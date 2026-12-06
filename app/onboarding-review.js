@@ -66,7 +66,7 @@
     };
     var rs = root.querySelector('#cob-rs'); if (rs) rs.onchange = function () { root.querySelector('#cob-ro').style.display = rs.value === '_o' ? '' : 'none'; };
   }
-  function act(g, sel, f) {
+  async function act(g, sel, f) {
     if (g === 'back') return C.go('cob_admin', {});
     if (g === 'all') return C.go('cob_admin', { view: 'review' });
     if (g === 'keys') return C.toast(L('L = Approve · T = Reject (choose reason first) · N = Not applicable', 'L = Lulus · T = Tolak (pilih sebab dahulu) · N = Tak berkenaan'), 'info');
@@ -80,7 +80,7 @@
       if (!why) { C.toast(L('Choose a reject reason', 'Pilih sebab tolak'), 'warning'); document.getElementById('cob-rs').focus(); return; }
       call = sb.rpc('cob_review', { p_submission: sel.s.id, p_decision: 'rejected', p_reason: why });
     } else if (g === 'na') {
-      if (!window.confirm(L('Mark this item not applicable?', 'Tanda item ini tak berkenaan?'))) return;
+      if (!(await _confirmSheet(L('Mark this item not applicable?', 'Tanda item ini tak berkenaan?')))) return;
       call = sb.rpc('cob_set_status', { p_item: sel.i.id, p_status: 'na', p_reason: null });
     } else return;
     call.then(function (r) {

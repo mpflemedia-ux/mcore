@@ -501,12 +501,12 @@
       if (f === 'payment_method' || f === 'category') redrawCard(Number(e.target.getAttribute('data-i')));
       if (e.target.id === 'pvc-reuse') loadReuse(e.target);
     });
-    root.addEventListener('click', function (e) {
+    root.addEventListener('click', async function (e) {
       var a = e.target.closest('[data-a],[data-h]'); if (!a) return;
       var k = a.getAttribute('data-a') || a.getAttribute('data-h'), i = Number(a.getAttribute('data-i'));
       var l = S.lines[i];
       if (k === 'tog' && l) { S.open[l._k] = !S.open[l._k]; redrawCard(i); return; }
-      if (k === 'rm' && l) { if (!confirm(L('Remove this payee?', 'Buang penerima ini?'))) return; S.lines.splice(i, 1); setDirty(); draw(); refreshDupSoon(); return; }
+      if (k === 'rm' && l) { if (!(await _confirmSheet(L('Remove this payee?', 'Buang penerima ini?')))) return; S.lines.splice(i, 1); setDirty(); draw(); refreshDupSoon(); return; }
       if (k === 'pv') { openPage('vouchers', { view: 'pv-detail', id: a.getAttribute('data-id') }); return; }
       if (k === 'paid' && l) return payLine(i);
       if (k === 'fail' && l) return failLine(i);
@@ -528,7 +528,7 @@
     });
     bar.addEventListener('click', function (e) { var a = e.target.closest('[data-h="save"]'); if (a) save(false, a); });
   }
-  function leave(go) { if (S && S.dirty && !confirm(L('Discard unsaved changes?', 'Buang perubahan yang belum disimpan?'))) return; go(); }
+  async function leave(go) { if (S && S.dirty && !(await _confirmSheet(L('Discard unsaved changes?', 'Buang perubahan yang belum disimpan?')))) return; go(); }
 
   /* ---------- save (draft only): batch + line diff (keeps line ids, receipts) ---------- */
   var NEWCOLS = ['bank_account_no', 'payee_type', 'payee_id', 'phone', 'category', 'gl_account_id'];
@@ -626,10 +626,10 @@
     setDirty(); draw(); refreshDupSoon();
     X.toast(L('Lines added.', 'Baris ditambah.'), 'success');
   }
-  function saveTemplate() {
+  async function saveTemplate() {
     var lines = S.lines.filter(function (l) { return String(l.payee_name || '').trim(); });
     if (!lines.length) { X.toast(L('Nothing to save.', 'Tiada data untuk disimpan.'), 'error'); return; }
-    var name = prompt(L('Template name:', 'Nama template:'), S.b.title || ''); if (!name || !name.trim()) return;
+    var name = await _promptSheet(L('Template name:', 'Nama template:'), S.b.title || ''); if (!name || !name.trim()) return;
     var list = readTpls();
     var rec = { name: name.trim(), lines: lines.map(function (l) { return { payee_name: l.payee_name, amount: Number(l.amount) || 0, payment_method: l.payment_method, bank_name: l.bank_name || '', bank_account_no: l.bank_account_no || '', phone: l.phone || '', payee_type: l.payee_type, payee_id: l.payee_id, category: l.category || '', description: l.description || '', bill_id: null }; }), saved_at: new Date().toISOString() };
     var ix = list.findIndex(function (t) { return String(t.name).toLowerCase() === rec.name.toLowerCase(); });

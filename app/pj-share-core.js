@@ -78,8 +78,8 @@
     };
     var gen = m.querySelector('#pjs-gen'); if (gen) gen.onclick = function () { gen.disabled = true; doGenerate(proj, task, null, m.querySelector('#pjs-exp').value).catch(function (e) { gen.disabled = false; if (typeof showToast === 'function') showToast(e.message || String(e), 'error'); }); };
     var regen = m.querySelector('#pjs-regen'); if (regen) regen.onclick = function () { regen.disabled = true; doGenerate(proj, task, link, m.querySelector('#pjs-exp').value).catch(function (e) { regen.disabled = false; if (typeof showToast === 'function') showToast(e.message || String(e), 'error'); }); };
-    var revoke = m.querySelector('#pjs-revoke'); if (revoke) revoke.onclick = function () {
-      if (!window.confirm(t('Revoke this link? It stops working immediately.', 'Tarik balik link ini? Ia berhenti berfungsi serta-merta.'))) return;
+    var revoke = m.querySelector('#pjs-revoke'); if (revoke) revoke.onclick = async function () {
+      if (!(await _confirmSheet(t('Revoke this link? It stops working immediately.', 'Tarik balik link ini? Ia berhenti berfungsi serta-merta.')))) return;
       revoke.disabled = true;
       sb.from('project_share_links').update({ revoked_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', link.id).then(function (x) {
         if (x.error) throw x.error;

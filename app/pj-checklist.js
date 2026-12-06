@@ -188,13 +188,13 @@
          block it -- a repeated step can be intentional (eg two separate "Follow up with client"
          steps at different stages). Confirm cancelled -> drop only the repeated occurrence(s),
          keep the rest of the batch. */
-      var addFn = function (labels) {
+      var addFn = async function (labels) {
         var existing = {}; (C.items[k.id] || []).forEach(function (x) { existing[String(x.label || '').trim().toLowerCase()] = 1; });
         labels = labels.map(function (s) { return String(s || '').trim().slice(0, 300); }).filter(Boolean);
         if (!labels.length) return;
         var seen = {}, dupes = [];
         labels.forEach(function (s) { var key = s.toLowerCase(); if (existing[key] || seen[key]) dupes.push(s); seen[key] = 1; });
-        if (dupes.length && !window.confirm(L('Already on this checklist: ', 'Sudah ada dalam senarai semak: ') + dupes.join(', ') + L('. Add anyway?', '. Tambah juga?'))) {
+        if (dupes.length && !(await _confirmSheet(L('Already on this checklist: ', 'Sudah ada dalam senarai semak: ') + dupes.join(', ') + L('. Add anyway?', '. Tambah juga?')))) {
           var dupLeft = {}; dupes.forEach(function (s) { var key = s.toLowerCase(); dupLeft[key] = (dupLeft[key] || 0) + 1; });
           labels = labels.filter(function (s) { var key = s.toLowerCase(); if (dupLeft[key] > 0) { dupLeft[key]--; return false; } return true; });
           if (!labels.length) return;

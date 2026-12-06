@@ -418,8 +418,8 @@
     on('svc-pdf', function (b) { busy(b, statement('pdf')); });
     on('svc-saveps', function (b) { busy(b, saveMonth().then(function (ok) { if (ok) { toast(L('Saved', 'Disimpan')); return refresh(); } })); });
     on('svc-submit', function (b) { busy(b, rpc('svc_comm_submit', {}, L('Submitted to Owner/HR', 'Dihantar kepada Owner/HR'))); });
-    on('svc-approve', function (b) {
-      if (c.flags && !confirm(L(c.flags + ' row(s) are flagged and earn no commission. Approve anyway?', c.flags + ' baris ditanda dan tiada komisen. Luluskan juga?'))) return;
+    on('svc-approve', async function (b) {
+      if (c.flags && !(await _confirmSheet(L(c.flags + ' row(s) are flagged and earn no commission. Approve anyway?', c.flags + ' baris ditanda dan tiada komisen. Luluskan juga?')))) return;
       busy(b, (async function () {
         var ps = $('svc-ps'), extra = {};
         if (ps) { var v = ps.value === '' ? 0 : Number(ps.value); if (!(v >= 0)) return toast(L('Product sales must be 0 or more', 'Jualan produk mesti 0 atau lebih'), 'error'); extra.p_product_sales = v; }
@@ -432,16 +432,16 @@
           : L('Approved — flows into Salary Disbursement', 'Diluluskan — masuk ke Penyaluran Gaji'));
       })());
     });
-    on('svc-reopen', function (b) {
+    on('svc-reopen', async function (b) {
       if (closed()) {
-        var why = window.prompt(L('This month is closed (PV paid). Reason for reopening:', 'Bulan ini ditutup (PV dibayar). Sebab buka semula:'), '');
+        var why = await _promptSheet(L('This month is closed (PV paid). Reason for reopening:', 'Bulan ini ditutup (PV dibayar). Sebab buka semula:'), '');
         if (why === null) return;
         if (String(why).trim().length < 3) return toast(L('Reason required', 'Sebab diperlukan'), 'error');
         return busy(b, rpc('svc_comm_reopen_closed', { p_reason: String(why).trim() }, L('Reopened', 'Dibuka semula')));
       }
       var msg = L('Reopen this month? Payroll stops adding it until approved again.', 'Buka semula bulan ini? Payroll tidak akan masukkan sehingga diluluskan semula.');
       if (ST.pv && ST.pv.id) msg += '\n\n' + L('A Payment Voucher already exists (' + (ST.pv.ref_no || '') + '). Reopening does not void it.', 'Baucar Bayaran sudah wujud (' + (ST.pv.ref_no || '') + '). Buka semula tidak membatalkan baucar itu.');
-      if (!confirm(msg)) return;
+      if (!(await _confirmSheet(msg))) return;
       busy(b, rpc('svc_comm_reopen', {}, L('Reopened', 'Dibuka semula')));
     });
     on('svc-buat-pv', function (b) { busy(b, createPv()); });

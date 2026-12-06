@@ -57,7 +57,7 @@
       '<label class="form-label">' + SD.L('Request', 'Permohonan') + (must ? ' *' : ' (' + SD.L('optional', 'pilihan') + ')') + '</label><select class="form-input" id="sd-rq">' + (must ? '' : '<option value="">—</option>') + reqs.map(function (r) { return '<option value="' + r.id + '">' + SD.esc(r.ref_no + ' · ' + r.title) + '</option>'; }).join('') + '</select>' +
       '<div class="cob-xs" style="margin:12px 0 6px">' + SD.L('Modules allowed', 'Modul dibenarkan') + '</div><div class="cob-chips">' + (cons.allowed_modules || []).map(function (k) { var x = MODS.find(function (y) { return y[0] === k; }); return x ? '<span class="cob-chip on"><i class="ti ' + x[1] + '"></i> ' + SD.L(x[2], x[3]) + '</span>' : ''; }).join('') + '</div>' +
       '<div class="cob-xs" style="margin-top:10px">' + SD.L('Start and end are logged in the request timeline and audit log.', 'Mula dan tamat direkod dalam garis masa permohonan dan log audit.') + '</div><div class="sd-acts" style="margin-top:14px"><button class="btn btn-outline" data-x style="flex:1">' + SD.L('Cancel', 'Batal') + '</button><button class="btn btn-primary" id="sd-go" style="flex:1"' + '' + '><i class="ti ti-login-2"></i> ' + SD.L('Enter workspace', 'Masuk workspace') + '</button></div></div>');
-    w.querySelector('#sd-go').onclick = function () { var v = w.querySelector('#sd-rq').value; if (must && !v && !confirm(SD.L('No open request selected. Enter anyway?', 'Tiada permohonan terbuka dipilih. Masuk juga?'))) return; SD.closeModal(); done(reqs.find(function (r) { return SD.same(r.id, v); }) || null); };
+    w.querySelector('#sd-go').onclick = async function () { var v = w.querySelector('#sd-rq').value; if (must && !v && !(await _confirmSheet(SD.L('No open request selected. Enter anyway?', 'Tiada permohonan terbuka dipilih. Masuk juga?')))) return; SD.closeModal(); done(reqs.find(function (r) { return SD.same(r.id, v); }) || null); };
   };
   function log(rq, action) { if (!rq) return Promise.resolve(); return SD.event(rq, 'support_access', { body: null, meta: { action: action, ref_no: rq.ref_no } }).catch(function () {}); }
   function wrapSupport() {
@@ -67,10 +67,10 @@
         var self = this, args = arguments;
         return SD.probe().then(function () {
           if (!SD.has.consent || !SD.isPA()) return en.apply(self, args);
-          return get(tid).then(function (c) {
+          return get(tid).then(async function (c) {
             if (c.error && SD.missing(c.error)) return en.apply(self, args);
             var cons = c.data;
-            if (!cons || !cons.enabled) { if (!confirm(SD.L('This client has not enabled Support Access. Enter anyway? The session is recorded in the Audit Log.', 'Klien ini belum hidupkan Akses Sokongan. Masuk juga? Sesi direkod dalam Log Audit.'))) return; try { sessionStorage.removeItem(KEY); } catch (e) {} return en.apply(self, args); }
+            if (!cons || !cons.enabled) { if (!(await _confirmSheet(SD.L('This client has not enabled Support Access. Enter anyway? The session is recorded in the Audit Log.', 'Klien ini belum hidupkan Akses Sokongan. Masuk juga? Sesi direkod dalam Log Audit.')))) return; try { sessionStorage.removeItem(KEY); } catch (e) {} return en.apply(self, args); }
             return sb.from('service_requests').select('id,tenant_id,ref_no,title,status').eq('tenant_id', tid).in('status', ['triaged', 'in_progress', 'waiting_client', 'revision', 'submitted']).is('deleted_at', null).order('created_at', { ascending: false }).then(function (q) {
               SD.supportDialog(tid, cons, q.data || [], function (rq) {
                 try { sessionStorage.setItem(KEY, JSON.stringify({ tid: tid, rid: rq && rq.id, ref: rq && rq.ref_no, modules: cons.allowed_modules || [], scope: cons.scope })); } catch (e) {}

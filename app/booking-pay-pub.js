@@ -29,7 +29,7 @@
   }
   function copy(btn) {
     var t = btn.getAttribute('data-copy'), done = function () { var o = btn.innerHTML; btn.innerHTML = U.ic('ok') + A.esc(BKPAYI.t(lang(), 'pCopied')); setTimeout(function () { btn.innerHTML = o; }, 1500); };
-    try { navigator.clipboard.writeText(t).then(done, function () { prompt('', t); }); } catch (e) { prompt('', t); }
+    try { navigator.clipboard.writeText(t).then(done, function () { _promptSheet('', t); }); } catch (e) { _promptSheet('', t); }
   }
   function wire() {
     var P = S.panel;

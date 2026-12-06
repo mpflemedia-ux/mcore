@@ -89,8 +89,8 @@
           toast(L('Menu saved', 'Menu disimpan'), 'success'); NV.reprobe().then(function () { NV.regroup(true); });
         }, function (e) { sv.disabled = false; toast(String(e && e.message || e), 'error'); });
     };
-    rs.onclick = function () {
-      if (!window.confirm(L('Reset menu to default for everyone?', 'Set semula menu ke asal untuk semua?'))) return;
+    rs.onclick = async function () {
+      if (!(await _confirmSheet(L('Reset menu to default for everyone?', 'Set semula menu ke asal untuk semua?')))) return;
       sb.from('sidebar_layouts').update({ deleted_at: new Date().toISOString(), updated_by: NV.uid() || null }).eq('tenant_id', NV.tid())
         .then(function (r) {
           if (r && r.error) return toast(r.error.message, 'error');

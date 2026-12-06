@@ -144,10 +144,10 @@
 
   function bind() {
     var root = $('pvsg-root'), bar = $('pvc-bar');
-    var click = function (e) {
+    var click = async function (e) {
       var b = e.target.closest('[data-h]'); if (!b) return;
       var k = b.getAttribute('data-h'), v = S.v;
-      if (k === 'back') { if (S.dirty && !confirm(L('Discard unsaved changes?', 'Buang perubahan belum disimpan?'))) return; return openPage('vouchers', {}); }
+      if (k === 'back') { if (S.dirty && !(await _confirmSheet(L('Discard unsaved changes?', 'Buang perubahan belum disimpan?')))) return; return openPage('vouchers', {}); }
       if (k === 'tog') { S.open = !S.open; return draw(); }
       if (k === 'save') return save(false);
       if (k === 'print' && window.PVP) return PVP.print('pv', v.id);
@@ -161,7 +161,7 @@
       if (k === 'void') return _pvSetStatus(v.id, 'void');
       if (k === 'approve') {
         if (S.dirty) return X.toast(L('Save first.', 'Simpan dahulu.'), 'error');
-        if (!confirm(L('Approve this voucher now without collecting the signatures?', 'Luluskan baucar ini sekarang tanpa mengumpul tandatangan?'))) return;
+        if (!(await _confirmSheet(L('Approve this voucher now without collecting the signatures?', 'Luluskan baucar ini sekarang tanpa mengumpul tandatangan?')))) return;
         return _pvSetStatus(v.id, 'approved');
       }
       if (k === 'paid') return pay();

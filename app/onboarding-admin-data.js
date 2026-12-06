@@ -35,8 +35,8 @@
         remindable: cl.status === 'active' && (st.pending + st.rejected) > 0 && (!cl.last_reminder_at || now - new Date(cl.last_reminder_at).getTime() > 3 * 86400000) };
     }).sort(function (a, b) { return (a.done - b.done) || (b.pend - a.pend) || a.name.localeCompare(b.name); });
   };
-  C.remind = function (tids) {
-    if (!tids.length || !window.confirm(L('Send onboarding reminder (bell + Telegram) to ', 'Hantar peringatan onboarding (loceng + Telegram) kepada ') + tids.length + ' tenant?')) return Promise.resolve();
+  C.remind = async function (tids) {
+    if (!tids.length || !(await _confirmSheet(L('Send onboarding reminder (bell + Telegram) to ', 'Hantar peringatan onboarding (loceng + Telegram) kepada ') + tids.length + ' tenant?'))) return Promise.resolve();
     return tids.reduce(function (p, tid) {
       return p.then(function () {
         return sb.rpc('cob_remind', { p_tenant: tid }).then(function (r) {

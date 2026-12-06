@@ -85,9 +85,12 @@
   P.dupCheck = function (items, selfId) {
     var hs = items.map(function (x) { return x.h; }).filter(Boolean);
     if (!hs.length) return Promise.resolve(items);
-    return Promise.resolve(sb.from('doc_attachments').select('entity_id,sha256').eq('tenant_id', P.tid()).in('sha256', hs).is('deleted_at', null)).then(function (r) {
+    return Promise.resolve(sb.from('doc_attachments').select('entity_id,sha256').eq('tenant_id', P.tid()).in('sha256', hs).is('deleted_at', null)).then(async function (r) {
       var seen = {}; ((r && r.data) || []).forEach(function (x) { seen[x.sha256] = x.entity_id; });
-      return items.filter(function (x) { var e = x.h && seen[x.h]; return !e || confirm(P.t('dup', { n: x.f.name, r: String(e) === String(selfId) ? P.t('dupSelf') : P.t('another') })); });
+      // Same answers as before (one question per duplicate, in order), via the themed dialog.
+      var keep = [];
+      for (var i = 0; i < items.length; i++) { var x = items[i], e = x.h && seen[x.h]; if (!e || await _confirmSheet(P.t('dup', { n: x.f.name, r: String(e) === String(selfId) ? P.t('dupSelf') : P.t('another') }))) keep.push(x); }
+      return keep;
     }, function () { return items; });
   };
   /* upload + insert rows; ctx = { invoice_id, bill_id, source } */
