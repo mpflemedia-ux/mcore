@@ -341,7 +341,7 @@
     var b = bq.data;
     if (!b) { toast(L('Batch not found.', 'Kelompok tidak dijumpai.'), 'error'); return; }
     if (['approved', 'converted'].indexOf(b.status) < 0) { toast(L('Approve the batch first (signatures).', 'Luluskan kelompok dahulu (tandatangan).'), 'error'); return; }
-    if (!confirm(L('Create one payment voucher per line that has none yet?', 'Cipta satu baucar bayaran bagi setiap baris yang belum ada?'))) return;
+    if (!(await _confirmSheet(L('Create one payment voucher per line that has none yet?', 'Cipta satu baucar bayaran bagi setiap baris yang belum ada?')))) return;
     var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', batchId).eq('tenant_id', T).order('sort_order');
     var lines = (lq.data || []).filter(function (l) { return !l.voucher_id; });
     var ok = 0, fail = [];

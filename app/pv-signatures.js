@@ -305,7 +305,7 @@
   }
 
   async function reset(o, n) {
-    var reason = window.prompt(L('Reset all signatures and unlock for editing? ' + n + ' signature(s) will be voided and links stop working.' + (o.kind === 'pvd' ? ' Unpaid payment vouchers made from it are voided.' : '') + ' Reason (optional):',
+    var reason = await _promptSheet(L('Reset all signatures and unlock for editing? ' + n + ' signature(s) will be voided and links stop working.' + (o.kind === 'pvd' ? ' Unpaid payment vouchers made from it are voided.' : '') + ' Reason (optional):',
       'Set semula semua tandatangan dan buka kunci untuk edit? ' + n + ' tandatangan akan dibatalkan dan pautan tidak lagi berfungsi.' + (o.kind === 'pvd' ? ' Baucar bayaran belum dibayar daripadanya akan dibatalkan.' : '') + ' Sebab (pilihan):'), '');
     if (reason === null) return;
     var r = await sb.rpc('pv_sign_reset', { p_kind: o.kind, p_doc: o.id, p_reason: String(reason || '').trim() || null });

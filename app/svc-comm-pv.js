@@ -110,7 +110,7 @@
     if (notApproved) msg += '\n' + L(notApproved + ' not approved yet — skipped.', notApproved + ' belum diluluskan — dilangkau.');
     if (viaPayroll) msg += '\n' + L(viaPayroll + ' paid through payroll — skipped.', viaPayroll + ' dibayar melalui payroll — dilangkau.');
     if (otherScheme.length) { var on = otherScheme.map(function (x) { return emps[String(x.employee_id)] || ''; }).filter(Boolean).join(', '); msg += '\n' + L('Other scheme, not in this PVD: ', 'Skim lain, tiada dalam PVD ini: ') + on; }
-    if (!confirm(msg)) return;
+    if (!(await _confirmSheet(msg))) return;
     var by = function (rows) { var o = {}; (rows || []).forEach(function (x) { (o[String(x.employee_id)] = o[String(x.employee_id)] || []).push(x); }); return o; };
     var lg = by(r0[2].data), it = by(r0[3].data), pv = {}; (r0[4].data || []).forEach(function (x) { pv[String(x.employee_id)] = x; });
     var errs = [], made = 0;

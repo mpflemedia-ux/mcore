@@ -44,7 +44,7 @@
   A['ms-del'] = async function (b) {
     var m = st.miles.find(function (x) { return SP.same(x.id, b.getAttribute('data-id')); });
     if (!m || !SP.isAdmin() || st.busy) return;
-    if (!window.confirm(t('Delete milestone ' + m.code + ' "' + m.title + '"?', 'Padam milestone ' + m.code + ' "' + m.title + '"?'))) return;
+    if (!(await _confirmSheet(t('Delete milestone ' + m.code + ' "' + m.title + '"?', 'Padam milestone ' + m.code + ' "' + m.title + '"?')))) return;
     st.busy = true;
     try {
       var res = await sb.from('sales_plan_milestones').update({ deleted_at: new Date().toISOString() }).eq('id', m.id).eq('tenant_id', SP.tid()).eq('plan_id', st.plan.id);

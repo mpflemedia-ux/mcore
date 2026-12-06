@@ -38,7 +38,7 @@
         fi.onchange = function () { pick(fi.files); };
         ta.addEventListener('paste', function (e) { var its = [].slice.call((e.clipboardData && e.clipboardData.items) || []).filter(function (i) { return i.kind === 'file'; }); if (its.length) { e.preventDefault(); var fs = its.map(function (i) { var f = i.getAsFile(); return f ? new File([f], 'paste-' + Date.now() + '.' + (f.type.split('/')[1] || 'bin'), { type: f.type }) : null; }).filter(Boolean); pick(files.concat(fs)); } });
         var dsh = box.querySelector('[data-pjw-dsh]'); if (dsh) dsh.onclick = function () { W.share({ task: k }); };
-        box.querySelectorAll('[data-pjw-del]').forEach(function (b) { b.onclick = function () { if (!confirm(W.L('Delete this comment?', 'Padam komen ini?'))) return; sb.from('project_task_comments').update({ deleted_at: new Date().toISOString() }).eq('id', b.dataset.pjwDel).eq('tenant_id', W.tid()).then(function (x) { if (x.error) W.toast(x.error.message, 'error'); W.activity(det, k, can); }); }; });
+        box.querySelectorAll('[data-pjw-del]').forEach(function (b) { b.onclick = async function () { if (!(await _confirmSheet(W.L('Delete this comment?', 'Padam komen ini?')))) return; sb.from('project_task_comments').update({ deleted_at: new Date().toISOString() }).eq('id', b.dataset.pjwDel).eq('tenant_id', W.tid()).then(function (x) { if (x.error) W.toast(x.error.message, 'error'); W.activity(det, k, can); }); }; });
         box.querySelector('[data-pjw-send]').onclick = function () {
           var body = ta.value.trim(); if (!body && !files.length) return;
           var btn = this; btn.disabled = true;

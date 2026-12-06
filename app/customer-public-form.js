@@ -89,7 +89,7 @@
         ? 'Pelanggan buka link ni tanpa login. Isi maklumat diri (nama, emel, alamat…).'
         : 'Customer opens this link without login. They fill their own details (name, email, address…).'
     } else {
-      try { await navigator.clipboard.writeText(link) } catch (e) { prompt(isBm() ? 'Link awam' : 'Public link', link) }
+      try { await navigator.clipboard.writeText(link) } catch (e) { await _promptSheet(isBm() ? 'Link awam' : 'Public link', link) }
       toast(link, 'success')
     }
   }

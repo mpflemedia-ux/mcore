@@ -143,7 +143,7 @@
     } catch (e) { status(e.message || 'Seed failed'); showToast(e.message || 'Seed failed', 'error'); }
   }
   async function seedClient() {
-    var name = prompt(t('New client folder name', 'Nama folder client baru'));
+    var name = await _promptSheet(t('New client folder name', 'Nama folder client baru'));
     if (!name) return; name = name.trim(); if (!name) return;
     try {
       await ensureClientTree(name);

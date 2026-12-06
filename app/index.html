@@ -3755,7 +3755,7 @@ function openPage(page, params={}) {
             const m = document.getElementById('main')
             if(m) m.innerHTML = `<div class="empty-state" style="padding:48px"><p style="color:var(--danger)">Page error: ${String(err && err.message || err)}</p>
               <button type="button" class="btn btn-outline" onclick="openPage('dashboard',{})">Dashboard</button></div>`
-            try { showToast('Page error: '+(err && err.message || err), 'error') } catch(e) {}
+            try { showToast(_errMsg(err), 'error') } catch(e) {}
           })
         }
       } catch(err) {
@@ -3763,7 +3763,7 @@ function openPage(page, params={}) {
         const m = document.getElementById('main')
         if(m) m.innerHTML = `<div class="empty-state" style="padding:48px"><p style="color:var(--danger)">Page error: ${String(err && err.message || err)}</p>
           <button type="button" class="btn btn-outline" onclick="openPage('dashboard',{})">Dashboard</button></div>`
-        try { showToast('Page error: '+(err && err.message || err), 'error') } catch(e) {}
+        try { showToast(_errMsg(err), 'error') } catch(e) {}
       }
     }
     switch(page){
@@ -4017,6 +4017,87 @@ function showToast(msg,type='info') {
   c.appendChild(t)
   setTimeout(()=>{ t.classList.add('removing'); setTimeout(()=>t.remove(),300) },3500)
 }
+
+// UI-07: one place to turn a Supabase/JS error into a human EN/BM message (no raw "Error: <tech>").
+function _errMsg(err) {
+  const bm = APP.language === 'bm'
+  const e = err || {}
+  const code = String(e.code || '')
+  const raw = String(e.message || e.error_description || e.details || (typeof err === 'string' ? err : '') || '')
+  const M = {
+    '23505': ['This record already exists (duplicate number or name).', 'Rekod ini sudah wujud (nombor atau nama berulang).'],
+    '23503': ['This record is linked to other records, so it can\'t be changed this way.', 'Rekod ini dipautkan dengan rekod lain, jadi tidak boleh diubah begini.'],
+    '23502': ['A required field is empty.', 'Ada medan wajib yang kosong.'],
+    '23514': ['A value is not allowed. Please check the form.', 'Ada nilai yang tidak dibenarkan. Sila semak borang.'],
+    '22P02': ['A value has the wrong format.', 'Ada nilai dengan format yang salah.'],
+    '22001': ['A value is too long.', 'Ada nilai yang terlalu panjang.'],
+    '42501': ['You don\'t have permission for this action.', 'Anda tiada kebenaran untuk tindakan ini.'],
+    'PGRST116': ['Record not found.', 'Rekod tidak dijumpai.'],
+    'PGRST301': ['Your session has expired. Please sign in again.', 'Sesi anda telah tamat. Sila log masuk semula.'],
+    'PGRST303': ['Your session has expired. Please sign in again.', 'Sesi anda telah tamat. Sila log masuk semula.'],
+    '42P01': ['This feature isn\'t set up for your company yet.', 'Ciri ini belum disediakan untuk syarikat anda.'],
+    'PGRST205': ['This feature isn\'t set up for your company yet.', 'Ciri ini belum disediakan untuk syarikat anda.'],
+    '57014': ['The request took too long. Please try again.', 'Permintaan mengambil masa terlalu lama. Sila cuba lagi.']
+  }
+  let m = M[code]
+  if (!m && /row-level security|permission denied/i.test(raw)) m = M['42501']
+  if (!m && /JWT|jwt expired|not authenticated/i.test(raw)) m = M['PGRST301']
+  if (!m && /Failed to fetch|NetworkError|Load failed|network/i.test(raw)) m = ['No connection. Check your internet and try again.', 'Tiada sambungan. Semak internet anda dan cuba lagi.']
+  if (!m && /^PGRST/.test(code)) m = ['Something went wrong loading data. Please try again.', 'Ada masalah memuatkan data. Sila cuba lagi.']
+  if (m) return m[bm ? 1 : 0]
+  const safe = raw.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])).slice(0, 180)
+  return (bm ? 'Ralat: ' : 'Error: ') + (safe || (bm ? 'Sila cuba lagi.' : 'Please try again.'))
+}
+
+// UI-13: themed replacements for native confirm()/prompt() — same answers, EN/BM, keyboard usable.
+// _confirmSheet(message, {title, ok, cancel, danger}) → Promise<boolean>
+// _promptSheet(message, defaultValue, {title, ok, cancel, type}) → Promise<string|null>
+function _dlgSheet(o) {
+  return new Promise(resolve => {
+    const bm = APP.language === 'bm'
+    const esc = s => String(s == null ? '' : s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
+    const prev = document.activeElement
+    const ov = document.createElement('div')
+    ov.className = 'modal-overlay active dlg-sheet'
+    ov.style.zIndex = '2147483640'
+    const isPrompt = o.kind === 'prompt'
+    const danger = o.danger === undefined ? (!isPrompt && /\b(delete|remove|void|cancel|reverse|discard|reset|padam|buang|batal|terbalik|hapus|keluarkan)\b/i.test(o.message || '')) : !!o.danger
+    const okTxt = o.ok || (danger ? (bm ? 'Ya, teruskan' : 'Yes, continue') : (bm ? 'OK' : 'OK'))
+    ov.innerHTML = `<div class="modal-box" role="${isPrompt ? 'dialog' : 'alertdialog'}" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-m" style="max-width:420px">
+      <div class="modal-box-header" id="dlg-t">${danger ? '<i class="ti ti-alert-triangle" style="color:var(--danger)"></i> ' : ''}${esc(o.title || (isPrompt ? (bm ? 'Masukkan maklumat' : 'Enter details') : (bm ? 'Sahkan' : 'Please confirm')))}</div>
+      <div class="modal-box-body"><div id="dlg-m" style="white-space:pre-line;color:var(--text);font-size:14px;line-height:1.5">${esc(o.message)}</div>
+        ${isPrompt ? `<input id="dlg-in" class="form-input" style="margin-top:12px" type="${o.type === 'number' ? 'number' : 'text'}" value="${esc(o.value)}" autocomplete="off">` : ''}</div>
+      <div class="modal-box-footer" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        ${o.kind === 'alert' ? '' : `<button type="button" class="btn btn-outline" data-r="0">${esc(o.cancel || (bm ? 'Batal' : 'Cancel'))}</button>`}
+        <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-r="1">${esc(okTxt)}</button>
+      </div></div>`
+    const inp = () => ov.querySelector('#dlg-in')
+    const done = ok => {
+      document.removeEventListener('keydown', onKey, true)
+      const v = isPrompt ? (ok ? inp().value : null) : ok
+      ov.remove()
+      try { if (prev && prev.focus) prev.focus({ preventScroll: true }) } catch (e) {}
+      resolve(v)
+    }
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false) }
+      else if (e.key === 'Enter' && (isPrompt ? e.target === inp() : true) && e.target.tagName !== 'BUTTON') { e.preventDefault(); done(true) }
+      else if (e.key === 'Tab') {
+        const f = [...ov.querySelectorAll('input,button')]
+        const i = f.indexOf(document.activeElement)
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus() }
+        else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus() }
+      }
+    }
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b) done(b.dataset.r === '1'); else if (e.target === ov) done(false) })
+    document.addEventListener('keydown', onKey, true)
+    document.body.appendChild(ov)
+    setTimeout(() => { const t = isPrompt ? inp() : (ov.querySelector(danger ? '[data-r="0"]' : '[data-r="1"]') || ov.querySelector('[data-r="1"]')); if (t) { t.focus(); if (isPrompt) t.select() } }, 20)
+  })
+}
+function _confirmSheet(message, opts) { return _dlgSheet(Object.assign({ kind: 'confirm', message }, opts || {})) }
+function _alertSheet(message, opts) { return _dlgSheet(Object.assign({ kind: 'alert', message, danger: false }, opts || {})) }
+function _promptSheet(message, value, opts) { return _dlgSheet(Object.assign({ kind: 'prompt', message, value: value == null ? '' : value }, opts || {})) }
 
 function auditLog(action,table,id,oldData,newData) {
   const params = {p_action:action,p_table_name:table,p_record_id:String(id)}
@@ -4696,7 +4777,7 @@ async function doResetPassword() {
     setTimeout(async () => {
       await sb.auth.signOut()
       switchAuthTab('login')
-      showToast('Password updated. Please sign in.', 'success')
+      showToast((APP.language==='bm'?'Kata laluan dikemas kini. Sila log masuk.':'Password updated. Please sign in.'), 'success')
     }, 2000)
   }
 }
@@ -4830,7 +4911,7 @@ async function _settingsSavePin() {
     delete perms.pin_hash
   }
   const {error} = await sb.from('user_profiles').update({ permissions: perms }).eq('id', APP.user.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   APP.user.permissions = perms
   _pinClearVerified()
   if(enabled) _pinMarkVerified()
@@ -5606,7 +5687,7 @@ async function doVerifyResetOtp() {
     await sb.auth.signOut()
     _pwResetEmail = ''
     switchAuthTab('login')
-    showToast('Password updated. Please sign in.', 'success')
+    showToast((APP.language==='bm'?'Kata laluan dikemas kini. Sila log masuk.':'Password updated. Please sign in.'), 'success')
   }, 2000)
 }
 
@@ -5670,7 +5751,7 @@ async function doLogout() {
   _resetSessionLoadGuard()
   showAuthPage()
   try { switchAuthTab('login') } catch(e) {}
-  showToast('You have been signed out.','info')
+  showToast((APP.language==='bm'?'Anda telah log keluar.':'You have been signed out.'),'info')
 }
 
 // SESSION
@@ -11189,7 +11270,7 @@ async function _plannerComplete(id) {
 
 async function _plannerDelete(id) {
   const isBm = APP.language === 'bm'
-  if (!confirm(isBm ? 'Padam aktiviti ini?' : 'Delete this activity?')) return
+  if (!(await _confirmSheet(isBm ? 'Padam aktiviti ini?' : 'Delete this activity?'))) return
   try {
     const { error } = await sb.from('platform_activities').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
     if (error) throw error
@@ -11648,7 +11729,7 @@ async function _empInviteToTeam(empId) {
     showToast(isBm ? 'Tiada kebenaran' : 'Not permitted', 'error'); return
   }
   const emp = (window._hrEmployeesCache || []).find(e => String(e.id) === String(empId))
-  if(!emp) { showToast('Employee not found', 'error'); return }
+  if(!emp) { showToast((APP.language==='bm'?'Pekerja tidak dijumpai':'Employee not found'), 'error'); return }
   if(!emp.email) { showToast(isBm ? 'Isi email pada rekod pekerja dulu' : 'Set email on employee record first', 'error'); return }
   let roles = (typeof _allTenantRoles === 'function' ? _allTenantRoles() : ['staff','cashier','manager','accountant','admin'])
     .map(r => String(r).toLowerCase()).filter(r => r && r !== 'owner' && r !== 'platform_admin')
@@ -11657,7 +11738,7 @@ async function _empInviteToTeam(empId) {
   if(!roles.length) roles = ['staff']
   const _lab = r => (typeof _roleLabel === 'function' ? _roleLabel(r) : (r.charAt(0).toUpperCase() + r.slice(1)))
   const labels = roles.map((r, i) => (i + 1) + ' ' + _lab(r))
-  const choice = prompt((isBm?'Role untuk ':'Role for ')+(emp.name||'')+'\n'+labels.join('\n')+'\n', '1')
+  const choice = await _promptSheet((isBm?'Role untuk ':'Role for ')+(emp.name||'')+'\n'+labels.join('\n')+'\n', '1')
   if(choice === null) return
   const idx = Math.max(0, Math.min(roles.length - 1, (parseInt(choice,10)||1)-1))
   await _adminCreateInvite(roles[idx], null, { email: emp.email, full_name: emp.name||'', employee_id: emp.id, max_uses: 1 })
@@ -11687,21 +11768,21 @@ async function _adminCreateInvite(role, moduleOverride, empMeta) {
     ;({error} = await sb.from('team_invites').insert(row))
   }
   if(error) {
-    showToast('Error: '+error.message + (isBm?' — pastikan migration SQL sudah dijalankan di Supabase.':' — ensure SQL migration is applied in Supabase.'), 'error')
+    showToast(_errMsg(error) + (isBm?' — pastikan migration SQL sudah dijalankan di Supabase.':' — ensure SQL migration is applied in Supabase.'), 'error')
     return
   }
   const base = location.origin + location.pathname.replace(/\/$/,'')
   const link = `${base}?invite=${encodeURIComponent(token)}`
   try { await navigator.clipboard.writeText(link) } catch(e) {}
   showToast(isBm?'Jemputan dicipta — link disalin!':'Invite created — link copied!', 'success')
-  alert((isBm?'Hantar link ni kepada ahli baru:\\n\\n':'Send this link to the new member:\\n\\n') + link + (isBm?'\\n\\nMereka daftar akaun baru, terus join team kau.':'\\n\\nThey register a new account and join your team.'))
+  await _alertSheet((isBm?'Hantar link ni kepada ahli baru:\n\n':'Send this link to the new member:\n\n') + link + (isBm?'\n\nMereka daftar akaun baru, terus join team kau.':'\n\nThey register a new account and join your team.'), { title: isBm ? 'Jemputan dicipta' : 'Invite created' })
   _adminLoadInvites()
 }
 
 async function _adminRevokeInvite(id) {
-  if(!confirm(APP.language==='bm'?'Batalkan jemputan?':'Revoke invite?')) return
+  if(!(await _confirmSheet(APP.language==='bm'?'Batalkan jemputan?':'Revoke invite?'))) return
   const {error} = await sb.from('team_invites').delete().eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message,'error'); return }
+  if(error) { showToast(_errMsg(error),'error'); return }
   showToast(APP.language==='bm'?'Dibatalkan':'Revoked','success')
   _adminLoadInvites()
 }
@@ -11714,14 +11795,14 @@ async function _adminSaveUser(userId) {
   const cur = String(sel?.getAttribute('data-cur') || '').toLowerCase().trim()
   const active = document.getElementById('adm-active-'+userId)?.value === '1'
   if(!role) { showToast(isBm?'Pilih peranan dulu.':'Pick a role first.', 'error'); return }
-  if(role === 'owner' && cur !== 'owner' && !confirm(isBm
+  if(role === 'owner' && cur !== 'owner' && !(await _confirmSheet(isBm
     ? 'Jadikan pengguna ini Owner? Owner nampak SEMUA modul dan tetapan.'
-    : 'Make this user an Owner? Owners see ALL modules and settings.')) return
+    : 'Make this user an Owner? Owners see ALL modules and settings.'))) return
   // .select() so a write blocked by RLS (0 rows) is reported instead of a false "Saved"
   const {data, error} = await sb.from('user_profiles').update({
     role, is_active: active, updated_at: new Date().toISOString()
   }).eq('id', userId).eq('tenant_id', APP.tenant.id).select('id,role')
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   const row = Array.isArray(data) ? data.find(r => String(r.id) === String(userId)) : null
   if(!row || String(row.role||'').toLowerCase() !== role) {
     showToast(isBm
@@ -11764,7 +11845,7 @@ async function _adminDeleteMember(btnOrId) {
     return
   }
   const name = fullName || 'this member'
-  const ok = confirm(isBm
+  const ok = await _confirmSheet(isBm
     ? ('Padam ahli "' + name + '" dari syarikat ini?\n\nAkaun login (Auth) turut dipadam. Emel boleh register semula dengan invite.')
     : ('Remove "' + name + '" from this company?\n\nLogin account (Auth) will also be deleted. Email can register again with invite.'))
   if(!ok) return
@@ -11787,7 +11868,7 @@ async function _adminDeleteMember(btnOrId) {
       }).eq('id', userId).eq('tenant_id', APP.tenant.id))
     }
     if(error) {
-      showToast('Error: ' + error.message, 'error')
+      showToast(_errMsg(error), 'error')
       return
     }
     try { auditLog('delete', 'user_profiles', userId) } catch(e) {}
@@ -12212,7 +12293,7 @@ async function _onPlanChange(selectEl) {
   const confirmMsg = isBm
     ? `Tukar pelan "${tenant?.name||tenantId}" kepada "${planName}"? Ini akan ubah had transaksi/AI/cawangan tenant ini.`
     : `Change "${tenant?.name||tenantId}"'s plan to "${planName}"? This changes this tenant's transaction/AI/branch limits.`
-  if(!confirm(confirmMsg)) { selectEl.value = prevId; return }
+  if(!(await _confirmSheet(confirmMsg))) { selectEl.value = prevId; return }
   const { error } = await sb.rpc('set_tenant_plan', { p_tenant_id: tenantId, p_plan_id: newId })
   if(error) { showToast(error.message, 'error'); selectEl.value = prevId; return }
   selectEl.dataset.prev = newId
@@ -12504,9 +12585,9 @@ async function _loadTenantPaymentHistory(tenantId) {
 async function doDeleteTenantPlanPayment(paymentId, tenantId) {
   const isBm = APP.language === 'bm'
   if (!paymentId) return
-  if (!confirm(isBm
+  if (!(await _confirmSheet(isBm
     ? 'Padam rekod bayaran ini? Jurnal hasil berkaitan (jika ada) juga akan dibuang dari MP Workspace.'
-    : 'Delete this payment record? Related revenue journal (if any) will also be removed from MP Workspace.')) return
+    : 'Delete this payment record? Related revenue journal (if any) will also be removed from MP Workspace.'))) return
   const { error } = await sb.rpc('delete_tenant_plan_payment', { p_payment_id: paymentId })
   if (error) {
     showToast(error.message || (isBm ? 'Gagal padam. Jalankan SQL migration dulu.' : 'Delete failed. Run SQL migration first.'), 'error')
@@ -12716,7 +12797,7 @@ async function doSuspendTenant(tenantId) {
   const confirmMsg = isBm
     ? `Gantung akses untuk "${name}"? Semua pengguna tenant ini akan disekat log masuk serta-merta.`
     : `Suspend access for "${name}"? All users of this tenant will be blocked from logging in immediately.`
-  if(!confirm(confirmMsg)) return
+  if(!(await _confirmSheet(confirmMsg))) return
   const { error } = await sb.rpc('suspend_tenant', { p_tenant_id: tenantId })
   if(error) { showToast(error.message, 'error'); return }
   showToast(isBm ? `${name} telah digantung.` : `${name} has been suspended.`, 'success')
@@ -13140,7 +13221,7 @@ async function doDeleteReferralPartner(partnerId, partnerName) {
   const confirmMsg = isBm
     ? `Padam kekal "${partnerName}"? Tindakan ni TIDAK BOLEH DIUNDUR.`
     : `Permanently delete "${partnerName}"? This CANNOT be undone.`
-  if(!confirm(confirmMsg)) return
+  if(!(await _confirmSheet(confirmMsg))) return
   const {error} = await sb.from('referral_partners').delete().eq('id', partnerId)
   if(error) {
     // FK violation (23503) = partner ada conversion history — block dengan mesej jelas
@@ -13693,7 +13774,7 @@ async function doSaveDevRoadmapItem() {
 
 async function doDeleteDevRoadmapItem(itemId) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Padam item ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this item? This CANNOT be undone.')) return
+  if(!(await _confirmSheet(isBm?'Padam item ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this item? This CANNOT be undone.'))) return
   const { error } = await sb.from('dev_roadmap_items').delete().eq('id', itemId)
   if(error) { showToast(error.message, 'error'); return }
   showToast(isBm?'Item dipadam.':'Item deleted.', 'success')
@@ -13893,7 +13974,7 @@ async function doSavePromptCollItem() {
 
 async function doDeletePromptCollItem(itemId) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Padam prompt ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this prompt? This CANNOT be undone.')) return
+  if(!(await _confirmSheet(isBm?'Padam prompt ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this prompt? This CANNOT be undone.'))) return
   const { error } = await sb.from('prompt_collections').update({ deleted_at: new Date().toISOString() }).eq('id', itemId)
   if(error) { showToast(error.message, 'error'); return }
   showToast(isBm?'Prompt dipadam.':'Prompt deleted.', 'success')
@@ -14503,7 +14584,7 @@ async function doSaveContentPost() {
 
 async function doDeleteContentPost(postId) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Padam post ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this post? This CANNOT be undone.')) return
+  if(!(await _confirmSheet(isBm?'Padam post ini? Tindakan ni TIDAK BOLEH DIUNDUR.':'Delete this post? This CANNOT be undone.'))) return
   const { error } = await sb.from('content_posts').delete().eq('id', postId)
   if(error) { showToast(error.message, 'error'); return }
   showToast(isBm?'Post dipadam.':'Post deleted.', 'success')
@@ -16162,8 +16243,8 @@ async function _exportTenantBackup() {
     showToast(isBm?'Backup siap':'Backup ready', 'success')
   } catch(err) {
     console.error(err)
-    if(st) st.textContent = 'Error: ' + (err.message||'')
-    showToast('Error: '+(err.message||''), 'error')
+    if(st) st.textContent = _errMsg(err)
+    showToast(_errMsg(err), 'error')
   }
   if(btn) btn.disabled = false
 }
@@ -16219,8 +16300,8 @@ async function _exportTableCsv(kind) {
     showToast(isBm?'CSV siap':'CSV ready', 'success')
   } catch(e) {
     console.error(e)
-    if(st) st.textContent = 'Error: '+(e.message||e)
-    showToast('Error: '+(e.message||e), 'error')
+    if(st) st.textContent = _errMsg(e)
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -16402,7 +16483,7 @@ async function _rpSave() {
   try {
     await _tenantConfigPatch({ roles: rolesNorm })
   } catch(error) {
-    msgEl.style.color='var(--danger)'; msgEl.textContent='Error: '+error.message; return
+    msgEl.style.color='var(--danger)'; msgEl.textContent=_errMsg(error); return
   }
   APP.tenantConfig.roles = rolesNorm
   _rolePermsState = rolesNorm
@@ -16618,7 +16699,7 @@ async function _cpSave() {
   try {
     await _tenantConfigPatch({ tin: tinVal, company_profile: payload })
   } catch(error) {
-    msgEl.style.color='var(--danger)'; msgEl.textContent = 'Error: '+error.message; showToast(error.message, 'error'); return
+    msgEl.style.color='var(--danger)'; msgEl.textContent = _errMsg(error); showToast(error.message, 'error'); return
   }
 
   let savedRow = null
@@ -16631,14 +16712,14 @@ async function _cpSave() {
   } else {
     const missingRpc = rpcErr && (rpcErr.code === 'PGRST202' || /function .* does not exist|could not find the function/i.test(rpcErr.message||''))
     if(rpcErr && !missingRpc) {
-      msgEl.style.color='var(--danger)'; msgEl.textContent = 'Error: '+rpcErr.message
+      msgEl.style.color='var(--danger)'; msgEl.textContent = _errMsg(rpcErr)
       showToast(rpcErr.message, 'error')
       return
     }
     // Fallback: direct update (environments with tenants UPDATE policy)
     const { data: upRow, error } = await sb.from('tenants').update(payload).eq('id', APP.tenant.id).select('*').maybeSingle()
     if(error) {
-      msgEl.style.color='var(--danger)'; msgEl.textContent = 'Error: '+error.message
+      msgEl.style.color='var(--danger)'; msgEl.textContent = _errMsg(error)
       showToast(error.message, 'error')
       return
     }
@@ -16710,7 +16791,7 @@ async function _damSave() {
   }
 
   const {error} = await sb.from('default_account_mappings').upsert(rows, { onConflict: 'tenant_id,mapping_key' })
-  if(error) { msgEl.style.color='var(--danger)'; msgEl.textContent = 'Error: '+error.message; return }
+  if(error) { msgEl.style.color='var(--danger)'; msgEl.textContent = _errMsg(error); return }
 
   _damClearCache()
   try {
@@ -16783,7 +16864,7 @@ function _backfillReportHtml(report) {
 async function _backfillRun(live) {
   const l = _backfillLabels()
   const wrap = document.getElementById('bf-result-wrap')
-  if(live && !confirm(l.confirmLive)) return
+  if(live && !(await _confirmSheet(l.confirmLive))) return
   const cutoffDate = document.getElementById('bf-cutoff-date').value
   wrap.innerHTML = `<div class="empty-state" style="padding:24px"><div class="spinner"></div><p>${l.running}</p></div>`
   try {
@@ -17349,15 +17430,15 @@ async function _crmDelete(id, name) {
       const msg = isBm
         ? `Pelanggan "${name}" ada ${openInv.length} invois terbuka (${list}${more}). Padam juga?`
         : `Customer "${name}" has ${openInv.length} open invoice(s) (${list}${more}). Delete anyway?`
-      if(!confirm(msg)) return
+      if(!(await _confirmSheet(msg))) return
     } else {
-      if(!confirm(isBm ? `Padam pelanggan "${name}"?` : `Delete customer "${name}"?`)) return
+      if(!(await _confirmSheet(isBm ? `Padam pelanggan "${name}"?` : `Delete customer "${name}"?`))) return
     }
   } catch(e) {
-    if(!confirm(isBm ? `Padam pelanggan "${name}"?` : `Delete customer "${name}"?`)) return
+    if(!(await _confirmSheet(isBm ? `Padam pelanggan "${name}"?` : `Delete customer "${name}"?`))) return
   }
   const {error} = await sb.from('customers').update({deleted_at: new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('delete', 'customers', id)
   showToast(isBm ? 'Pelanggan dipadam.' : 'Customer deleted.', 'success')
   _crmLoad()
@@ -17475,7 +17556,7 @@ async function _crmSave(id) {
   }
 
   btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   showToast(id ? 'Customer updated!' : 'Customer added!', 'success')
   try { const isBm=APP.language==='bm'; _tgActivity('sales', isBm?'M-Core · Pelanggan disimpan':'M-Core · Customer saved') } catch(e) {}
   openPage('crm')
@@ -17972,7 +18053,7 @@ async function _coaSeedDefaults() {
         is_active: true,
       }))
       const {data: inserted, error} = await sb.from('chart_of_accounts').insert(payload).select('id,code')
-      if(error) { showToast('Error: '+error.message, 'error'); return }
+      if(error) { showToast(_errMsg(error), 'error'); return }
       ;(inserted||[]).forEach(a => { accountIdByCode[a.code] = a.id })
       addedCount = missing.length
       auditLog('create','chart_of_accounts','seed-defaults')
@@ -18171,7 +18252,7 @@ async function _pcIssueSave() {
   const notes = (document.getElementById('pc-notes')?.value || '').trim()
   if(!empId || !holder) { showToast(APP.language==='bm'?'Pilih staff dari senarai':'Select staff from the list', 'error'); return }
   if(!(amount > 0)) { showToast(APP.language==='bm'?'Jumlah tidak sah':'Invalid amount', 'error'); return }
-  if(!_validTenantId(APP.tenant.id)) { showToast('No tenant', 'error'); return }
+  if(!_validTenantId(APP.tenant.id)) { showToast((APP.language==='bm'?'Syarikat belum dimuat. Sila log masuk semula.':'Company not loaded. Please sign in again.'), 'error'); return }
 
   const row = {
     tenant_id: APP.tenant.id,
@@ -18972,7 +19053,7 @@ async function _pcInsertExpense(floatId, v, opts={}) {
   const amount = Number(v.amount || 0)
   if(!(amount > 0)) return false
   const {data: f} = await sb.from('petty_cash_floats').select('amount,status').eq('id', floatId).single()
-  if(!f || f.status==='closed') { showToast('Float closed', 'error'); return false }
+  if(!f || f.status==='closed') { showToast((APP.language==='bm'?'Float sudah ditutup':'Float closed'), 'error'); return false }
   const {data: exps} = await sb.from('petty_cash_expenses').select('amount').eq('float_id', floatId).is('deleted_at', null)
   const spent = (exps||[]).reduce((s,e)=>s+Number(e.amount||0), 0)
   if(spent + amount > Number(f.amount) + 0.001) {
@@ -19031,7 +19112,7 @@ async function _pcPostExpenseJournal(expId, amount, date, label) {
 
 
 async function _pcDeleteExpense(floatId, expId) {
-  if(!confirm(APP.language==='bm'?'Padam belanja ini?':'Delete this expense?')) return
+  if(!(await _confirmSheet(APP.language==='bm'?'Padam belanja ini?':'Delete this expense?'))) return
   const {error} = await sb.from('petty_cash_expenses').update({ deleted_at: new Date().toISOString() })
     .eq('id', expId).eq('tenant_id', APP.tenant.id)
   if(error) { showToast(error.message, 'error'); return }
@@ -19041,10 +19122,10 @@ async function _pcDeleteExpense(floatId, expId) {
 
 async function _pcTopUp(floatId) {
   const isBm = APP.language==='bm'
-  const addStr = prompt(isBm ? 'Tambah float (RM):' : 'Top-up amount (RM):', '500')
+  const addStr = await _promptSheet(isBm ? 'Tambah float (RM):' : 'Top-up amount (RM):', '500')
   if(addStr === null) return
   const add = Number(addStr)
-  if(!(add > 0)) { showToast('Invalid', 'error'); return }
+  if(!(add > 0)) { showToast((APP.language==='bm'?'Sila masukkan amaun yang sah':'Please enter a valid amount'), 'error'); return }
   const {data: f} = await sb.from('petty_cash_floats').select('amount,status,holder_name').eq('id', floatId).single()
   if(!f || f.status==='closed') { showToast(isBm?'Float ditutup':'Float closed', 'error'); return }
   const newAmt = Number(f.amount) + add
@@ -19059,11 +19140,11 @@ async function _pcTopUp(floatId) {
 
 async function _pcCloseFloat(floatId, suggestedReturn) {
   const isBm = APP.language==='bm'
-  const retStr = prompt(isBm ? 'Baki cash dipulangkan (RM):' : 'Cash returned (RM):', String(Number(suggestedReturn||0).toFixed(2)))
+  const retStr = await _promptSheet(isBm ? 'Baki cash dipulangkan (RM):' : 'Cash returned (RM):', String(Number(suggestedReturn||0).toFixed(2)))
   if(retStr === null) return
   const returned = Number(retStr)
-  if(isNaN(returned) || returned < 0) { showToast('Invalid', 'error'); return }
-  if(!confirm(isBm ? 'Tutup float ini?' : 'Close this float?')) return
+  if(isNaN(returned) || returned < 0) { showToast((APP.language==='bm'?'Sila masukkan amaun yang sah':'Please enter a valid amount'), 'error'); return }
+  if(!(await _confirmSheet(isBm ? 'Tutup float ini?' : 'Close this float?'))) return
 
   const {error} = await sb.from('petty_cash_floats').update({
     status: 'closed',
@@ -19190,7 +19271,7 @@ async function _obPost() {
     showToast(isBm?'Baki pembukaan direkodkan.':'Opening balance posted.', 'success')
     openPage('accounting',{view:'journal'})
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -19375,7 +19456,7 @@ async function _faSave() {
   }
   const {data, error} = await _refNoInsert('fixed_assets','asset_no','FA', r => { payload.asset_no = r },
     () => sb.from('fixed_assets').insert(payload).select('id').single())
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   auditLog('create','fixed_assets', data.id)
   showToast(isBm?'Aset disimpan!':'Asset saved!', 'success')
   openPage('accounting',{view:'fixed-assets'})
@@ -19467,7 +19548,7 @@ async function _faDispose(id) {
   const disposalDate = document.getElementById('fa-disposal-date').value
   const proceeds = Number(document.getElementById('fa-disposal-value').value||0)
   const {error} = await sb.from('fixed_assets').update({ status:'disposed', disposal_date: disposalDate, disposal_value: proceeds }).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('update','fixed_assets', id)
   showToast(isBm?'Aset dilupuskan.':'Asset disposed.', 'success')
   renderFADetail(id)
@@ -19575,7 +19656,7 @@ async function _faRunDepreciation() {
     () => sb.from('journal_entries').insert(entryPayload).select('id,ref_no').single())
   if(entryErr) {
     btn.disabled = false; btn.innerHTML = '<i class="ti ti-calculator"></i> '+(isBm?'Jalankan':'Run')
-    errEl.textContent = 'Error: '+entryErr.message; errEl.style.display='block'
+    errEl.textContent = _errMsg(entryErr); errEl.style.display='block'
     return
   }
 
@@ -19726,9 +19807,9 @@ async function _coaLoad() {
 
 async function _coaDelete(id, name) {
   const msg = APP.language==='bm' ? `Padam akaun "${name}"?` : `Delete account "${name}"?`
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   const {error} = await sb.from('chart_of_accounts').update({deleted_at: new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(APP.language==='bm'?'Akaun dipadam':'Account deleted', 'success')
   _coaLoad()
 }
@@ -19817,7 +19898,7 @@ async function _coaSave(id) {
   }
 
   btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   auditLog(id?'update':'create','chart_of_accounts', id||'')
   showToast(id ? (APP.language==='bm'?'Akaun dikemaskini!':'Account updated!') : (APP.language==='bm'?'Akaun ditambah!':'Account added!'), 'success')
   openPage('accounting',{})
@@ -20082,11 +20163,11 @@ let _jnlAccounts = []
 // (or per-line) controls, not this one, to keep the two in sync.
 async function _jnlReverse(entryId) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm
+  if(!(await _confirmSheet(isBm
     ? 'Cipta entri pembalikan untuk jurnal ini? Debit/kredit akan diterbalikkan.'
-    : 'Create a reversing entry for this journal? Debits and credits will be swapped.')) return
+    : 'Create a reversing entry for this journal? Debits and credits will be swapped.'))) return
   const {data: entry} = await sb.from('journal_entries').select('*').eq('id',entryId).eq('tenant_id',APP.tenant.id).single()
-  if(!entry) { showToast('Not found','error'); return }
+  if(!entry) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'),'error'); return }
   const {data: lines} = await sb.from('journal_lines').select('*').eq('entry_id',entryId).order('line_no')
   if(!lines || lines.length < 2) { showToast(isBm?'Baris jurnal tidak lengkap.':'Incomplete journal lines.','error'); return }
   const today = new Date().toISOString().slice(0,10)
@@ -20110,7 +20191,7 @@ async function _jnlReverse(entryId) {
     showToast(isBm?'Entri pembalikan dicipta.':'Reversing entry created.', 'success')
     openPage('accounting',{view:'journal'})
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -20273,7 +20354,7 @@ async function _jnlSave(id) {
   let oldLines = null
   if(id) {
     const {error} = await sb.from('journal_entries').update(entryPayload).eq('id',id).eq('tenant_id',APP.tenant.id)
-    if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     // Keep the old lines so they can be put back if the new lines fail.
     const {data: prev} = await sb.from('journal_lines').select('account_id,line_no,debit_amt,credit_amt').eq('entry_id', id).eq('tenant_id', APP.tenant.id)
     oldLines = prev || []
@@ -20283,7 +20364,7 @@ async function _jnlSave(id) {
     entryPayload.created_by = APP.user.id
     const {data, error} = await _refNoInsert('journal_entries','ref_no','JNL', r => { entryPayload.ref_no = r },
       () => sb.from('journal_entries').insert(entryPayload).select('id').single())
-    if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'; errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     entryId = data.id
   }
 
@@ -20303,7 +20384,7 @@ async function _jnlSave(id) {
       await _jnlCompensateHeader(entryId)
     }
     _jnlFailToast(entryPayload.description)
-    errEl.textContent='Error: '+linesErr.message; errEl.style.display='block'; return
+    errEl.textContent=_errMsg(linesErr); errEl.style.display='block'; return
   }
 
   auditLog(id?'update':'create','journal_entries', entryId)
@@ -20471,12 +20552,12 @@ function _fyPickRange(period, val) {
 async function _fySave() {
   const start = document.getElementById('fy-start').value
   const end = document.getElementById('fy-end').value
-  if(!start || !end) { showToast('Please fill in both dates', 'error'); return }
+  if(!start || !end) { showToast((APP.language==='bm'?'Sila isi kedua-dua tarikh':'Please fill in both dates'), 'error'); return }
   const startYear = new Date(start).getFullYear()
   const endYear = new Date(end).getFullYear()
   const yearLabel = startYear === endYear ? `FY${startYear}` : `FY${startYear}/${String(endYear).slice(-2)}`
   const {data: newFy, error} = await sb.from('fiscal_years').insert({tenant_id:APP.tenant.id, start_date:start, end_date:end, year_label:yearLabel, is_closed:false, is_current:true}).select('id').single()
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   await sb.from('fiscal_years').update({is_current:false}).eq('tenant_id',APP.tenant.id).neq('id', newFy.id)
   showToast(APP.language==='bm'?'Tahun kewangan ditambah!':'Fiscal year added!', 'success')
   document.getElementById('fy-form-wrap').innerHTML=''
@@ -20485,9 +20566,9 @@ async function _fySave() {
 
 async function _fyClose(id) {
   const msg = APP.language==='bm' ? 'Tutup tahun kewangan ini? Tempoh ini akan dikunci untuk laporan/audit.' : 'Close this fiscal year? This period will be locked for reporting/audit.'
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   const {error} = await sb.from('fiscal_years').update({is_closed:true, closed_at:new Date().toISOString(), closed_by:APP.user.id}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   _fyLoad()
 }
 
@@ -20650,11 +20731,11 @@ async function _expDelete(id, refLabel, status) {
   const isBm = APP.language==='bm'
   const st = String(status||'').toLowerCase()
   if(st === 'approved' || st === 'paid') {
-    if(!confirm(isBm
+    if(!(await _confirmSheet(isBm
       ? `Tuntutan ${refLabel||''} sudah ${st}. Padam dan bersihkan jurnal berkaitan?`
-      : `Claim ${refLabel||''} is ${st}. Delete and clear related journals?`)) return
+      : `Claim ${refLabel||''} is ${st}. Delete and clear related journals?`))) return
   } else {
-    if(!confirm(isBm ? `Padam tuntutan ${refLabel||''}?` : `Delete claim ${refLabel||''}?`)) return
+    if(!(await _confirmSheet(isBm ? `Padam tuntutan ${refLabel||''}?` : `Delete claim ${refLabel||''}?`))) return
   }
   try {
     if(st === 'approved' || st === 'paid') await _expClearJournals(id)
@@ -20662,12 +20743,12 @@ async function _expDelete(id, refLabel, status) {
     if(error && /deleted_at|column/i.test(error.message||'')) {
       ;({error} = await sb.from('expense_claims').delete().eq('id', id).eq('tenant_id', APP.tenant.id))
     }
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('delete', 'expense_claims', id)
     showToast(isBm?'Tuntutan dipadam.':'Claim deleted.', 'success')
     renderExpenseClaims({})
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -20767,7 +20848,7 @@ async function _expSave(id) {
     error = insErr
     claimId = newClaim?.id
   }
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
 
   if(payload.status==='approved' && prevStatus!=='approved') {
     try {
@@ -23639,17 +23720,17 @@ async function _recoDeleteAllBankReconData() {
       .select('id')
       .eq('tenant_id', APP.tenant.id)
       .in('source_table', ['bank_recon', 'bank_recon_reversal'])
-    if (fetchErr) { showToast('Error: '+fetchErr.message, 'error'); return }
+    if (fetchErr) { showToast(_errMsg(fetchErr), 'error'); return }
     const ids = (entries||[]).map(e => e.id)
     if (ids.length) {
       const { error: linesErr } = await _recoInChunks(chunk =>
         sb.from('journal_lines').delete().in('entry_id', chunk),
       ids)
-      if (linesErr) { showToast('Error: '+linesErr.message, 'error'); return }
+      if (linesErr) { showToast(_errMsg(linesErr), 'error'); return }
       const { error: entriesErr } = await _recoInChunks(chunk =>
         sb.from('journal_entries').delete().in('id', chunk).eq('tenant_id', APP.tenant.id),
       ids)
-      if (entriesErr) { showToast('Error: '+entriesErr.message, 'error'); return }
+      if (entriesErr) { showToast(_errMsg(entriesErr), 'error'); return }
     }
     const { error: bslErr } = await sb.from('bank_statement_lines').delete().eq('tenant_id', APP.tenant.id)
     if (bslErr) console.warn('_recoDeleteAllBankReconData bank_statement_lines', bslErr)
@@ -23662,7 +23743,7 @@ async function _recoDeleteAllBankReconData() {
       ? `Selesai: ${ids.length} jurnal Bank Recon dipadam, sesi & backup dikosongkan.`
       : `Done: ${ids.length} Bank Recon journal(s) deleted, session & backup cleared.`, 'success')
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   } finally {
     _recoPosting = false
     if (btn) { btn.disabled = false; btn.innerHTML = btnLabel }
@@ -23964,7 +24045,7 @@ function _recoApplySuggestion(i) {
 // Apply) still needs _recoApplyOneSuggestion to clear its _aiSuggestion
 // flag, or that row's stale "Apply" link would keep rendering forever.
 // Only the confirm() dialog is skipped when nothing will actually change.
-function _recoApplyAllSuggestions() {
+async function _recoApplyAllSuggestions() {
   const isBm = APP.language==='bm'
   const pending = _recoTxns.filter(t => t._aiSuggestion)
   if (!pending.length) {
@@ -23976,7 +24057,7 @@ function _recoApplyAllSuggestions() {
     const msg = isBm
       ? `Guna ${applicableCount} cadangan kategori AI sekali gus? Ini cuma tukar kategori baris-baris tu — tiada jurnal diposkan.`
       : `Apply ${applicableCount} AI category suggestion(s) at once? This only changes the category on those lines — no journal is posted.`
-    if (!confirm(msg)) return
+    if (!(await _confirmSheet(msg))) return
   }
   const patKey = _brPatternsKey()
   let patterns = []
@@ -24182,7 +24263,7 @@ async function _recoPostUnmatchedInner(isBm) {
   const msg = isBm
     ? `Post ${candidates.length} baris belum padan sebagai jurnal berasingan? Baris yang dipadan/disahkan TIDAK disentuh.`
     : `Post ${candidates.length} unmatched line(s) as separate journal entries? Confirmed/matched lines are NOT touched.`
-  if (!confirm(msg)) return
+  if (!(await _confirmSheet(msg))) return
 
   // Pre-fetch every candidate's existing 'bank_recon' entries + their
   // reversals in a handful of chunked round trips (via _recoInChunks),
@@ -24206,7 +24287,7 @@ async function _recoPostUnmatchedInner(isBm) {
     // put the WHOLE batch at risk of re-posting lines that were already
     // posted from another device/session. Abort the whole run instead.
     if (existingErr) {
-      showToast('Error: '+existingErr.message, 'error')
+      showToast(_errMsg(existingErr), 'error')
       return
     }
     if (existingEntries && existingEntries.length) {
@@ -24216,7 +24297,7 @@ async function _recoPostUnmatchedInner(isBm) {
           .eq('tenant_id', APP.tenant.id).eq('source_table', 'bank_recon_reversal').in('source_id', chunk),
       entryIds)
       if (reversalsErr) {
-        showToast('Error: '+reversalsErr.message, 'error')
+        showToast(_errMsg(reversalsErr), 'error')
         return
       }
       const reversedIds = new Set((reversalsForThese||[]).map(r => String(r.source_id)))
@@ -24340,7 +24421,7 @@ async function _recoReverseAllPosted() {
   const msg = isBm
     ? `Balikkan ${postedTxns.length} jurnal yang diposkan dari Bank Recon? Ini CIPTA jurnal pembalikan (bukan padam) — baris asal kekal dalam rekod. Baris-baris ni akan kembali "belum posted" untuk kau kategorikan & post semula.`
     : `Reverse ${postedTxns.length} journal(s) posted from Bank Recon? This CREATES offsetting reversal entries (originals are never deleted/edited). These lines return to "unposted" so you can re-categorize and re-post them.`
-  if (!confirm(msg)) return
+  if (!(await _confirmSheet(msg))) return
 
   _recoPosting = true
   try {
@@ -24360,7 +24441,7 @@ async function _recoReverseAllPosted() {
         .select('id, source_id')
         .eq('tenant_id', APP.tenant.id).eq('source_table', 'bank_recon').in('source_id', chunk),
     txnIds)
-    if (fetchErr) { showToast('Error: '+fetchErr.message, 'error'); return }
+    if (fetchErr) { showToast(_errMsg(fetchErr), 'error'); return }
     if (!allEntries || !allEntries.length) {
       showToast(isBm?'Tiada jurnal Bank Recon dijumpai untuk dibalikkan.':'No Bank Recon journal entries found to reverse.', 'info')
       return
@@ -24387,7 +24468,7 @@ async function _recoReverseAllPosted() {
     // comment above) and post a second reversal for an already-reversed
     // entry, injecting a spurious difference into the ledger.
     if (reversalsErr) {
-      showToast('Error: '+reversalsErr.message, 'error')
+      showToast(_errMsg(reversalsErr), 'error')
       return
     }
     const alreadyReversedIds = new Set((existingReversals||[]).map(r => String(r.source_id)))
@@ -24914,9 +24995,9 @@ function _invCopyPODraft() {
 }
 
 async function _invDelete(id, name) {
-  if(!confirm((APP.language==='bm'?'Padam produk ':'Delete product ')+`"${name}"?`)) return
+  if(!(await _confirmSheet((APP.language==='bm'?'Padam produk ':'Delete product ')+`"${name}"?`))) return
   const {error} = await sb.from('products').update({deleted_at: new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(APP.language==='bm'?'Produk dipadam':'Product deleted', 'success')
   _invLoad()
 }
@@ -25095,14 +25176,14 @@ async function _bomAdd(productId) {
   const qty = Number(document.getElementById('bom-add-qty').value)
   if(!componentId || !qty || qty<=0) { showToast(isBm?'Pilih komponen dan kuantiti yang sah.':'Select a component and a valid quantity.', 'error'); return }
   const {error} = await sb.from('bom_items').insert({ tenant_id: APP.tenant.id, product_id: productId, component_id: componentId, qty_per_unit: qty })
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(isBm?'Komponen ditambah!':'Component added!', 'success')
   await _bomLoad(productId)
   _bomRefresh(productId)
 }
 async function _bomRemove(id, productId) {
   const {error} = await sb.from('bom_items').update({deleted_at: new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   await _bomLoad(productId)
   _bomRefresh(productId)
 }
@@ -25235,7 +25316,7 @@ async function _prodSave(id) {
   let error
   if(id) { const r = await sb.from('products').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id); error = r.error }
   else { const r = await sb.from('products').insert(payload); error = r.error }
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   showToast(APP.language==='bm'?'Produk disimpan!':'Product saved!', 'success')
   try {
     const isBm = APP.language==='bm'
@@ -25667,18 +25748,18 @@ async function _invoiceDelete(id, refNo, paidAmt) {
     openPage('sales', {view:'inv-detail', id})
     return
   }
-  if(!confirm(isBm
+  if(!(await _confirmSheet(isBm
     ? `Padam invois ${refNo||''}? Invois akan dialih ke arkib (soft delete).`
-    : `Delete invoice ${refNo||''}? The invoice will be archived (soft delete).`)) return
+    : `Delete invoice ${refNo||''}? The invoice will be archived (soft delete).`))) return
   try {
     // Soft delete only; invoice_items stay so the archived invoice can still be audited.
     const {error} = await sb.from('invoices').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('delete', 'invoices', id)
     showToast(isBm?'Invois dipadam.':'Invoice deleted.', 'success')
     renderInvList()
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -25953,7 +26034,7 @@ async function _invSave(id) {
     if(error && /subtotal|tax_rate|tax_amt|column/i.test(error.message||'')) {
       ({error} = await trySave(stripTax(payload), true))
     }
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     await sb.from('invoice_items').delete().eq('invoice_id', id).eq('tenant_id', APP.tenant.id)
   } else {
     payload.status = 'unpaid'; payload.paid_amt = 0
@@ -25962,7 +26043,7 @@ async function _invSave(id) {
       if(x.error && /subtotal|tax_rate|tax_amt|column/i.test(x.error.message||'')) x = await trySave(stripTax(payload), false)
       return x
     })
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     invId = data.id
   }
 
@@ -25971,7 +26052,7 @@ async function _invSave(id) {
     qty: Number(it.qty), unit_price: Number(it.unit_price||0), line_total: Number(it.qty)*Number(it.unit_price||0)
   }))
   const {error: itemsErr} = await sb.from('invoice_items').insert(itemsPayload)
-  if(itemsErr) { errEl.textContent='Error: '+itemsErr.message; errEl.style.display='block'; return }
+  if(itemsErr) { errEl.textContent=_errMsg(itemsErr); errEl.style.display='block'; return }
 
 
   // Stock: on create (or when not cancelled), deduct product-linked lines once.
@@ -26008,7 +26089,7 @@ async function _invSave(id) {
 async function _invExportEInvoice(id) {
   const isBm = APP.language==='bm'
   const {data: inv} = await sb.from('invoices').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single()
-  if(!inv) { showToast('Not found','error'); return }
+  if(!inv) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'),'error'); return }
   const {data: items} = await sb.from('invoice_items').select('*').eq('invoice_id',id)
   const {data: cust} = inv.customer_id
     ? await sb.from('customers').select('*').eq('id',inv.customer_id).eq('tenant_id',APP.tenant.id).single()
@@ -26147,7 +26228,7 @@ async function _tryShowPublicQuotation() {
 async function _invPublicLink(id) {
   const isBm = APP.language==='bm'
   const {data: inv} = await sb.from('invoices').select('id,public_token,ref_no').eq('id',id).eq('tenant_id',APP.tenant.id).single()
-  if(!inv) { showToast('Not found','error'); return }
+  if(!inv) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'),'error'); return }
   let token = inv.public_token
   if(!token) {
     token = (crypto.randomUUID && crypto.randomUUID().replace(/-/g,'')) || (Date.now().toString(36)+Math.random().toString(36).slice(2))
@@ -26342,7 +26423,7 @@ async function _publicInvPayOnline(token) {
     window.location.href = payUrl
   } catch (e) {
     console.error('ToyyibPay tenant invoice create-bill error:', e)
-    showToast('Online payment failed: ' + (e.message||e), 'error')
+    showToast((APP.language==='bm'?'Bayaran dalam talian gagal. ':'Online payment failed. ') + _errMsg(e), 'error')
     if (btn) { btn.disabled = false; btn.textContent = '💳 Pay Online' }
   }
 }
@@ -26767,7 +26848,7 @@ async function _doCreate(invoiceId, customerId) {
       const {data: existing} = await sb.from('delivery_orders').select('id,do_no')
         .eq('tenant_id', APP.tenant.id).eq('invoice_id', invId).is('deleted_at', null).limit(1)
       if(existing && existing.length) {
-        const ok = confirm(isBm
+        const ok = await _confirmSheet(isBm
           ? `Invois ini sudah ada DO (${existing[0].do_no||''}). Cipta DO lain juga?`
           : `This invoice already has a DO (${existing[0].do_no||''}). Create another anyway?`)
         if(!ok) return
@@ -26785,7 +26866,7 @@ async function _doCreate(invoiceId, customerId) {
     }
     const {data, error} = await _refNoInsert('delivery_orders','do_no','DO', r => { doRow.do_no = r },
       () => sb.from('delivery_orders').insert(doRow).select('id').single())
-    if(error) { if(errEl){errEl.textContent='Error: '+error.message; errEl.style.display='block'} else showToast(error.message,'error'); return }
+    if(error) { if(errEl){errEl.textContent=_errMsg(error); errEl.style.display='block'} else showToast(error.message,'error'); return }
 
     // Best-effort: user opted (via the "save this address" checkbox) to
     // update the customer's on-file address with what was typed here. Never
@@ -26837,12 +26918,12 @@ async function _paySave(invoiceId, balance) {
   }
   const {data: payment, error} = await _refNoInsert('payments','ref_no','RCP', r => { payRow.ref_no = r },
     () => sb.from('payments').insert(payRow).select('id').single())
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
 
   const {error: allocErr} = await sb.from('payment_allocations').insert({
     tenant_id: APP.tenant.id, payment_id: payment.id, invoice_id: invoiceId, amount
   })
-  if(allocErr) { errEl.textContent='Error: '+allocErr.message; errEl.style.display='block'; return }
+  if(allocErr) { errEl.textContent=_errMsg(allocErr); errEl.style.display='block'; return }
 
   const newPaid = Number(inv.paid_amt||0) + amount
   const newStatus = _invDerivedStatus(inv.total, newPaid, inv.credit_total)
@@ -26970,16 +27051,16 @@ async function _quoDelete(id, refNo) {
   const msg = isBm
     ? `Padam sebut harga ${refNo||''}? Sebut harga akan dialih ke arkib (soft delete).`
     : `Delete quotation ${refNo||''}? The quotation will be archived (soft delete).`
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   try {
     // Soft delete only; quotation_items stay with the archived quotation.
     const {error} = await sb.from('quotations').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('delete', 'quotations', id)
     showToast(isBm?'Sebut harga dipadam.':'Quotation deleted.', 'success')
     renderQuoList()
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -27149,7 +27230,7 @@ async function _quoSave(id) {
   if(id) {
     let {error} = await sb.from('quotations').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
     if(isColErr(error)) ({error} = await sb.from('quotations').update(stripTax(payload)).eq('id',id).eq('tenant_id',APP.tenant.id))
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     await sb.from('quotation_items').delete().eq('quotation_id', id).eq('tenant_id', APP.tenant.id)
   } else {
     payload.status = 'draft'
@@ -27158,7 +27239,7 @@ async function _quoSave(id) {
       if(isColErr(x.error)) x = await sb.from('quotations').insert(stripTax(payload)).select('id').single()
       return x
     })
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     quoId = data.id
   }
 
@@ -27167,7 +27248,7 @@ async function _quoSave(id) {
     qty: Number(it.qty), unit_price: Number(it.unit_price||0), line_total: Number(it.qty)*Number(it.unit_price||0)
   }))
   const {error: itemsErr} = await sb.from('quotation_items').insert(itemsPayload)
-  if(itemsErr) { errEl.textContent='Error: '+itemsErr.message; errEl.style.display='block'; return }
+  if(itemsErr) { errEl.textContent=_errMsg(itemsErr); errEl.style.display='block'; return }
 
   showToast(APP.language==='bm'?'Sebut harga disimpan!':'Quotation saved!', 'success')
   try { _tgActivity('sales', APP.language==='bm'?'M-Core · Sebut harga disimpan':'M-Core · Quotation saved') } catch(e) {}
@@ -27177,7 +27258,7 @@ async function _quoSave(id) {
 async function _quoConvert(quoId) {
   const {data: quo} = await sb.from('quotations').select('*').eq('id',quoId).eq('tenant_id',APP.tenant.id).single()
   const {data: items} = await sb.from('quotation_items').select('*').eq('quotation_id',quoId)
-  if(!quo || !items || items.length===0) { showToast('Nothing to convert', 'error'); return }
+  if(!quo || !items || items.length===0) { showToast((APP.language==='bm'?'Tiada apa untuk ditukar':'Nothing to convert'), 'error'); return }
 
   const invRow = {
     tenant_id: APP.tenant.id, customer_id: quo.customer_id, customer_name: quo.customer_name, ref_no: null,
@@ -27193,7 +27274,7 @@ async function _quoConvert(quoId) {
     }
     return x
   })
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
 
   const itemsPayload = items.map(it => ({ tenant_id: APP.tenant.id, invoice_id: newInv.id, product_id: it.product_id, description: it.description, qty: it.qty, unit_price: it.unit_price, line_total: it.line_total }))
   await sb.from('invoice_items').insert(itemsPayload)
@@ -27523,7 +27604,7 @@ async function _doCreateSubmit() {
     }
     const {data: newC, error: cErr} = await sb.from('customers').insert(payload).select('id').single()
     if(cErr) {
-      if(errEl){ errEl.textContent = 'Error: '+cErr.message; errEl.style.display='block' }
+      if(errEl){ errEl.textContent = _errMsg(cErr); errEl.style.display='block' }
       return
     }
     custId = newC.id
@@ -27587,7 +27668,7 @@ async function _doUpdateStatus(id, status) {
   const payload = { status }
   if(status==='delivered') payload.delivered_at = new Date().toISOString()
   const {error} = await sb.from('delivery_orders').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(isBm?'Status dikemaskini!':'Status updated!', 'success')
   auditLog('update','delivery_orders', id)
 }
@@ -27725,18 +27806,18 @@ async function _suppDelete(id, name) {
       const msg = isBm
         ? `Pembekal "${name}" ada ${openBills.length} bil terbuka (${list}${more}). Padam juga?`
         : `Supplier "${name}" has ${openBills.length} open bill(s) (${list}${more}). Delete anyway?`
-      if(!confirm(msg)) return
+      if(!(await _confirmSheet(msg))) return
     } else {
-      if(!confirm(isBm ? `Padam pembekal "${name}"?` : `Delete supplier "${name}"?`)) return
+      if(!(await _confirmSheet(isBm ? `Padam pembekal "${name}"?` : `Delete supplier "${name}"?`))) return
     }
   } catch(e) {
-    if(!confirm(isBm ? `Padam pembekal "${name}"?` : `Delete supplier "${name}"?`)) return
+    if(!(await _confirmSheet(isBm ? `Padam pembekal "${name}"?` : `Delete supplier "${name}"?`))) return
   }
   let {error} = await sb.from('suppliers').update({deleted_at:new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
   if(error && /deleted_at|column/i.test(error.message||'')) {
     ;({error} = await sb.from('suppliers').delete().eq('id',id).eq('tenant_id',APP.tenant.id))
   }
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('delete','suppliers', id)
   showToast(isBm?'Pembekal dipadam.':'Supplier deleted.', 'success')
   _suppLoad()
@@ -27901,7 +27982,7 @@ async function _suppSave(id) {
   let error
   if(id) { ({error} = await sb.from('suppliers').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)) }
   else { ({error} = await sb.from('suppliers').insert(payload)) }
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   auditLog(id?'update':'create','suppliers', id||null)
   showToast(isBm?'Pembekal disimpan!':'Supplier saved!', 'success')
   openPage('purchasing',{view:'suppliers'})
@@ -27996,18 +28077,18 @@ async function _poDelete(id, poNo, status) {
   const msg = risky
     ? (isBm ? `PO ${poNo||''} sudah ada penerimaan. Padam juga?` : `PO ${poNo||''} already has receipts. Delete anyway?`)
     : (isBm ? `Padam PO ${poNo||''}?` : `Delete PO ${poNo||''}?`)
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   try {
     let {error} = await sb.from('purchase_orders').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
     if(error && /deleted_at|column/i.test(error.message||'')) {
       ;({error} = await sb.from('purchase_orders').delete().eq('id', id).eq('tenant_id', APP.tenant.id))
     }
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('delete', 'purchase_orders', id)
     showToast(isBm?'PO dipadam.':'PO deleted.', 'success')
     renderPOList()
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -28138,13 +28219,13 @@ async function _poSave(id) {
   let poId = id
   if(id) {
     const {error} = await sb.from('purchase_orders').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     await sb.from('purchase_order_items').delete().eq('po_id', id)
   } else {
     payload.status = 'draft'
     const {data, error} = await _refNoInsert('purchase_orders','po_no','PO', r => { payload.po_no = r },
       () => sb.from('purchase_orders').insert(payload).select('id').single())
-    if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+    if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
     poId = data.id
   }
 
@@ -28153,7 +28234,7 @@ async function _poSave(id) {
     qty: Number(it.qty), unit_cost: Number(it.unit_cost||0), line_total: Number(it.qty)*Number(it.unit_cost||0), qty_received: 0
   }))
   const {error: itemsErr} = await sb.from('purchase_order_items').insert(itemsPayload)
-  if(itemsErr) { errEl.textContent='Error: '+itemsErr.message; errEl.style.display='block'; return }
+  if(itemsErr) { errEl.textContent=_errMsg(itemsErr); errEl.style.display='block'; return }
 
   auditLog(id?'update':'create','purchase_orders', poId)
   showToast(isBm?'PO disimpan!':'PO saved!', 'success')
@@ -28351,7 +28432,7 @@ async function doChangePOStatus(id, newStatus) {
   const isBm = APP.language==='bm'
   const sel = document.getElementById('po-status-change')
   const label = { draft:isBm?'Draf':'Draft', sent:isBm?'Dihantar':'Sent', cancelled:isBm?'Dibatalkan':'Cancelled' }[newStatus] || newStatus
-  if(!confirm(isBm ? `Tukar status ke "${label}"?` : `Change status to "${label}"?`)) {
+  if(!(await _confirmSheet(isBm ? `Tukar status ke "${label}"?` : `Change status to "${label}"?`))) {
     if(sel) sel.value = ''
     return
   }
@@ -28465,7 +28546,7 @@ async function _grnSave(poId) {
   }
   const {data: grn, error} = await _refNoInsert('goods_received_notes','grn_no','GRN', r => { grnRow.grn_no = r },
     () => sb.from('goods_received_notes').insert(grnRow).select('id').single())
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
 
   const grnItemsPayload = toReceive.map(it => ({
     grn_id: grn.id, po_item_id: it.po_item_id, product_id: it.product_id||null,
@@ -28599,26 +28680,26 @@ function _billRenderListTable() {
 async function _billDelete(id, refNo, paidAmt) {
   const isBm = APP.language==='bm'
   if(Number(paidAmt||0) > 0.005) {
-    if(!confirm(isBm
+    if(!(await _confirmSheet(isBm
       ? `Bil ${refNo||''} ada bayaran. Padam juga?`
-      : `Bill ${refNo||''} has payments. Delete anyway?`)) return
+      : `Bill ${refNo||''} has payments. Delete anyway?`))) return
   } else {
-    if(!confirm(isBm
+    if(!(await _confirmSheet(isBm
       ? `Padam bil ${refNo||''}?`
-      : `Delete bill ${refNo||''}?`)) return
+      : `Delete bill ${refNo||''}?`))) return
   }
   try {
     let {error} = await sb.from('supplier_bills').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
     if(error && /deleted_at|column/i.test(error.message||'')) {
       ;({error} = await sb.from('supplier_bills').delete().eq('id', id).eq('tenant_id', APP.tenant.id))
     }
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     try { await sb.from('supplier_bill_items').delete().eq('bill_id', id) } catch(e) {}
     auditLog('delete', 'supplier_bills', id)
     showToast(isBm?'Bil dipadam.':'Bill deleted.', 'success')
     renderSupplierBills()
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -28731,7 +28812,7 @@ async function _billSave(id) {
     ;({data: insRow, error} = await _refNoInsert('supplier_bills','bill_no','BILL', r => { payload.bill_no = r },
       () => sb.from('supplier_bills').insert(payload).select('id').single()))
   }
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
   auditLog(id?'update':'create','supplier_bills', id||insRow?.id||null)
   showToast(isBm?'Bil disimpan!':'Bill saved!', 'success')
   if(!id && insRow?.id) {
@@ -28874,7 +28955,7 @@ async function _billPaySave(billId, balance) {
     payment_date: payDate,
     amount, method, ...(window.PAYX&&PAYX.extra?PAYX.extra('bill'):{}),
   }).select('id').single()
-  if(error) { errEl.textContent='Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent=_errMsg(error); errEl.style.display='block'; return }
 
   const newPaid = Number(bill.paid_amt||0) + amount
   const newStatus = newPaid >= Number(bill.total) - 0.005 ? 'paid' : 'partial'
@@ -29065,7 +29146,7 @@ async function _cnSave(invoiceId) {
   }).select('id').single()
 
   if(error) {
-    if(errEl){errEl.textContent='Error: '+error.message+(isBm?' — pastikan migration credit_notes dijalankan.':' — ensure credit_notes migration is applied.'); errEl.style.display='block'}
+    if(errEl){errEl.textContent=_errMsg(error)+(isBm?' — pastikan migration credit_notes dijalankan.':' — ensure credit_notes migration is applied.'); errEl.style.display='block'}
     return
   }
 
@@ -29302,9 +29383,9 @@ async function _pvClearJournals(pvId) {
 async function _pvSoftDelete(id) {
   const isBm = APP.language==='bm'
   if(!id) return
-  if(!confirm(isBm ? 'Padam baucar ini? Ia akan disembunyikan, bukan dipadam kekal.' : 'Delete this voucher? It will be hidden, not removed permanently.')) return
+  if(!(await _confirmSheet(isBm ? 'Padam baucar ini? Ia akan disembunyikan, bukan dipadam kekal.' : 'Delete this voucher? It will be hidden, not removed permanently.'))) return
   const {error} = await sb.from('payment_vouchers').update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', APP.tenant.id)
-  if(error) { showToast((isBm?'Ralat: ':'Error: ')+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(isBm?'Baucar dipadam.':'Voucher deleted.', 'success')
   openPage('vouchers', {})
 }
@@ -29319,7 +29400,7 @@ async function _pvVoidFromList(id, refNo, status) {
   const msg = st === 'paid'
     ? (isBm ? `Batalkan baucar ${refNo||''}? Jurnal berkaitan akan dibersihkan.` : `Void voucher ${refNo||''}? Related journals will be cleared.`)
     : (isBm ? `Batalkan baucar ${refNo||''}?` : `Void voucher ${refNo||''}?`)
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   await _pvSetStatus(id, 'void')
   // _pvSetStatus refreshes detail; if we're on list, re-render list
   if(document.getElementById('pv-list-wrap')) renderPVList()
@@ -29491,7 +29572,7 @@ async function _pvSave(id) {
     error = res.error
     newId = res.data?.id
   }
-  if(error) { err.textContent = (isBm?'Ralat: ':'Error: ')+error.message; err.style.display='block'; return }
+  if(error) { err.textContent = _errMsg(error); err.style.display='block'; return }
   auditLog(id?'update':'create','payment_vouchers', newId)
   showToast(isBm?'Baucar disimpan.':'Voucher saved.', 'success')
   // New PV, or an approved PV edited back to draft → needs (re)approval
@@ -29778,7 +29859,7 @@ async function _billPayVoidViaPV(billId, paymentId, amount) {
   let reason = null
   if(window.PAYV && typeof PAYV.ask==='function' && P && typeof P.has==='function' && await P.has('payment_voids')) {
     reason = await PAYV.ask(msg); if(!reason) return true
-  } else if(!confirm(msg + (isBm?' Teruskan?':' Continue?'))) return true
+  } else if(!(await _confirmSheet(msg + (isBm?' Teruskan?':' Continue?')))) return true
   const r = await _pvVoidCore(v.id, { cur:v, spId:paymentId, reason })
   if(r.ok) {
     if(r.rev && r.rev.warn && r.rev.warn.length) showToast((isBm?'Amaran: ':'Warning: ')+r.rev.warn.join('; '),'error')
@@ -29795,12 +29876,12 @@ async function _pvSetStatus(id, status) {
     const {data: cur} = await sb.from('payment_vouchers').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single()
     if(!cur) { showToast(isBm?'Baucar tidak dijumpai.':'Voucher not found.','error'); return }
     if(String(cur.status||'').toLowerCase() === 'paid') {
-      if(!confirm(isBm
+      if(!(await _confirmSheet(isBm
         ? `Baucar ${cur.ref_no||''} sudah dibayar. Batalkan, pulihkan baki bil, buang rekod bayaran dan bersihkan jurnal?`
-        : `Voucher ${cur.ref_no||''} is paid. Void it, restore the bill balance, remove the payment records and clear related journals?`)) return
+        : `Voucher ${cur.ref_no||''} is paid. Void it, restore the bill balance, remove the payment records and clear related journals?`))) return
     } else if(String(cur.status||'').toLowerCase() === 'void') {
       showToast(isBm?'Sudah dibatalkan.':'Already void.','info'); return
-    } else if(!confirm(isBm ? 'Batalkan baucar ini?' : 'Void this voucher?')) return
+    } else if(!(await _confirmSheet(isBm ? 'Batalkan baucar ini?' : 'Void this voucher?'))) return
     const r = await _pvVoidCore(id, { cur })
     if(r.already) showToast(isBm?'Sudah dibatalkan.':'Already void.','info')
     else if(!r.ok) { showToast((isBm?'Ralat: ':'Error: ')+(r.error||'?'),'error'); return }
@@ -29812,7 +29893,7 @@ async function _pvSetStatus(id, status) {
     const patch = { status, updated_at: new Date().toISOString() }
     if(status==='approved') patch.approved_by = APP.user.name || APP.user.email
     const {error} = await sb.from('payment_vouchers').update(patch).eq('id',id).eq('tenant_id',APP.tenant.id)
-    if(error) { showToast((isBm?'Ralat: ':'Error: ')+error.message,'error'); return }
+    if(error) { showToast(_errMsg(error),'error'); return }
     auditLog('update','payment_vouchers', id)
     showToast(isBm?'Status dikemaskini.':'Status updated.', 'success')
     if(status==='approved') _pvbNotify('pv_approved', { id })
@@ -29855,9 +29936,9 @@ async function _pvMarkPaid(id) {
       return
     }
     const same = await sb.from('supplier_payments').select('id').eq('tenant_id',APP.tenant.id).eq('bill_id',b.id).eq('amount',amt).eq('payment_date',voucherDate).limit(1)
-    if(!same.error && same.data && same.data.length && !confirm(isBm
+    if(!same.error && same.data && same.data.length && !(await _confirmSheet(isBm
       ? 'Bil ini sudah ada bayaran dengan jumlah dan tarikh yang sama. Teruskan juga?'
-      : 'This bill already has a payment with the same amount and date. Continue anyway?')) return
+      : 'This bill already has a payment with the same amount and date. Continue anyway?'))) return
   }
 
   // 1) Bill payment row first — the bill is only touched if this insert succeeds
@@ -29866,7 +29947,7 @@ async function _pvMarkPaid(id) {
     const base = { tenant_id: APP.tenant.id, bill_id: bill.id, payment_date: voucherDate, amount: amt, method: v.payment_method || 'Bank Transfer' }
     let ins = await sb.from('supplier_payments').insert(Object.assign({ memo }, base)).select('id').single()
     if(ins.error && /memo/i.test(ins.error.message||'')) ins = await sb.from('supplier_payments').insert(base).select('id').single()
-    if(ins.error) { showToast((isBm?'Ralat: ':'Error: ')+ins.error.message,'error'); return }
+    if(ins.error) { showToast(_errMsg(ins.error),'error'); return }
     spId = ins.data && ins.data.id
   }
 
@@ -29879,7 +29960,7 @@ async function _pvMarkPaid(id) {
   }).eq('id',id).eq('tenant_id',APP.tenant.id)
   if(e1) {
     if(spId) await sb.from('supplier_payments').delete().eq('id',spId).eq('tenant_id',APP.tenant.id)
-    showToast((isBm?'Ralat: ':'Error: ')+e1.message,'error'); return
+    showToast(_errMsg(e1),'error'); return
   }
 
   // 2b) Reflect on supplier bill (payment row exists)
@@ -30113,11 +30194,11 @@ async function _pvdLoadReuse(sel) {
   }
   sel.value = ''
 }
-function _pvdSaveTemplate() {
+async function _pvdSaveTemplate() {
   const isBm = APP.language==='bm'
   const lines = (_pvdLines||[]).filter(l => (l.payee_name||'').trim())
   if(!lines.length) { showToast(isBm?'Tiada data untuk disimpan.':'Nothing to save.', 'error'); return }
-  const name = prompt(isBm?'Nama template:':'Template name:', (document.getElementById('pvd-title')||{}).value || '')
+  const name = await _promptSheet(isBm?'Nama template:':'Template name:', (document.getElementById('pvd-title')||{}).value || '')
   if(!name || !name.trim()) return
   const list = _pvdReadTemplates()
   const rec = { name: name.trim(), lines: _pvdCloneLines(lines), saved_at: new Date().toISOString() }
@@ -30331,10 +30412,10 @@ async function _pvdSaveSigs(id) {
 
 async function _pvdConvert(batchId) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Convert setiap baris kepada single Payment Voucher (portrait)?':'Convert each line to a single Payment Voucher (portrait)?')) return
+  if(!(await _confirmSheet(isBm?'Convert setiap baris kepada single Payment Voucher (portrait)?':'Convert each line to a single Payment Voucher (portrait)?'))) return
   const {data: b} = await sb.from('payment_voucher_batches').select('*').eq('id',batchId).eq('tenant_id',APP.tenant.id).single()
   const {data: lines} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',batchId).order('sort_order')
-  if(!lines?.length) { showToast('No lines','error'); return }
+  if(!lines?.length) { showToast((APP.language==='bm'?'Tiada baris':'No lines'),'error'); return }
   let ok = 0
   for(const l of lines) {
     if(l.voucher_id) { ok++; continue }
@@ -30471,7 +30552,7 @@ async function _woCreate(productId) {
     status: 'pending'
   }
   const {data, error} = await sb.from('work_orders').insert(payload).select().single()
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('create','work_orders', data.id)
   showToast(isBm?'Work order dicipta!':'Work order created!', 'success')
   openPage('production', {view:'wo-detail', id:data.id, justCreated:true})
@@ -30606,13 +30687,13 @@ async function renderWODetail(id, justCreated) {
 async function _woUpdateStatus(id, status) {
   const isBm = APP.language==='bm'
   const {data: wo} = await sb.from('work_orders').select('status,bom_snapshot,qty_to_produce,product_id,stock_applied').eq('id',id).eq('tenant_id',APP.tenant.id).single()
-  if(!wo) { showToast('Error: work order not found', 'error'); return }
+  if(!wo) { showToast((APP.language==='bm'?'Arahan kerja tidak dijumpai':'Work order not found'), 'error'); return }
   const oldStatus = wo.status
 
   const payload = { status }
   if(status==='completed') payload.completed_at = new Date().toISOString()
   const {error} = await sb.from('work_orders').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
 
   // "Once ever" guard: stock_applied tracks whether this WO's stock movement has
   // EVER been run, not just the immediate previous status. Comparing only
@@ -31239,9 +31320,9 @@ async function _employeeSave(id, fromApplicantId) {
   if(error) {
     const _scMsg = [error.code, error.message, error.details, error.hint].filter(Boolean).join(' ')
     if((String(error.code)==='23505' || /duplicate key|unique constraint/i.test(_scMsg)) && /staff_code/i.test(_scMsg)) {
-      showToast('Staff ID already used', 'error'); return
+      showToast((APP.language==='bm'?'ID staf sudah digunakan':'Staff ID already used'), 'error'); return
     }
-    showToast('Error: '+error.message, 'error'); return
+    showToast(_errMsg(error), 'error'); return
   }
   if(!id && fromApplicantId) {
     await sb.from('job_applicants').update({converted_employee_id: newId}).eq('id',fromApplicantId).eq('tenant_id',APP.tenant.id)
@@ -31259,7 +31340,7 @@ async function _payrollRecordDelete(id, name, month, year) {
   const msg = isBm
     ? ('Padam rekod gaji ' + label + '?\n\nJournal berkaitan (jika ada) akan dipadam sekali. Tindakan ni tak boleh undo.')
     : ('Delete payroll record ' + label + '?\n\nRelated journal entries (if any) will also be removed. This cannot be undone.')
-  if(!confirm(msg)) return
+  if(!(await _confirmSheet(msg))) return
   try {
     // Soft-delete linked auto-posted journals first
     const {data: entries} = await sb.from('journal_entries')
@@ -31274,12 +31355,12 @@ async function _payrollRecordDelete(id, name, month, year) {
       await sb.from('journal_entries').update({ deleted_at: new Date().toISOString() }).in('id', entryIds).eq('tenant_id', APP.tenant.id)
     }
     const {error} = await sb.from('payroll_records').delete().eq('id', id).eq('tenant_id', APP.tenant.id)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('delete', 'payroll_records', id)
     showToast(isBm ? 'Rekod gaji dipadam.' : 'Payroll record deleted.', 'success')
     openPage('hr', {})
   } catch(e) {
-    showToast('Error: '+(e.message||e), 'error')
+    showToast(_errMsg(e), 'error')
   }
 }
 
@@ -31313,11 +31394,11 @@ async function _hrEmpBulkDelete() {
   const isBm = APP.language==='bm'
   const ids = _hrEmpSelectedIds()
   if(!ids.length) { showToast(isBm?'Tiada pekerja dipilih':'No employees selected', 'error'); return }
-  if(!confirm((isBm?'Padam ':'Delete ') + ids.length + (isBm?' pekerja yang dipilih? Rekod akan disembunyikan.':' selected employee(s)? Records will be hidden.'))) return
+  if(!(await _confirmSheet((isBm?'Padam ':'Delete ') + ids.length + (isBm?' pekerja yang dipilih? Rekod akan disembunyikan.':' selected employee(s)? Records will be hidden.')))) return
   const tid = APP.tenant && APP.tenant.id
-  if(!tid) { showToast('No tenant', 'error'); return }
+  if(!tid) { showToast((APP.language==='bm'?'Syarikat belum dimuat. Sila log masuk semula.':'Company not loaded. Please sign in again.'), 'error'); return }
   const {error} = await sb.from('employees').update({deleted_at:new Date().toISOString()}).in('id', ids).eq('tenant_id', tid)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   ids.forEach(id => { try { auditLog('delete','employees', id) } catch(e) {} })
   showToast((isBm?ids.length+' pekerja dipadam.':ids.length+' employee(s) deleted.'), 'success')
   renderEmployeeList()
@@ -31325,9 +31406,9 @@ async function _hrEmpBulkDelete() {
 
 async function _employeeDelete(id, name) {
   const isBm = APP.language==='bm'
-  if(!confirm((isBm?'Padam pekerja ':'Delete employee ')+name+'?')) return
+  if(!(await _confirmSheet((isBm?'Padam pekerja ':'Delete employee ')+name+'?'))) return
   const {error} = await sb.from('employees').update({deleted_at:new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('delete','employees', id)
   showToast(isBm?'Pekerja dipadam.':'Employee deleted.', 'success')
   renderEmployeeList()
@@ -31422,9 +31503,9 @@ function _appRenderListTable() {
 
 async function _appDelete(id, name) {
   const isBm = APP.language==='bm'
-  if(!confirm((isBm?'Padam permohonan ':'Delete application ')+`"${name}"?`)) return
+  if(!(await _confirmSheet((isBm?'Padam permohonan ':'Delete application ')+`"${name}"?`))) return
   const {error} = await sb.from('job_applicants').update({deleted_at: new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('delete','job_applicants',id)
   showToast(isBm?'Permohonan dipadam':'Application deleted', 'success')
   renderApplicantList()
@@ -31762,7 +31843,7 @@ async function _appSave(id) {
   } else {
     ;({error} = await _refNoInsert('job_applicants','ref_no','APP', r => { payload.ref_no = r }, () => sb.from('job_applicants').insert(payload)))
   }
-  if(error) { errEl.textContent = 'Error: '+error.message; errEl.style.display='block'; return }
+  if(error) { errEl.textContent = _errMsg(error); errEl.style.display='block'; return }
   auditLog(id?'update':'create','job_applicants', id||null)
   showToast(isBm?'Permohonan disimpan!':'Application saved!', 'success')
   openPage('applicants',{})
@@ -32078,7 +32159,7 @@ async function _payrollRunExecute() {
 async function _payslipShareEmail(id) {
   const isBm = APP.language==='bm'
   const {data: rec} = await sb.from('payroll_records').select('*,employees(name,phone,email)').eq('id',id).eq('tenant_id',APP.tenant.id).single()
-  if(!rec) { showToast('Not found','error'); return }
+  if(!rec) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'),'error'); return }
   const co = (APP.tenant && APP.tenant.name) || 'Company'
   const name = rec.employees?.name || ''
   const period = _pdocMonthYearLabel(rec.month, rec.year, isBm)
@@ -32089,7 +32170,7 @@ async function _payslipShareEmail(id) {
     : ('Dear ' + name + ',\n\nPlease find your payslip summary below:\n\nCompany: ' + co + '\nPeriod: ' + period + '\nNet pay: ' + net + '\n\nLog in to M-Core → HR & Payroll → My Payroll History to view and download the full PDF.\n\nThank you.\nHR ' + co)
   let email = (rec.employees?.email || '').trim()
   if(!email) {
-    email = prompt(isBm ? 'Emel staf:' : 'Staff email:', '') || ''
+    email = (await _promptSheet(isBm ? 'Emel staf:' : 'Staff email:', '')) || ''
   }
   if(!email) return
   window.location.href = 'mailto:' + encodeURIComponent(email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body)
@@ -32181,7 +32262,7 @@ async function _otSaveSettings() {
     ot_multiplier_holiday_excess: num('ot-mult-holiday-excess', 3.0)
   }
   const { error } = await sb.from('tenant_ot_settings').upsert(payload, { onConflict: 'tenant_id' })
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   _otSettingsClearCache()
   auditLog('update', 'tenant_ot_settings', APP.tenant.id, null, payload)
   showToast(isBm?'Tetapan OT disimpan':'OT settings saved', 'success')
@@ -32193,7 +32274,7 @@ async function _otSaveDelegates() {
     await _tenantConfigPatch({ ot_delegates: ids })
     auditLog('update', 'tenants', APP.tenant.id, null, { ot_delegates: ids })
     showToast(isBm?'Pelulus OT disimpan':'OT approvers saved', 'success')
-  } catch(e) { showToast('Error: '+(e.message||e), 'error') }
+  } catch(e) { showToast(_errMsg(e), 'error') }
 }
 
 /* OT Approval queue (roadmap Phase 5-6) — owner approves anyone; a delegate approves anyone
@@ -32248,26 +32329,26 @@ async function renderOTApprovals() {
 async function _otApproveClaim(id, otHours) {
   const isBm = APP.language==='bm'
   let approvedHours = otHours
-  const input = prompt(isBm?'Jam OT diluluskan (boleh laras):':'OT hours to approve (adjustable):', otHours)
+  const input = await _promptSheet(isBm?'Jam OT diluluskan (boleh laras):':'OT hours to approve (adjustable):', otHours)
   if(input === null) return
   approvedHours = Number(input)
   if(isNaN(approvedHours) || approvedHours < 0) { showToast(isBm?'Jam tidak sah':'Invalid hours', 'error'); return }
   const { data: claim } = await sb.from('ot_claims').select('ot_hours,amount').eq('id', id).eq('tenant_id', APP.tenant.id).maybeSingle()
-  if(!claim) { showToast('Not found', 'error'); return }
+  if(!claim) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'), 'error'); return }
   const approvedAmount = claim.ot_hours > 0 ? Math.round((claim.amount * (approvedHours / claim.ot_hours)) * 100) / 100 : 0
   const patch = { status: 'approved', approved_hours: approvedHours, approved_amount: approvedAmount, approved_by: APP.user.id, approved_at: new Date().toISOString() }
   const { error } = await sb.from('ot_claims').update(patch).eq('id', id).eq('tenant_id', APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('update', 'ot_claims', id, { status: 'pending' }, patch)
   showToast(isBm?'Tuntutan OT diluluskan':'OT claim approved', 'success')
   renderOTApprovals()
 }
 async function _otRejectClaim(id) {
   const isBm = APP.language==='bm'
-  const reason = prompt(isBm?'Sebab tolak (akan nampak kat staff):':'Reason for rejecting (visible to staff):', '') || ''
+  const reason = (await _promptSheet(isBm?'Sebab tolak (akan nampak kat staff):':'Reason for rejecting (visible to staff):', '')) || ''
   const patch = { status: 'rejected', note: reason || null, approved_by: APP.user.id, approved_at: new Date().toISOString() }
   const { error } = await sb.from('ot_claims').update(patch).eq('id', id).eq('tenant_id', APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('update', 'ot_claims', id, { status: 'pending' }, patch)
   showToast(isBm?'Tuntutan OT ditolak':'OT claim rejected', 'success')
   renderOTApprovals()
@@ -32873,7 +32954,7 @@ async function _scSaveRule() {
   if(id) ({error} = await sb.from('sales_commission_rules').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id))
   else ({error} = await sb.from('sales_commission_rules').insert(payload))
   if(error) {
-    errEl.textContent = 'Error: ' + error.message
+    errEl.textContent = _errMsg(error)
     errEl.style.display = 'block'
     return
   }
@@ -32884,9 +32965,9 @@ async function _scSaveRule() {
 
 async function _scDeleteRule(id) {
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Padam peraturan komisyen ini?':'Delete this commission rule?')) return
+  if(!(await _confirmSheet(isBm?'Padam peraturan komisyen ini?':'Delete this commission rule?'))) return
   const { error } = await sb.from('sales_commission_rules').update({deleted_at:new Date().toISOString()}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   showToast(isBm?'Peraturan dipadam.':'Rule deleted.', 'success')
   await _scLoadRulesList()
 }
@@ -34917,7 +34998,7 @@ async function _attConfirmClockOut(id) {
   const old = (_attendanceRecords||[]).find(r => String(r.id) === String(id))
   const patch = { clock_out: val + ':00', clock_out_auto: false }
   const { error } = await sb.from('attendance').update(patch).eq('id', id).eq('tenant_id', APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('update', 'attendance', id, old ? { clock_out: old.clock_out, clock_out_auto: old.clock_out_auto } : null, patch)
   showToast(isBm?'Disahkan':'Confirmed', 'success')
   if(old) { try { await _otMaybeCreateClaim(old.employee_id, old.date, old.clock_in, patch.clock_out) } catch(e) { console.warn('OT auto-detect', e) } }
@@ -36474,7 +36555,7 @@ async function _attSavePolicy() {
     ;({ error } = await sb.from('tenant_attendance_settings').upsert(core, { onConflict: 'tenant_id' }))
     if(!error) showToast(isBm?'Polisi asas disimpan — jalankan SQL Presence Ring untuk geofence':'Core policy saved — run Presence Ring SQL for geofence', 'warning')
   }
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   window._attPolicy = { ...(window._attPolicy||{}), ...row }
   _attModeChanged()
   showToast(isBm?'Polisi disimpan':'Policy saved', 'success')
@@ -36502,7 +36583,7 @@ async function _attSubmitOutstation() {
     ;({ error } = await sb.from('outstation_requests').insert(fallback))
     if(!error) showToast(isBm?'Disimpan tanpa masa — jalankan SQL outstation times di Supabase':'Saved without times — run outstation times SQL in Supabase', 'warning')
   }
-  if(error) { showToast('Error: '+error.message+' — '+ (isBm?'pastikan SQL migration dijalankan':'run SQL migration'), 'error'); return }
+  if(error) { showToast(_errMsg(error)+' — '+ (isBm?'pastikan SQL migration dijalankan':'run SQL migration'), 'error'); return }
   showToast(isBm?'Permohonan dihantar — menunggu kelulusan HR/owner':'Request submitted — pending HR/owner approval', 'success')
   _attLoadOutstationList()
   try { if(typeof _attRefreshOwnerNotif === 'function') _attRefreshOwnerNotif() } catch(e) {}
@@ -36942,7 +37023,7 @@ async function _attendanceSave() {
     else ({error} = await sb.from('attendance').insert(fallback))
     if(!error) showToast(APP.language==='bm'?'Disimpan (jalankan SQL attendance controls untuk mod penuh)':'Saved (run attendance controls SQL for full modes)', 'info')
   }
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog(id?'update':'create', 'attendance', id||null, id?oldRow:null, payload)
   if(payload.clock_in && payload.clock_out) { try { await _otMaybeCreateClaim(employeeId, date, payload.clock_in, payload.clock_out) } catch(e) { console.warn('OT auto-detect', e) } }
   showToast(isBm?'Kehadiran disimpan!':'Attendance saved!', 'success')
@@ -36973,12 +37054,12 @@ async function _attendanceDelete(id) {
   if(!canManageHR()) { showToast(APP.language==='bm'?'Tiada kebenaran':'Not permitted','error'); return }
 
   const isBm = APP.language==='bm'
-  if(!confirm(isBm?'Padam rekod kehadiran ini?':'Delete this attendance record?')) return
+  if(!(await _confirmSheet(isBm?'Padam rekod kehadiran ini?':'Delete this attendance record?'))) return
   let oldRow = null
   try { const {data} = await sb.from('attendance').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).maybeSingle(); oldRow = data } catch(e) { console.warn('att old row', e) }
   const patch = {deleted_at:new Date().toISOString()}
   const {error} = await sb.from('attendance').update(patch).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('delete', 'attendance', id, oldRow, patch)
   showToast(isBm?'Rekod kehadiran dipadam.':'Attendance record deleted.', 'success')
   const month = Number(document.getElementById('att-month').value)
@@ -37104,7 +37185,7 @@ async function _leaveSave() {
     status: 'pending',
   }
   const {error} = await sb.from('leave_requests').insert(payload)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('create', 'leave_requests', null)
   showToast(isBm?'Permohonan cuti dihantar!':'Leave request submitted!', 'success')
   try { _tgActivity('hr', (isBm?'M-Core · Cuti menunggu':'M-Core · Leave pending')+'\n'+(payload.leave_type||'')+' · '+(payload.start_date||'')) } catch(e) {}
@@ -37270,7 +37351,7 @@ async function _leaveSetStatus(id, status) {
     leaveRow = data
   } catch(e) {}
   const {error} = await sb.from('leave_requests').update({status, approved_by:APP.user.id}).eq('id',id).eq('tenant_id',APP.tenant.id)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('update', 'leave_requests', id)
   showToast(status==='approved' ? (isBm?'Cuti diluluskan!':'Leave approved!') : (isBm?'Cuti ditolak.':'Leave rejected.'), 'success')
   try {
@@ -37379,7 +37460,7 @@ async function _advSave() {
     requested_by: APP.user.id,
   }
   const {error} = await sb.from('cash_advances').insert(payload)
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
   auditLog('create', 'cash_advances', null)
   showToast(isBm?'Permohonan pendahuluan dihantar!':'Cash advance request submitted!', 'success')
   try { _tgActivity('hr', (isBm?'M-Core · Pendahuluan menunggu':'M-Core · Advance pending')+'\n'+formatRM(amount)) } catch(e) {}
@@ -37481,7 +37562,7 @@ async function _advSetStatus(id, status) {
     const { data } = await sb.from('cash_advances').select('id,employee_id,amount,employees(name)').eq('id',id).eq('tenant_id',APP.tenant.id).maybeSingle()
     advRow = data
   } catch(e) {}
-  if(!advRow) { showToast('Not found', 'error'); return }
+  if(!advRow) { showToast((APP.language==='bm'?'Rekod tidak dijumpai':'Record not found'), 'error'); return }
 
   if(status === 'approved') {
     // Disburse: post Dr Employee Advance / Cr Cash, then open outstanding_amount.
@@ -37509,20 +37590,20 @@ async function _advSetStatus(id, status) {
         sourceTable: 'cash_advances', sourceId: id,
       })
     } catch(e) {
-      showToast('Error: '+(e.message||e), 'error')
+      showToast(_errMsg(e), 'error')
       return
     }
     if(!posted) return // period-locked date already toasted by _postJournalEntry
     const {error} = await sb.from('cash_advances').update({
       status: 'approved', approved_by: APP.user.id, disbursed_at: new Date().toISOString(), outstanding_amount: Number(advRow.amount)
     }).eq('id',id).eq('tenant_id',APP.tenant.id)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('update', 'cash_advances', id)
     showToast(isBm?'Pendahuluan diluluskan & dikeluarkan!':'Advance approved & disbursed!', 'success')
     try { await _tgNotifyEmployee(advRow.employee_id, (isBm?'M-Core · Pendahuluan diluluskan':'M-Core · Advance approved')+'\n'+formatRM(advRow.amount)) } catch(e) {}
   } else {
     const {error} = await sb.from('cash_advances').update({status, approved_by:APP.user.id}).eq('id',id).eq('tenant_id',APP.tenant.id)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     auditLog('update', 'cash_advances', id)
     showToast(isBm?'Pendahuluan ditolak.':'Advance rejected.', 'success')
     try { await _tgNotifyEmployee(advRow.employee_id, (isBm?'M-Core · Pendahuluan ditolak':'M-Core · Advance rejected')+'\n'+formatRM(advRow.amount)) } catch(e) {}
@@ -37583,7 +37664,7 @@ async function _stockWarnIfInsufficient(lines) {
   }
   if(!shortages.length) return true
   const list = shortages.map(s => `${s.name}: ${s.stock} < ${s.need}`).join('\\n')
-  return confirm(isBm
+  return await _confirmSheet(isBm
     ? `Stok tidak mencukupi:\\n${list}\\n\\nTeruskan jualan? Stok boleh jadi negatif.`
     : `Insufficient stock:\\n${list}\\n\\nContinue sale? Stock may go negative.`)
 }
@@ -37812,7 +37893,7 @@ async function _posConfirmVoid() {
     await _poshLoadTable()
   } catch(err) {
     console.error('_posConfirmVoid error:', err)
-    showToast('Error: '+(err.message||err), 'error')
+    showToast(_errMsg(err), 'error')
   } finally {
     if(btn) { btn.disabled = false; btn.innerHTML = `<i class="ti ti-receipt-refund"></i> ${t.voidConfirm||'Confirm Void'}` }
   }
@@ -38790,7 +38871,7 @@ function _posScanBarcode() {
   openBarcodeScanner(async (code) => {
     const {data, error} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,barcode,image_url')
       .eq('tenant_id',APP.tenant.id).is('deleted_at',null).or(`barcode.eq.${code},code.eq.${code}`).limit(1)
-    if(error) { showToast('Error: '+error.message, 'error'); return }
+    if(error) { showToast(_errMsg(error), 'error'); return }
     const product = data && data[0]
     if(!product) { showToast((isBm?'Produk tidak dijumpai untuk kod: ':'Product not found for code: ')+code, 'error'); return }
     if(!_posProducts.find(p=>p.id===product.id)) _posProducts.push(product)
@@ -39003,7 +39084,7 @@ function _posCloseReceipt() {
 }
 
 async function _posCheckout() {
-  if(_posCart.length===0) { showToast('Cart is empty', 'error'); return }
+  if(_posCart.length===0) { showToast((APP.language==='bm'?'Troli kosong':'Cart is empty'), 'error'); return }
   if(!(await _guardTxnQuota())) return
 
   const checkOk = await _posCheckSession()
@@ -39044,7 +39125,7 @@ async function _posCheckout() {
   }
   const {data: trans, error} = await _refNoInsert('pos_transactions','receipt_no','POS', r => { txnRow.receipt_no = r },
     () => sb.from('pos_transactions').insert(txnRow).select('id').single())
-  if(error) { showToast('Error: '+error.message, 'error'); return }
+  if(error) { showToast(_errMsg(error), 'error'); return }
 
   const itemsPayload = _posCart.map(c => ({ tenant_id: APP.tenant.id, txn_id: trans.id, product_id: c.product_id, name: c.name, qty: c.qty, unit_price: c.unit_price, line_total: c.qty*Number(c.unit_price||0) }))
   const {error: itemsErr} = await sb.from('pos_transaction_items').insert(itemsPayload)
@@ -41124,18 +41205,18 @@ if('serviceWorker' in navigator){
 <script src="./payslip-print-boot.js?v=3"></script>
 <script src="./sd-print-batch.js?v=4"></script>
 <script src="./employee-nickname.js?v=4"></script>
-<script src="./sales-commission-edit.js?v=1"></script>
-<script src="./sales-achievements-edit.js?v=1"></script>
+<script src="./sales-commission-edit.js?v=2"></script>
+<script src="./sales-achievements-edit.js?v=2"></script>
 <script src="./dashboard-ai-layout.js?v=4"></script>
 <script src="./pv-bank-account.js?v=2"></script>
 <script src="./print-hide-fabs.js?v=1"></script>
 <script src="./settings-roles-ui.js?v=2"></script>
 <script src="./role-permissions-sync.js?v=10"></script>
-<script src="./booking.js?v=5"></script>
-<script src="./sales-academy.js?v=21"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=21&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
+<script src="./booking.js?v=6"></script>
+<script src="./sales-academy.js?v=22"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=21&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
 <script src="./booking-shortcut.js?v=1"></script>
 <script src="./shifts.js?v=6"></script>
-<script src="./booking-token-fix.js?v=5"></script>
+<script src="./booking-token-fix.js?v=6"></script>
 <script src="./booking-pub-css.js?v=2"></script>
 <script src="./booking-pub-i18n.js?v=1"></script>
 <script src="./booking-public-contrast.js?v=2"></script>
@@ -41143,12 +41224,12 @@ if('serviceWorker' in navigator){
 <script src="./pv-preview-scroll.js?v=4"></script>
 <script src="./pdoc-preview-light.js?v=1"></script>
 <script src="./pv-sig-boxes.js?v=1"></script>
-<script src="./projects.js?v=17"></script>
+<script src="./projects.js?v=18"></script>
 <script src="./pj-wa-css.js?v=2"></script>
 <script src="./pj-wa-core.js?v=2"></script>
 <script src="./pj-wa-pick.js?v=1"></script>
 <script src="./pj-wa-sheet.js?v=2"></script>
-<script src="./pj-wa-activity.js?v=11"></script>
+<script src="./pj-wa-activity.js?v=12"></script>
 <script src="./pj-wa-daily.js?v=1"></script>
 <script src="./pj-wa-board.js?v=1"></script>
 <script src="./pj-sr-convert.js?v=6"></script>
@@ -41187,8 +41268,8 @@ if('serviceWorker' in navigator){
 <script src="./sales-plan-setup.js?v=1"></script>
 <script src="./sales-plan-setup-save.js?v=1"></script>
 <script src="./sales-plan-targets.js?v=2"></script>
-<script src="./sales-plan-targets-save.js?v=2"></script>
-<script src="./sales-plan-detail.js?v=2"></script>
+<script src="./sales-plan-targets-save.js?v=3"></script>
+<script src="./sales-plan-detail.js?v=3"></script>
 <script src="./sales-plan-tpl.js?v=1"></script>
 <script src="./sales-plan-css.js?v=1"></script>
 <script src="./sales-plan-css2.js?v=2"></script>
@@ -41196,28 +41277,28 @@ if('serviceWorker' in navigator){
 <script src="./sales-plan-data.js?v=3"></script>
 <script src="./sales-plan-overview.js?v=1"></script>
 <script src="./sales-plan-weekly.js?v=1"></script>
-<script src="./sales-plan-weekly-save.js?v=1"></script>
+<script src="./sales-plan-weekly-save.js?v=2"></script>
 <script src="./sales-plan-miles.js?v=1"></script>
-<script src="./sales-plan-miles-save.js?v=1"></script>
+<script src="./sales-plan-miles-save.js?v=2"></script>
 <script src="./sales-plan-css3.js?v=1"></script>
 <script src="./sales-plan-stock.js?v=3"></script>
-<script src="./sales-plan-batch-form.js?v=2"></script>
+<script src="./sales-plan-batch-form.js?v=3"></script>
 <script src="./sales-plan-fin.js?v=1"></script>
-<script src="./sales-plan-repay.js?v=1"></script>
+<script src="./sales-plan-repay.js?v=2"></script>
 <script src="./sales-plan-css4.js?v=1"></script>
 <script src="./sales-plan-alerts.js?v=1"></script>
 <script src="./sales-plan-report.js?v=2"></script>
 <script src="./sales-plan-import-map.js?v=1"></script>
 <script src="./sales-plan-import.js?v=1"></script>
 <script src="./sales-plan-css5.js?v=2"></script>
-<script src="./booking-state.js?v=4"></script>
+<script src="./booking-state.js?v=5"></script>
 <script src="./booking-settings-ui.js?v=4"></script>
 <script src="./booking-realtime.js?v=6"></script>
 <script src="./booking-card-ui.js?v=5"></script>
 <script src="./crm-scan.js?v=1"></script>
-<script src="./customer-public-form.js?v=1"></script>
+<script src="./customer-public-form.js?v=2"></script>
 <script src="./prog-lsp-i18n.js?v=1"></script>
-<script src="./prog-lsp.js?v=2"></script>
+<script src="./prog-lsp.js?v=3"></script>
 <script src="./employee-probation.js?v=5"></script>
 <script src="./role-config-guard.js?v=1"></script>
 <script src="./probation-dash.js?v=3"></script>
@@ -41239,7 +41320,7 @@ if('serviceWorker' in navigator){
 <script src="./doc-wrap.js?v=1"></script>
 <script src="./doc-oauth-lock.js?v=2"></script>
 <script src="./docs-token-hook.js?v=1"></script>
-<script src="./docs-seed.js?v=7"></script>
+<script src="./docs-seed.js?v=8"></script>
 <script src="./docs-ssm-legal.js?v=1"></script>
 <script src="./docs-route-owner.js?v=2"></script>
 <script src="./docs-drive-persist.js?v=4"></script>
@@ -41256,7 +41337,7 @@ if('serviceWorker' in navigator){
 <script src="./admin-clients-dates.js?v=2"></script>
 <script src="./staff-hr-access.js?v=1"></script>
 <script src="./acc-full-tabs.js?v=1"></script>
-<script src="./admin-announce-edit.js?v=1"></script>
+<script src="./admin-announce-edit.js?v=2"></script>
 <script src="./dash-insight-nickname.js?v=2"></script>
 <script src="./support-tenant.js?v=3"></script>
 <script src="./plan-code-fix.js?v=1"></script>
@@ -41288,24 +41369,24 @@ if('serviceWorker' in navigator){
 <script src="./ot-payroll-resync.js?v=1"></script>
 <script src="./ot-payroll-resync.js?v=3"></script>
 <script src="./sd-mobile-cards.js?v=3"></script>
-<script src="./sd-tools.js?v=5"></script>
-<script src="./sd-signatures.js?v=2"></script>
+<script src="./sd-tools.js?v=6"></script>
+<script src="./sd-signatures.js?v=3"></script>
 <script src="./sd-mobile-view.js?v=3"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
 <script src="./payslip-cards.js?v=3"></script>
-<script src="./pv-core.js?v=3"></script>
-<script src="./pv-cards.js?v=4"></script>
-<script src="./pv-single.js?v=4"></script>
-<script src="./pv-signatures.js?v=5"></script>
+<script src="./pv-core.js?v=4"></script>
+<script src="./pv-cards.js?v=5"></script>
+<script src="./pv-single.js?v=5"></script>
+<script src="./pv-signatures.js?v=6"></script>
 <script src="./pv-bulk-share.js?v=4"></script>
-<script src="./pv-tools.js?v=1"></script>
+<script src="./pv-tools.js?v=2"></script>
 <script src="./pv-print.js?v=6"></script>
 <script src="./booking-free-confirm.js?v=2"></script>
 <script src="./settings-form-fit.js?v=4"></script>
 <script src="./keep-page-scroll.js?v=1"></script>
 <script src="./reco-scan-tally.js?v=3"></script>
 <script src="./reco-delete-confirm.js?v=1"></script>
-<script src="./reco-tools.js?v=1"></script>
+<script src="./reco-tools.js?v=2"></script>
 <script src="./onboarding-core.js?v=1"></script>
 <script src="./onboarding-css.js?v=1"></script>
 <script src="./onboarding-data.js?v=1"></script>
@@ -41339,7 +41420,7 @@ if('serviceWorker' in navigator){
 <script src="./sd-pub-base.js?v=1"></script>
 <script src="./sd-pub-form.js?v=2"></script>
 <script src="./sd-pub-view.js?v=1"></script>
-<script src="./sd-pub-owner.js?v=2"></script>
+<script src="./sd-pub-owner.js?v=3"></script>
 <script src="./sd-pub-approve.js?v=4"></script>
 <script src="./sd-wa-core.js?v=4"></script>
 <script src="./sd-wa-msg.js?v=2"></script>
@@ -41378,7 +41459,7 @@ if('serviceWorker' in navigator){
 <script src="./lc-core.js?v=1"></script>
 <script src="./lc-lesson.js?v=1"></script>
 <script src="./lc-help.js?v=1"></script>
-<script src="./pa-core.js?v=7"></script>
+<script src="./pa-core.js?v=8"></script>
 <script src="./pa-guard.js?v=1"></script>
 <script src="./pa-misc.js?v=1"></script>
 <script src="./wa-doc-i18n.js?v=3"></script>
@@ -41397,7 +41478,7 @@ if('serviceWorker' in navigator){
 <script src="./bo-dash.js?v=2"></script>
 <script src="./bo-sum.js?v=1"></script>
 <script src="./bo-tenant.js?v=1"></script>
-<script src="./bo-notes.js?v=1"></script>
+<script src="./bo-notes.js?v=2"></script>
 <script src="./bo-follow.js?v=1"></script>
 <script src="./bo-cust.js?v=1"></script>
 <script src="./bo-weekly.js?v=1"></script>
@@ -41429,7 +41510,7 @@ if('serviceWorker' in navigator){
 <script src="./booking-inbox-i18n.js?v=5"></script>
 <script src="./booking-inbox-css.js?v=4"></script>
 <script src="./booking-inbox.js?v=4"></script>
-<script src="./booking-inbox2.js?v=4"></script>
+<script src="./booking-inbox2.js?v=5"></script>
 <script src="./booking-notif-set.js?v=1"></script>
 <script src="./ffm-core.js?v=10"></script>
 <script src="./ffm-hub.js?v=18"></script>
@@ -41449,9 +41530,9 @@ if('serviceWorker' in navigator){
 <script src="./dk-acct.js?v=2"></script>
 <script src="./dk-ffm.js?v=1"></script>
 <script src="./report-share.js?v=1"></script>
-<script src="./hr-profile.js?v=1"></script>
-<script src="./hr-import.js?v=1"></script>
-<script src="./svc-commission.js?v=8"></script>
-<script src="./svc-comm-pv.js?v=1"></script>
+<script src="./hr-profile.js?v=2"></script>
+<script src="./hr-import.js?v=2"></script>
+<script src="./svc-commission.js?v=9"></script>
+<script src="./svc-comm-pv.js?v=2"></script>
 </body>
 </html>

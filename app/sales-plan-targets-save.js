@@ -122,7 +122,7 @@
     var E = st.edit; if (!E || st.busy || !SP.isAdmin()) return;
     var bad = check(E); if (bad) { SP.toast(bad, 'error'); return; }
     if (activate && SP.sumOf(E.periods, 'gmv_target') <= 0 && SP.sumOf(E.weeks, 'gmv_target') <= 0 &&
-      !window.confirm(t('All GMV targets are zero. Activate anyway?', 'Semua sasaran GMV sifar. Aktifkan juga?'))) return;
+      !(await _confirmSheet(t('All GMV targets are zero. Activate anyway?', 'Semua sasaran GMV sifar. Aktifkan juga?')))) return;
     var tid = SP.tid(), pid = st.plan.id, now = new Date().toISOString();
     SP.setBusy(true);
     try {

@@ -75,7 +75,7 @@
   }
   async function delBadge(id) {
     var isBm = APP.language === 'bm';
-    if (!confirm(isBm ? 'Padam lencana ini?' : 'Delete this badge?')) return;
+    if (!(await _confirmSheet(isBm ? 'Padam lencana ini?' : 'Delete this badge?'))) return;
     var { error } = await sb.from('sales_achievements').update({
       deleted_at: new Date().toISOString()
     }).eq('id', id).eq('tenant_id', APP.tenant.id);

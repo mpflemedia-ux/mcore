@@ -224,7 +224,7 @@
         if (dup) msg.push(L(dup + ' of ' + all.length + ' line(s) were already imported before and will be skipped or not posted twice.',
           dup + ' daripada ' + all.length + ' baris sudah pernah diimport dan akan dilangkau atau tidak diposkan dua kali.'));
         msg.push(L('Import anyway?', 'Teruskan import?'));
-        if (!confirm(msg.join('\n\n'))) return;
+        if (!(await _confirmSheet(msg.join('\n\n')))) return;
       }
       var before = (_recoTxns || []).length;
       var r = await orig.apply(self, args);

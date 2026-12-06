@@ -264,8 +264,8 @@
     var b = batch();
     if (!b || b.status !== 'approved') return;
     if (!canHR()) { toast(L('Only HR managers can unlock.', 'Hanya pengurus HR boleh buka kunci.'), 'error'); return; }
-    if (!window.confirm(L('Unlock this approved salary disbursement for editing? It goes back to Draft, all 4 signatures are voided and it must be signed again.',
-      'Buka kunci penyaluran gaji yang telah diluluskan untuk diedit? Status kembali ke Draf, kesemua 4 tandatangan dibatalkan dan perlu ditandatangan semula.'))) return;
+    if (!(await _confirmSheet(L('Unlock this approved salary disbursement for editing? It goes back to Draft, all 4 signatures are voided and it must be signed again.',
+      'Buka kunci penyaluran gaji yang telah diluluskan untuk diedit? Status kembali ke Draf, kesemua 4 tandatangan dibatalkan dan perlu ditandatangan semula.')))) return;
     var now = new Date().toISOString(), res;
     try {
       res = await sb.from('salary_disbursement_batches').update({ status: 'draft', reviewed_by: uid(), reviewed_at: now })
@@ -349,8 +349,8 @@
         toast(L('Nothing to copy — no empty allowance/deduction slots match ' + lbl + '.', 'Tiada untuk disalin — tiada slot elaun/potongan kosong yang sepadan dengan ' + lbl + '.'), 'warning');
         return;
       }
-      if (!window.confirm(L('Copy ' + plan.length + ' allowance/deduction item(s) from ' + lbl + ' into ' + rowsHit.length + ' employee(s)? Only empty slots are filled; statutory, advance and basic are not touched.',
-        'Salin ' + plan.length + ' item elaun/potongan dari ' + lbl + ' ke ' + rowsHit.length + ' pekerja? Hanya slot kosong diisi; caruman, panjar dan gaji pokok tidak disentuh.'))) return;
+      if (!(await _confirmSheet(L('Copy ' + plan.length + ' allowance/deduction item(s) from ' + lbl + ' into ' + rowsHit.length + ' employee(s)? Only empty slots are filled; statutory, advance and basic are not touched.',
+        'Salin ' + plan.length + ' item elaun/potongan dari ' + lbl + ' ke ' + rowsHit.length + ' pekerja? Hanya slot kosong diisi; caruman, panjar dan gaji pokok tidak disentuh.')))) return;
       plan.forEach(function (x) {
         if (x.typeEl && x.type) {
           var has = Array.prototype.some.call(x.typeEl.options || [], function (o) { return o.value === x.type; });
@@ -429,8 +429,8 @@
         });
       });
       if (!plan.length) { toast(L('Statutory already matches the calculation.', 'Caruman sudah sama dengan kiraan.'), 'success'); return; }
-      if (manual > 0 && !window.confirm(L(manual + ' statutory value(s) were edited manually. Overwrite them with recalculated amounts?',
-        manual + ' nilai caruman telah diubah secara manual. Tulis ganti dengan nilai kiraan semula?'))) return;
+      if (manual > 0 && !(await _confirmSheet(L(manual + ' statutory value(s) were edited manually. Overwrite them with recalculated amounts?',
+        manual + ' nilai caruman telah diubah secara manual. Tulis ganti dengan nilai kiraan semula?')))) return;
       var rowsHit = [];
       plan.forEach(function (x) {
         x.el.value = x.v.toFixed(2);

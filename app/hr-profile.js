@@ -294,7 +294,7 @@
           var msg = L('Data health check: ' + bad.length + ' selected employee(s) are missing IC / EPF no. / bank account:\n\n', 'Semakan kesihatan data: ' + bad.length + ' pekerja dipilih kurang IC / No. KWSP / akaun bank:\n\n') +
             bad.slice(0, 12).map(function (r) { return '• ' + (r.name || '-') + ' — ' + r.miss.map(missLabel).join(', '); }).join('\n') + (bad.length > 12 ? '\n…' : '') +
             L('\n\nRun payroll anyway?', '\n\nTeruskan jalankan payroll?');
-          if (!window.confirm(msg)) return;
+          if (!(await _confirmSheet(msg))) return;
         }
       } catch (e) { console.warn('[hr-profile] health', e); }
       return o.apply(this, arguments);

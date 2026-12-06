@@ -85,7 +85,7 @@
     refresh();
   }
   async function deleteTag(name) {
-    if (!window.confirm(t('Delete this tag?', 'Padam tag ini?'))) return;
+    if (!(await _confirmSheet(t('Delete this tag?', 'Padam tag ini?')))) return;
     var gone = await sb.from('project_tags').update({ deleted_at: new Date().toISOString() }).eq('tenant_id', tid()).eq('name', name);
     var tasks = await sb.from('project_tasks').update({ tag: null }).eq('tenant_id', tid()).eq('tag', name);
     if ((gone.error || tasks.error)) { showToast((gone.error || tasks.error).message, 'error'); return; }
@@ -469,9 +469,9 @@
     var tagsBtn = document.getElementById('pj-tags');
     if (tagsBtn) tagsBtn.onclick = function () { state.tagPanel = !state.tagPanel; paint(); };
     var addTag = document.getElementById('pj-tag-add');
-    if (addTag) addTag.onclick = function () { saveTag(window.prompt(t('Tag name', 'Nama tag'))); };
+    if (addTag) addTag.onclick = async function () { saveTag((await _promptSheet(t('Tag name', 'Nama tag')))); };
     main.querySelectorAll('[data-tag-edit]').forEach(function (btn) {
-      btn.onclick = function () { saveTag(window.prompt(t('New name', 'Nama baharu'), btn.getAttribute('data-tag-edit')), btn.getAttribute('data-tag-edit')); };
+      btn.onclick = async function () { saveTag((await _promptSheet(t('New name', 'Nama baharu'), btn.getAttribute('data-tag-edit'))), btn.getAttribute('data-tag-edit')); };
     });
     main.querySelectorAll('[data-tag-del]').forEach(function (btn) {
       btn.onclick = function () { deleteTag(btn.getAttribute('data-tag-del')); };
@@ -606,7 +606,7 @@
   async function deleteProject(id) {
     var proj = state.projects.find(function (p) { return String(p.id) === String(id); });
     if (!proj) return;
-    if (!window.confirm(t('Delete this project?', 'Padam projek ini?'))) return;
+    if (!(await _confirmSheet(t('Delete this project?', 'Padam projek ini?')))) return;
     var gone = await sb.from('projects').update({ deleted_at: new Date().toISOString() }).eq('id', id).eq('tenant_id', tid());
     if (gone.error) { showToast(gone.error.message, 'error'); return; }
     if (String(state.projectId) === String(id)) state.projectId = '';
@@ -621,14 +621,14 @@
       window._pjaAddPid = '';
       if (!pid) {
         if (!state.projects.length) { showToast(t('Create a project first', 'Buat projek dulu'), 'error'); return; }
-        var pick = window.prompt(t('Project name (exact)', 'Nama projek (tepat)'));
+        var pick = await _promptSheet(t('Project name (exact)', 'Nama projek (tepat)'));
         if (!pick) return;
         var hit = state.projects.find(function (p) { return String(p.name).toLowerCase() === String(pick).trim().toLowerCase(); });
         if (!hit) { showToast(t('Project not found', 'Projek tidak dijumpai'), 'error'); return; }
         pid = hit.id;
       }
     }
-    var title = window.prompt(t('Task title', 'Tajuk task'));
+    var title = await _promptSheet(t('Task title', 'Tajuk task'));
     if (!title) return;
     var ins = await sb.from('project_tasks').insert({ tenant_id: tid(), project_id: pid, title: title.trim(), column_key: col || 'backlog', tag: 'Planning', start_date: todayISO(), progress: 0, sort_order: state.tasks.length + 1 }).select('id');
     if (ins.error) { showToast(ins.error.message, 'error'); return; }
@@ -717,7 +717,7 @@
   }
   async function deleteFile(name) {
     if (!name || !state.projectId) return;
-    if (!window.confirm(t('Delete this file?', 'Padam fail ini?'))) return;
+    if (!(await _confirmSheet(t('Delete this file?', 'Padam fail ini?')))) return;
     var path = fileFolder() + '/' + name;
     var gone = await sb.storage.from('company-assets').remove([path]);
     if (gone.error) { showToast(gone.error.message, 'error'); return; }
@@ -730,7 +730,7 @@
   }
   async function renameFile(name) {
     if (!name || !state.projectId) return;
-    var next = window.prompt(t('New file name', 'Nama fail baru'), name);
+    var next = await _promptSheet(t('New file name', 'Nama fail baru'), name);
     if (!next || next === name) return;
     var clean = String(next).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120);
     var oldExt = (String(name).match(/\.[A-Za-z0-9]+$/) || [''])[0];

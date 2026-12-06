@@ -93,8 +93,8 @@
     var b = find(btn); if (!b || !SP.isAdmin() || st.busy) return;
     var c = SP.ctx(), k = SP.batchCalc(c, b);
     if (k.drawn || k.repays.length) { SP.toast(t('Funding was drawn for this batch — it cannot be deleted.', 'Pembiayaan telah dikeluarkan untuk batch ini — tidak boleh dipadam.'), 'error'); return; }
-    if (st.miles.some(function (m) { return SP.same(m.link_batch_id, b.id); }) && !window.confirm(t('A milestone is linked to this batch. Delete anyway?', 'Ada milestone dipaut ke batch ini. Padam juga?'))) return;
-    if (!window.confirm(t('Delete ' + SP.batchName(b) + '?', 'Padam ' + SP.batchName(b) + '?'))) return;
+    if (st.miles.some(function (m) { return SP.same(m.link_batch_id, b.id); }) && !(await _confirmSheet(t('A milestone is linked to this batch. Delete anyway?', 'Ada milestone dipaut ke batch ini. Padam juga?')))) return;
+    if (!(await _confirmSheet(t('Delete ' + SP.batchName(b) + '?', 'Padam ' + SP.batchName(b) + '?')))) return;
     st.busy = true;
     try {
       var res = await sb.from('sales_plan_batches').update({ deleted_at: new Date().toISOString() }).eq('id', b.id).eq('tenant_id', SP.tid()).eq('plan_id', st.plan.id);

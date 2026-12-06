@@ -26,7 +26,7 @@
     var tok = await token();
     if (!tok) { showToast(bm() ? 'Tidak boleh buat link tempahan' : 'Cannot create booking link — check tenants.booking_public_token', 'error'); return; }
     try { await navigator.clipboard.writeText(url(tok)); showToast(bm() ? 'Link disalin' : 'Link copied', 'success'); }
-    catch (e) { prompt('Public booking link', url(tok)); }
+    catch (e) { await _promptSheet('Public booking link', url(tok)); }
   }
   async function shareWa() {
     var tok = await token();

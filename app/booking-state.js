@@ -100,7 +100,7 @@
   async function deleteBooking(id) {
     var b = await loadBooking(id);
     var terminal = b && (b.status === 'expired' || b.status === 'cancelled');
-    var ok = confirm(terminal
+    var ok = await _confirmSheet(terminal
       ? (APP.language === 'bm' ? 'Padam tempahan ini dari senarai?' : 'Remove this booking from the list?')
       : (APP.language === 'bm' ? 'Padam / batal tempahan ini?' : 'Delete / cancel this booking?'));
     if (!ok) return;

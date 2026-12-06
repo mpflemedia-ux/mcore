@@ -91,8 +91,8 @@
   A.status = async function (b) {
     if (st.busy) return;
     var p = st.plan, to = b.getAttribute('data-to');
-    if (to === 'archived' && !window.confirm(t('Archive "' + p.name + '"? It will be hidden from the plan list (filter Archived to see it).', 'Arkibkan "' + p.name + '"? Ia akan disembunyikan daripada senarai (tapis Arkib untuk lihat).'))) return;
-    if (to === 'active' && p.status === 'draft' && !st.weeks.length && !window.confirm(t('This plan has no weeks yet. Activate anyway?', 'Pelan ini belum ada minggu. Aktifkan juga?'))) return;
+    if (to === 'archived' && !(await _confirmSheet(t('Archive "' + p.name + '"? It will be hidden from the plan list (filter Archived to see it).', 'Arkibkan "' + p.name + '"? Ia akan disembunyikan daripada senarai (tapis Arkib untuk lihat).')))) return;
+    if (to === 'active' && p.status === 'draft' && !st.weeks.length && !(await _confirmSheet(t('This plan has no weeks yet. Activate anyway?', 'Pelan ini belum ada minggu. Aktifkan juga?')))) return;
     if (!SP.leaveOk()) return;
     SP.setBusy(true);
     try {
