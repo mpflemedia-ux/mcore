@@ -4,7 +4,8 @@
 -- Safe to re-run: every step checks "if not exists" before creating anything.
 --
 -- Creates:
---   - 2 login accounts (owner + staff), password for both: mcore123
+--   - 2 login accounts (owner + staff). Password is set via .github/workflows/rotate-demo-passwords.yml
+--     from repo secrets — never commit it (this file only sets a random, unknown password)
 --       owner: demo.owner@mpflemedia.my
 --       staff: demo.staff@mpflemedia.my
 --   - Tenant "Maju Trading Sdn Bhd", code DEMO, plan=pro (unlocks all modules)
@@ -18,7 +19,7 @@
 -- NOT seen this pattern used anywhere else in this repo, so it is not
 -- verified against your specific Supabase project version. If login fails
 -- after running this, the fallback is simple: create the 2 users manually via
--- Supabase Dashboard -> Authentication -> Add User (same emails/password),
+-- Supabase Dashboard -> Authentication -> Add User (same emails; password from the rotate-demo-passwords workflow),
 -- then just re-run this whole script again — the "if not exists" guards will
 -- skip user creation and continue correctly with the tenant/onboarding steps.
 -- ============================================================================
@@ -31,13 +32,14 @@ declare
 begin
   if not exists (select 1 from auth.users where email = 'demo.owner@mpflemedia.my') then
     v_owner_id := gen_random_uuid();
+  -- Password is set via .github/workflows/rotate-demo-passwords.yml from repo secrets — never commit it.
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password,
       email_confirmed_at, created_at, updated_at,
       raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token
     ) values (
       '00000000-0000-0000-0000-000000000000', v_owner_id, 'authenticated', 'authenticated',
-      'demo.owner@mpflemedia.my', crypt('mcore123', gen_salt('bf')),
+      'demo.owner@mpflemedia.my', crypt(gen_random_uuid()::text, gen_salt('bf')),
       now(), now(), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, '', ''
     );
     insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
@@ -51,13 +53,14 @@ begin
 
   if not exists (select 1 from auth.users where email = 'demo.staff@mpflemedia.my') then
     v_staff_id := gen_random_uuid();
+  -- Password is set via .github/workflows/rotate-demo-passwords.yml from repo secrets — never commit it.
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password,
       email_confirmed_at, created_at, updated_at,
       raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token
     ) values (
       '00000000-0000-0000-0000-000000000000', v_staff_id, 'authenticated', 'authenticated',
-      'demo.staff@mpflemedia.my', crypt('mcore123', gen_salt('bf')),
+      'demo.staff@mpflemedia.my', crypt(gen_random_uuid()::text, gen_salt('bf')),
       now(), now(), now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, '', ''
     );
     insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)

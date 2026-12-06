@@ -20,8 +20,8 @@
 --
 -- AFTER running this: go to Supabase Dashboard -> Authentication -> Users ->
 -- "Add User" and create BOTH accounts fresh there (NOT via SQL this time):
---   demo.owner@mpflemedia.my / password: mcore123 / tick "Auto Confirm User"
---   demo.staff@mpflemedia.my / password: mcore123 / tick "Auto Confirm User"
+--   demo.owner@mpflemedia.my / password: set via rotate-demo-passwords.yml (repo secret) — never commit it / tick "Auto Confirm User"
+--   demo.staff@mpflemedia.my / password: set via rotate-demo-passwords.yml (repo secret) — never commit it / tick "Auto Confirm User"
 -- Then copy both new User UIDs and send them back - a follow-up SQL file will
 -- re-link user_profiles + the Planner entries to the new UIDs, and you'll
 -- re-run demo_tenant_05_reseed_all.sql to repopulate everything.
