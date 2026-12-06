@@ -565,9 +565,9 @@
       }).then(function (n) { if (loud) toast(n ? L('Staff notified', 'Staf dimaklumkan') : L('Already notified just now', 'Baru sahaja dimaklumkan'), n ? 'success' : 'info'); return n || 0; });
     }).catch(function () { return 0; });
   }
-  function notifyAll(ids) {
+  async function notifyAll(ids) {
     var r0 = REC[ids[0]];
-    if (!confirm(L('Send "Payslip ' + mon(r0, 'en') + ' ready" to ' + ids.length + ' staff? Amounts are not included.', 'Hantar "Slip gaji ' + mon(r0, 'bm') + ' sedia" kepada ' + ids.length + ' staf? Amaun tidak disertakan.'))) return;
+    if (!(await _confirmSheet(L('Send "Payslip ' + mon(r0, 'en') + ' ready" to ' + ids.length + ' staff? Amounts are not included.', 'Hantar "Slip gaji ' + mon(r0, 'bm') + ' sedia" kepada ' + ids.length + ' staf? Amaun tidak disertakan.')))) return;
     var sent = 0, miss = 0;
     ids.reduce(function (p, id) { return p.then(function () { return notifyOne(id, false).then(function (n) { if (n) sent++; else miss++; }); }); }, Promise.resolve())
       .then(function () { toast(L('Notified ' + sent + ' staff' + (miss ? ' · ' + miss + ' without login' : ''), sent + ' staf dimaklumkan' + (miss ? ' · ' + miss + ' tiada log masuk' : '')), sent ? 'success' : 'warning'); });

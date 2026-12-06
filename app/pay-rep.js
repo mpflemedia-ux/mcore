@@ -53,7 +53,7 @@
   P.befores.push(function (kind) {
     var sel = document.getElementById(kind === 'bill' ? 'bill-pay-method' : 'pay-method'), v = sel ? sel.value : '';
     if (!/bank_transfer|online_banking/.test(v) || (P.pend[kind] || []).length || (kind === 'inv' && P.claims && P.claims.cur)) return true;
-    return R.warn().then(function (on) { return !on || confirm(t('wQ')); });
+    return R.warn().then(async function (on) { return !on || (await _confirmSheet(t('wQ'))); });
   });
   function zipSheet() {
     var bg = document.createElement('div'); bg.className = 'payx-bg'; bg.id = 'payx-zip'; var m = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).slice(0, 7);

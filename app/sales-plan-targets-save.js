@@ -45,24 +45,24 @@
     mark(); rerender();
     var ins = document.querySelectorAll('.sp-root .sp-pgrid input[data-tf="label"]'); if (ins.length) ins[ins.length - 1].focus();
   };
-  A['tg-del-period'] = function (b) {
+  A['tg-del-period'] = async function (b) {
     var E = st.edit, i = +b.getAttribute('data-i'), p = E.periods[i]; if (!p) return;
-    if (!window.confirm(t('Remove period "' + p.label + '"?', 'Buang tempoh "' + p.label + '"?'))) return;
+    if (!(await _confirmSheet(t('Remove period "' + p.label + '"?', 'Buang tempoh "' + p.label + '"?')))) return;
     if (p.id) E.removedP.push(p.id);
     E.periods.splice(i, 1); mark(); rerender();
   };
-  A['tg-regen-months'] = function () {
+  A['tg-regen-months'] = async function () {
     var E = st.edit;
-    if (E.periods.some(function (p) { return p.kind !== 'custom' && p.id; }) && !window.confirm(t('Replace all month periods (and their targets) with months from the plan dates? Custom periods are kept.', 'Ganti semua tempoh bulan (dan sasarannya) dengan bulan daripada tarikh pelan? Tempoh khas dikekalkan.'))) return;
+    if (E.periods.some(function (p) { return p.kind !== 'custom' && p.id; }) && !(await _confirmSheet(t('Replace all month periods (and their targets) with months from the plan dates? Custom periods are kept.', 'Ganti semua tempoh bulan (dan sasarannya) dengan bulan daripada tarikh pelan? Tempoh khas dikekalkan.')))) return;
     var keep = [];
     E.periods.forEach(function (p) { if (p.kind === 'custom') keep.push(p); else if (p.id) E.removedP.push(p.id); });
     E.periods = SP.genMonths(d10(st.plan.start_date), d10(st.plan.end_date)).concat(keep);
     mark(); rerender();
   };
-  A['tg-regen-weeks'] = function () {
+  A['tg-regen-weeks'] = async function () {
     var E = st.edit;
     if (E.weeks.some(function (w) { return w.hasActual; })) { SP.toast(t('Weeks already have actual sales — edit week dates instead.', 'Minggu sudah ada jualan sebenar — ubah tarikh minggu sahaja.'), 'error'); return; }
-    if (E.weeks.length && !window.confirm(t('Replace all weeks (and their targets) with weeks from the plan dates?', 'Ganti semua minggu (dan sasarannya) dengan minggu daripada tarikh pelan?'))) return;
+    if (E.weeks.length && !(await _confirmSheet(t('Replace all weeks (and their targets) with weeks from the plan dates?', 'Ganti semua minggu (dan sasarannya) dengan minggu daripada tarikh pelan?')))) return;
     E.weeks.forEach(function (w) { if (w.id) E.removedW.push(w.id); });
     E.weeks = SP.genWeeks(d10(st.plan.start_date), d10(st.plan.end_date));
     mark(); rerender();

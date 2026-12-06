@@ -56,8 +56,8 @@
     m.querySelector('#sd-free').onclick = function () { this.classList.toggle('on'); };
     m.querySelector('#sd-form').onsubmit = function (e) { SD.cSave(e).then(function (ok) { if (ok) refresh(); }); };
     m.querySelector('#sd-cancel').onclick = function () { paint(); };
-    var d = m.querySelector('#sd-del'); if (d) d.onclick = function () {
-      if (!confirm(SD.L('Delete this contract? (soft delete)', 'Padam kontrak ini? (padam lembut)'))) return;
+    var d = m.querySelector('#sd-del'); if (d) d.onclick = async function () {
+      if (!(await _confirmSheet(SD.L('Delete this contract? (soft delete)', 'Padam kontrak ini? (padam lembut)')))) return;
       sb.from('service_contracts').update({ deleted_at: new Date().toISOString() }).eq('id', S.sel.id).then(function (r) { if (r.error) return SD.toast(SD.err(r.error), 'error'); S.sel = null; refresh(); });
     };
     var pk = m.querySelector('#sd-pack'); if (pk) pk.onclick = function () { SD.packModal(c.tenant_id, tName(c.tenant_id)); };

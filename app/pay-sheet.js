@@ -44,9 +44,9 @@
         P.url(a, dl).then(function (u) { if (w) { w.opener = null; w.location.href = u; } else { var x = document.createElement('a'); x.href = u; x.rel = 'noopener'; x.download = a.file_name; document.body.appendChild(x); x.click(); x.remove(); } },
           function (e) { if (w) w.close(); P.toast(t('err') + ((e && e.message) || e), 'error'); });
       }; });
-      L.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () {
+      L.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = async function () {
         var a = list[+b.dataset.r]; if (!P.lockOk(p.payment_date)) return P.toast(t('rmLock'), 'error');
-        if (!confirm(t('rmQ', { n: a.file_name }))) return;
+        if (!(await _confirmSheet(t('rmQ', { n: a.file_name })))) return;
         b.disabled = true; P.remove(a).then(function () { list.splice(list.indexOf(a), 1); draw(); P.toast(t('saved')); }, function (e) { b.disabled = false; P.toast(t('err') + ((e && e.message) || e), 'error'); });
       }; });
     }

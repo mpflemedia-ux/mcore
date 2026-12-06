@@ -265,7 +265,7 @@
       card.parentNode.insertBefore(p, card.nextSibling);
       var grid = card.firstElementChild; if (grid && grid !== sel.closest('.form-group')) grid.style.display = 'none';
       var acts = [];
-      if (!d.r.received_at) acts.push({ label: L('Copy confirm link', 'Salin pautan pengesahan'), icon: 'ti-link', onClick: function (b) { busy(b, doLink(id, bm() ? 'bm' : 'en').then(function (lk) { if (!lk) return; var done = function () { toast(L('Link copied', 'Pautan disalin')); }; if (navigator.clipboard) return navigator.clipboard.writeText(lk.url).then(done, function () { window.prompt(L('Copy this link', 'Salin pautan ini'), lk.url); }); window.prompt(L('Copy this link', 'Salin pautan ini'), lk.url); })); } });
+      if (!d.r.received_at) acts.push({ label: L('Copy confirm link', 'Salin pautan pengesahan'), icon: 'ti-link', onClick: function (b) { busy(b, doLink(id, bm() ? 'bm' : 'en').then(function (lk) { if (!lk) return; var done = function () { toast(L('Link copied', 'Pautan disalin')); }; if (navigator.clipboard) return navigator.clipboard.writeText(lk.url).then(done, function () { _promptSheet(L('Copy this link', 'Salin pautan ini'), lk.url); }); _promptSheet(L('Copy this link', 'Salin pautan ini'), lk.url); })); } });
       var res = DKD.mount(p, { doc: 'do', id: id, model: m, ref: d.r.do_no, partyLabel: L('Deliver to', 'Hantar kepada'), name: m.file + '.pdf', title: m.file, actions: acts });
       S._doEl = res && res.el;
       if (res && d.r.received_at) {

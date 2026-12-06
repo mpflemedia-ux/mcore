@@ -68,9 +68,9 @@
     });
     w.querySelectorAll('[data-pic]').forEach(function (s) { s.onchange = function () { setPic([s.dataset.pic], s.value).then(done(repaint), fail); }; });
     w.querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { SD.go('admin', { view: 'sd_desk', id: b.dataset.open }); }; });
-    w.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () {
+    w.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = async function () {
       var r = row(b.dataset.id), st = r && path(b.dataset.act, r.status); if (!st) return;
-      var note = b.dataset.act === 'rej' || b.dataset.act === 'info' ? prompt(SD.L('Note for the client:', 'Nota untuk klien:'), '') : '';
+      var note = b.dataset.act === 'rej' || b.dataset.act === 'info' ? (await _promptSheet(SD.L('Note for the client:', 'Nota untuk klien:'), '')) : '';
       if (note === null) return; b.disabled = true;
       var pre = !r.assigned_to && b.dataset.act === 'acc' ? setPic([r.id], SD.uid()) : Promise.resolve();
       pre.then(function () { return st.reduce(function (p, to, i) { return p.then(function (cur) { return SD.setStatus(cur, to, i === st.length - 1 ? note || null : null); }); }, Promise.resolve(r)); }).then(done(repaint), function (e) { b.disabled = false; fail(e); });

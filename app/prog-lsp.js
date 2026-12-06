@@ -26,8 +26,8 @@
   function payLink(tok) { return location.origin + '/app/?public_inv=' + encodeURIComponent(tok) + langQs(); }
   function regLink(tok) { return location.origin + '/app/?prog_reg=' + encodeURIComponent(tok) + langQs(); }
   function copy(text) {
-    try { navigator.clipboard.writeText(text).then(function () { toast(T('copied')); }, function () { window.prompt('', text); }); }
-    catch (e) { window.prompt('', text); }
+    try { navigator.clipboard.writeText(text).then(function () { toast(T('copied')); }, function () { _promptSheet('', text); }); }
+    catch (e) { _promptSheet('', text); }
   }
   function badge(cls, text) { return '<span class="badge ' + cls + '">' + esc(text) + '</span>'; }
   var ST_CLS = { draft: 'badge-gray', held: 'badge-yellow', verifying: 'badge-blue', hrd_pending: 'badge-yellow', confirmed: 'badge-green', paid_full: 'badge-green', expired: 'badge-red', cancelled: 'badge-gray' };

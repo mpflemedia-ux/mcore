@@ -65,7 +65,7 @@
     return sb.from('project_task_assignees').select('task_id,employee_id').eq('tenant_id', tid).in('employee_id', pick).is('deleted_at', null).neq('task_id', k.id).limit(500).then(function (a) {
       var rows = (a.data || []).filter(function (x) { return !M.same(x.task_id, k.id); }), ids = []; rows.forEach(function (x) { if (ids.indexOf(x.task_id) < 0) ids.push(x.task_id); });
       if (!ids.length) return true;
-      return sb.from('project_tasks').select('id,title,column_key,start_date,start_time,due_date,due_time,est_hours').eq('tenant_id', tid).in('id', ids).is('deleted_at', null).neq('column_key', 'done').then(function (r) {
+      return sb.from('project_tasks').select('id,title,column_key,start_date,start_time,due_date,due_time,est_hours').eq('tenant_id', tid).in('id', ids).is('deleted_at', null).neq('column_key', 'done').then(async function (r) {
         var hit = [];
         (r.data || []).forEach(function (t) {
           if (t.column_key === 'done') return; var o = win(t.start_date, t.start_time, t.due_date, t.due_time, Number(t.est_hours) || 0);
@@ -73,7 +73,7 @@
           rows.filter(function (x) { return M.same(x.task_id, t.id); }).forEach(function (x) { hit.push('• ' + nm(st, x.employee_id) + ': ' + t.title + ' (' + fm(o[0]) + ' – ' + fm(o[1]) + ')'); });
         });
         if (!hit.length) return true;
-        return window.confirm(M.L('Schedule clash: these assignees already have open tasks at this time:\n', 'Jadual bertindih: assignee ini sudah ada task aktif pada masa yang sama:\n') + hit.slice(0, 8).join('\n') + M.L('\n\nSave anyway?', '\n\nSimpan juga?'));
+        return await _confirmSheet(M.L('Schedule clash: these assignees already have open tasks at this time:\n', 'Jadual bertindih: assignee ini sudah ada task aktif pada masa yang sama:\n') + hit.slice(0, 8).join('\n') + M.L('\n\nSave anyway?', '\n\nSimpan juga?'));
       });
     });
   });

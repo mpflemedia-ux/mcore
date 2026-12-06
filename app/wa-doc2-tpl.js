@@ -56,8 +56,8 @@
     }; });
     r.querySelector('[data-a=close]').onclick = close;
     r.querySelector('[data-a=save]').onclick = save;
-    r.querySelector('[data-a=reset]').onclick = function () {
-      if (!cur.row || !confirm(t('resetAsk'))) return;
+    r.querySelector('[data-a=reset]').onclick = async function () {
+      if (!cur.row || !(await _confirmSheet(t('resetAsk')))) return;
       sb.from('wa_templates').update({ deleted_at: new Date().toISOString() }).eq('id', cur.row.id).eq('tenant_id', W.tid()).then(function (q) {
         if (q.error) throw q.error; return X.loadTpl(); }).then(function () { W.toast(t('resetOk')); load(); paint(); }, err);
     };

@@ -109,8 +109,8 @@
         };
       });
       var rs = el.querySelector('[data-a=reset]');
-      if (rs) rs.onclick = function () {
-        var why = prompt(L('Reset all signatures on this document? Reason:', 'Set semula semua tandatangan dokumen ini? Sebab:'));
+      if (rs) rs.onclick = async function () {
+        var why = await _promptSheet(L('Reset all signatures on this document? Reason:', 'Set semula semua tandatangan dokumen ini? Sebab:'));
         if (why == null) return;
         rpc('dk_sign_reset', { p_type: doc, p_id: id, p_reason: why || null }).then(function () { toast(L('Signatures reset', 'Tandatangan diset semula')); return state(doc, id).then(paint); }, function (e) { toast(errMsg(e), 'error'); });
       };

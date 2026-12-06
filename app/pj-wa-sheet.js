@@ -55,11 +55,11 @@
     var q = sh.querySelector('#pjw-q'); if (q) q.oninput = function () { S.q = q.value; var p = q.selectionStart; paint(); var n = document.getElementById('pjw-q'); if (n) { n.focus(); try { n.setSelectionRange(p, p); } catch (e) {} } };
     on('#pjw-ed', function () { var ta = document.getElementById('pjw-ta'); if (S.edit && ta) S.text = ta.value.slice(0, 6000); else S.text = text(); S.edit = !S.edit; paint(); });
     on('#pjw-cp', function () { var ta = document.getElementById('pjw-ta'); var v = ta ? ta.value : text(); try { navigator.clipboard.writeText(v); W.toast(W.L('Copied', 'Disalin')); } catch (e) {} });
-    on('#pjw-go', function () {
+    on('#pjw-go', async function () {
       var ta = document.getElementById('pjw-ta'); if (ta) S.text = ta.value.slice(0, 6000);
       if (S.kind !== 'other' && !S.rid) return W.toast(W.L('Choose a recipient', 'Pilih penerima'), 'error');
       var r = S.kind === 'other' ? null : cur(), ph = r ? W.phone(r.ph) : '', msg = text();
-      if (r && !ph && !confirm(W.L('This contact has no phone number. Open WhatsApp and choose the contact there?', 'Kenalan ini tiada no. telefon. Buka WhatsApp dan pilih kenalan di sana?'))) return;
+      if (r && !ph && !(await _confirmSheet(W.L('This contact has no phone number. Open WhatsApp and choose the contact there?', 'Kenalan ini tiada no. telefon. Buka WhatsApp dan pilih kenalan di sana?')))) return;
       W.open(W.waUrl(ph, msg));
       var base = { template: S.o.task ? S.tpl : S.o.tpl, lang: S.lang, recipient_kind: S.kind, recipient_id: r ? r.id : null, recipient_label: r ? String(r.n || '').slice(0, 200) : null, phone: ph || null, message: msg };
       var rows = S.o.task ? [Object.assign({ task_id: S.o.task.id, project_id: S.o.task.project_id }, base)] : S.o.tpl === 'daily' ? [base] : (S.o.tasks && S.o.tasks.length) ? S.o.tasks.map(function (t) { return Object.assign({ task_id: t.id, project_id: t.project_id }, base); }) : S.o.projectId ? [Object.assign({ project_id: S.o.projectId }, base)] : [base];

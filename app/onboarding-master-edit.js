@@ -57,20 +57,20 @@
       requirement: W.requirement, item_type: W.item_type, template_header: W.item_type === 'list' ? ((W.template_header || '').trim() || null) : null, ai_action: W.ai_action || null,
       track_expiry: !!W.track_expiry, urgent: !!W.urgent, module_page: W.module_page || null, module_params: W.module_params || {} }).eq('id', W.id).select('id').then(ok).then(function () { M.w = null; return reload(L('Draft saved', 'Draf disimpan')); }).catch(fail);
   }
-  function del() {
-    if (!window.confirm(L('Remove this item from the draft?', 'Buang item ini dari draf?'))) return;
+  async function del() {
+    if (!(await _confirmSheet(L('Remove this item from the draft?', 'Buang item ini dari draf?')))) return;
     sb.from('cob_master_items').update({ deleted_at: new Date().toISOString() }).eq('id', M.w.id).select('id').then(ok).then(function () { M.sel = null; M.w = null; return reload(L('Removed', 'Dibuang')); }).catch(fail);
   }
-  C.masterAct = function (a) {
+  C.masterAct = async function (a) {
     var d = M.d;
     if (a === 'draft') return sb.rpc('cob_new_draft', {}).then(ok).then(function () { return reload(L('Draft created', 'Draf dicipta')); }).catch(fail);
     if (a === 'publish') {
-      if (!window.confirm(L('Publish v', 'Terbitkan v') + d.v.version + '? ' + L('New tenants will use this version; existing tenants keep their copy.', 'Tenant baharu akan guna versi ini; tenant sedia ada kekal dengan salinan mereka.'))) return;
+      if (!(await _confirmSheet(L('Publish v', 'Terbitkan v') + d.v.version + '? ' + L('New tenants will use this version; existing tenants keep their copy.', 'Tenant baharu akan guna versi ini; tenant sedia ada kekal dengan salinan mereka.')))) return;
       return sb.rpc('cob_publish', { p_version: d.v.id }).then(ok).then(function () { return reload(L('Published', 'Diterbitkan')); }).catch(fail);
     }
     if (a === 'additem') {
-      var bm = window.prompt(L('Item label (BM)', 'Label item (BM)'), ''); if (!bm || !bm.trim()) return;
-      var en = window.prompt(L('Item label (EN)', 'Label item (EN)'), ''); if (!en || !en.trim()) return;
+      var bm = await _promptSheet(L('Item label (BM)', 'Label item (BM)'), ''); if (!bm || !bm.trim()) return;
+      var en = await _promptSheet(L('Item label (EN)', 'Label item (EN)'), ''); if (!en || !en.trim()) return;
       var inSec = d.items.filter(function (i) { return i.section_key === M.sec; }), n = inSec.reduce(function (m, i) { return Math.max(m, parseInt(i.code.slice(1), 10) || 0); }, 0) + 1;
       if (n > 99) return C.toast(L('Section is full', 'Seksyen penuh'), 'warning');
       return sb.from('cob_master_items').insert({ version_id: d.v.id, section_key: M.sec, code: M.sec + n, sort_order: n, label_bm: bm.trim(), label_en: en.trim(), urgent: ['B', 'C', 'E'].indexOf(M.sec) >= 0 }).select('id').single()
@@ -78,8 +78,8 @@
     }
     if (a === 'addsec') {
       var used = d.secs.map(function (s) { return s.key; }), k = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(function (c) { return used.indexOf(c) < 0; }); if (!k) return;
-      var nb = window.prompt(L('Section name (BM)', 'Nama seksyen (BM)'), ''); if (!nb || !nb.trim()) return;
-      var ne = window.prompt(L('Section name (EN)', 'Nama seksyen (EN)'), ''); if (!ne || !ne.trim()) return;
+      var nb = await _promptSheet(L('Section name (BM)', 'Nama seksyen (BM)'), ''); if (!nb || !nb.trim()) return;
+      var ne = await _promptSheet(L('Section name (EN)', 'Nama seksyen (EN)'), ''); if (!ne || !ne.trim()) return;
       return sb.from('cob_master_sections').insert({ version_id: d.v.id, key: k, name_bm: nb.trim(), name_en: ne.trim(), is_core: false, sort_order: k.charCodeAt(0) - 65 }).select('id').single()
         .then(function (r) { if (r.error) throw r.error; M.sec = k; return reload(L('Section added', 'Seksyen ditambah')); }).catch(fail);
     }

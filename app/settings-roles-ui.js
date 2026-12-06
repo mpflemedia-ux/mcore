@@ -156,15 +156,15 @@
     ));
   }
 
-  function applyTemplate(tpl) {
+  async function applyTemplate(tpl) {
     if (!tpl) return;
     if (typeof _rpEnsureStandardRoles === 'function') _rpEnsureStandardRoles();
     var state = window._rolePermsState || (window._rolePermsState = {});
     var target = roleKey(tpl.id);
-    if (!confirm(L(
+    if (!(await _confirmSheet(L(
       'Apply the ' + (bm() ? tpl.bm : tpl.en) + ' preset to the "' + labelOf(target) + '" role? Press Save afterwards to keep it.',
       'Guna preset ' + (bm() ? tpl.bm : tpl.en) + ' untuk peranan "' + labelOf(target) + '"? Tekan Simpan lepas tu untuk simpan.'
-    ))) return;
+    )))) return;
     if (!confirmSensitive(target, tpl.modules)) return;
     if (isLocked(target)) return;
     if (!state[target]) state[target] = [];
@@ -173,12 +173,12 @@
     if (typeof _rpRenderList === 'function') _rpRenderList();
   }
 
-  function duplicateRole() {
+  async function duplicateRole() {
     if (isLocked(RP.active)) {
       if (typeof showToast === 'function') showToast(L('Owner and admin cannot be duplicated.', 'Owner dan admin tak boleh disalin.'), 'error');
       return;
     }
-    var name = prompt(L('New role name', 'Nama peranan baru'), roleKey(RP.active) + '-copy');
+    var name = await _promptSheet(L('New role name', 'Nama peranan baru'), roleKey(RP.active) + '-copy');
     if (name == null) return;
     var role = roleKey(name);
     if (!role) return;
@@ -188,7 +188,7 @@
     }
     var state = window._rolePermsState || (window._rolePermsState = {});
     if (state[role]) {
-      if (!confirm(L('Role already exists. Overwrite its modules with a copy of "' + labelOf(RP.active) + '"?', 'Peranan dah ada. Tulis ganti modul dia dengan salinan "' + labelOf(RP.active) + '"?'))) return;
+      if (!(await _confirmSheet(L('Role already exists. Overwrite its modules with a copy of "' + labelOf(RP.active) + '"?', 'Peranan dah ada. Tulis ganti modul dia dengan salinan "' + labelOf(RP.active) + '"?')))) return;
     }
     state[role] = ((state[RP.active] || []).slice());
     RP.active = role;

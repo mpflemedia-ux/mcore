@@ -55,8 +55,8 @@
   }
   function pickModal(title, list, act) {
     SD.modal(title, '<div style="padding:14px">' + list.map(function (r) { return '<button class="sd-li" data-pk="' + r.id + '"><div class="grow"><b style="display:block;font-size:13px">' + SD.esc(SD.svcName(r.service_code)) + '</b><div class="cob-xs">' + SD.esc(r.ref_no) + '</div></div><i class="ti ti-x" style="color:var(--danger)"></i></button>'; }).join('') + '</div>');
-    document.querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function () {
-      var r = list.find(function (x) { return SD.same(x.id, b.dataset.pk); }); if (!r || !confirm(SD.L('Cancel ', 'Batal ') + r.ref_no + '?')) return;
+    document.querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = async function () {
+      var r = list.find(function (x) { return SD.same(x.id, b.dataset.pk); }); if (!r || !(await _confirmSheet(SD.L('Cancel ', 'Batal ') + r.ref_no + '?'))) return;
       act(r).then(function () { SD.closeModal(); SD.toast(SD.L('Cancelled ', 'Dibatalkan ') + r.ref_no, 'success'); reload(); }, function (e) { SD.toast(SD.err(e), 'error'); });
     }; });
   }

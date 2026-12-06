@@ -30,7 +30,7 @@
           var u = x && !x.error && x.data && x.data.success && x.data.data && x.data.data.payment_url;
           if (!u) throw new Error((x && x.error && x.error.message) || (x && x.data && x.data.error) || 'Payment request failed');
           location.href = u;
-        }).catch(function (e) { alert(T.payFail + (e.message || e)); b.disabled = false; b.textContent = '💳 ' + T.pay; });
+        }).catch(function (e) { _alertSheet(T.payFail + (e.message || e)); b.disabled = false; b.textContent = '💳 ' + T.pay; });
       };
       if (location.hash === '#pay') setTimeout(function () { d.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200);
     }, function () {});
@@ -57,7 +57,7 @@
         sb.from('doc_responses').insert({ tenant_id: row.tenant_id, link_id: row.id, doc_type: 'quo', doc_id: row.doc_id, token: tok, response: resp, reason: reason || null, responder_name: nm || null }).then(function (r) {
           if (r.error) throw r.error;
           d.innerHTML = '<div style="font-size:15px;font-weight:700;color:' + (resp === 'accepted' ? '#166534' : '#991b1b') + '">' + (resp === 'accepted' ? '✓ ' + T.accDone : '✕ ' + T.decDone) + esc(fmt(new Date())) + '</div>';
-        }).catch(function () { alert(T.fail); d.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); });
+        }).catch(function () { _alertSheet(T.fail); d.querySelectorAll('button').forEach(function (x) { x.disabled = false; }); });
       }; });
     }, function () {});
   }

@@ -27,7 +27,7 @@
   }
   function toast(msg, kind) {
     if (typeof showToast === 'function') showToast(msg, kind || 'success')
-    else alert(msg)
+    else _alertSheet(msg)
   }
   function publicBase() {
     return (location.origin + location.pathname).replace(/index\.html$/, '').replace(/\/?$/, '/')

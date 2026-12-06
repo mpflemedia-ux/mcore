@@ -45,13 +45,13 @@
     root.querySelectorAll('[data-rej]').forEach(function (b) { b.onclick = function () { decide(b, pend.find(function (x) { return SD.same(x.id, b.dataset.rej); }), false); }; });
     root.querySelectorAll('[data-ok]').forEach(function (b) { b.onclick = function () { decide(b, pend.find(function (x) { return SD.same(x.id, b.dataset.ok); }), true); }; });
   };
-  function decide(btn, r, ok) {
+  async function decide(btn, r, ok) {
     if (!r) return;
     var c = SD.CL && SD.CL.c;
     if (ok && !SD.usable(c)) return SD.toast(((APP.tenant && APP.tenant.name) ? APP.tenant.name + ': ' : '') + SD.L('Your contract is not active or not paid yet.', 'Kontrak anda belum aktif atau belum dibayar.'), 'error');
     if (ok && c.monthly_quota != null && SD.CL.used >= c.monthly_quota) return SD.toast(SD.L('Monthly contract quota is full.', 'Kuota kontrak bulanan sudah penuh.'), 'error');
     var note = null;
-    if (!ok) { note = prompt(SD.L('Reject this request? Reason (optional, internal):', 'Tolak permohonan ini? Sebab (pilihan, dalaman):'), ''); if (note === null) return; }
+    if (!ok) { note = await _promptSheet(SD.L('Reject this request? Reason (optional, internal):', 'Tolak permohonan ini? Sebab (pilihan, dalaman):'), ''); if (note === null) return; }
     btn.disabled = true;
     var now = new Date().toISOString(), done = function (rid) {
       return sb.from('service_public_requests').update({ status: ok ? 'approved' : 'rejected', decided_by: SD.uid(), decided_at: now, decision_note: note ? note.slice(0, 1000) : null, request_id: rid || null }).eq('id', r.id).eq('status', 'pending')
