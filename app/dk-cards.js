@@ -344,7 +344,7 @@
   function loadTl(R, el, it, force) {
     var cfg = R.cfg; if (!cfg.doc || !it.id || cfg.timeline === false) return;
     var b = el.querySelector('.dk-tl'); if (!b || (b.dataset.l && !force)) return;
-    b.dataset.l = 1; b.hidden = false; b.innerHTML = '<div style="color:var(--text-3)"><i class="ti ti-loader"></i> ' + esc(L('Loading history…', 'Memuat sejarah…')) + '</div>';
+    b.dataset.l = 1; b.hidden = false; b.innerHTML = '<div aria-busy="true" aria-label="' + esc(L('Loading history…', 'Memuat sejarah…')) + '"><span class="sk" style="width:70%;margin:4px 0 8px"></span><span class="sk" style="width:50%;margin:0 0 8px"></span><span class="sk" style="width:60%"></span></div>';
     DK.timeline(cfg.doc, it.id, cfg.table).then(function (ev) { b.innerHTML = '<div style="font-weight:700;color:var(--text);margin-bottom:4px">' + esc(L('Timeline', 'Garis masa')) + '</div>' + DK.tlHtml(ev); });
   }
 
