@@ -181,9 +181,8 @@
     // signatures
     var cells = [];
     try {
-      cells = window.PVS
-        ? await PVS.printSlots(d.kind, docId, d.doc, d.total)
-        : X.ROLES.map(function (r) { return { role: r.r, label: X.roleLabel(r.r), name: '', date: '', img: '' }; });
+      // signed roles only; nothing signed (or signatures module missing) -> no signatory block
+      cells = window.PVS ? await PVS.printSlots(d.kind, docId, d.doc, d.total) : [];
     } catch (e) {}
     if (cells.length) {
       if (y < 120) { pg = doc.addPage([W, H]); y = H - 60; }
