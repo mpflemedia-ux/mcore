@@ -57,11 +57,11 @@
   function bodyEdit(v) {
     return '<div class="pvc-grid">' +
       '<div class="form-group pvc-full"><label class="form-label" for="pvsg-payee_name">' + esc(L('Payee', 'Penerima')) + ' <span style="color:var(--text-3);font-weight:400">· ' + esc(C.payeeTypeLabel(v.payee_type)) + '</span></label>' +
-      '<div class="pvc-field"><input id="pvsg-payee_name" class="form-input" data-f="payee_name" maxlength="160" placeholder="' + esc(L('Search supplier / employee or type a name', 'Cari pembekal / pekerja atau taip nama')) + '" value="' + esc(v.payee_name || '') + '"></div></div>' +
+      '<div class="pvc-field"><input id="pvsg-payee_name" class="form-input" data-f="payee_name" maxlength="160" data-no-titlecase="1" placeholder="' + esc(L('Search supplier / employee or type a name', 'Cari pembekal / pekerja atau taip nama')) + '" value="' + esc(v.payee_name || '') + '"></div><div id="pvsg-mslot"></div></div>' +
       fld('amount', L('Amount (RM)', 'Jumlah (RM)'), v.amount || '', 'type="number" inputmode="decimal" min="0" step="0.01"') +
       fld('voucher_date', L('Date', 'Tarikh'), v.voucher_date || X.today(), 'type="date"') +
       sel('payment_method', L('Method', 'Kaedah'), C.methodOpts(v.payment_method || 'Bank Transfer')) +
-      fld('bank_name', L('Bank', 'Bank'), v.bank_name, 'maxlength="80"') +
+      fld('bank_name', L('Bank', 'Bank'), v.bank_name, 'maxlength="80" data-no-titlecase="1"') +
       fld('bank_account_no', L('Account no.', 'No. akaun'), v.bank_account_no, 'maxlength="40" inputmode="numeric"') +
       fld('phone', L('Phone', 'Telefon'), v.phone, 'maxlength="30" inputmode="tel"') +
       fld('cheque_no', L('Cheque / ref no.', 'No. cek / rujukan'), v.cheque_no, 'maxlength="40"') +
@@ -151,6 +151,7 @@
       var k = b.getAttribute('data-h'), v = S.v;
       if (k === 'back') { if (S.dirty && !(await _confirmSheet(L('Discard unsaved changes?', 'Buang perubahan belum disimpan?')))) return; return openPage('vouchers', {}); }
       if (k === 'tog') { S.open = !S.open; return draw(); }
+      if (k === 'usepayee' || k === 'usebank') return useMatch(k);
       if (k === 'save') return save(false);
       if (k === 'print' && window.PVP) return PVP.print('pv', v.id);
       if (k === 'pdf' && window.PVP) return PVP.pdf('pv', v.id, { download: true });
@@ -176,6 +177,7 @@
     if (p) C.attachPicker(p, function (x) {
       var v = S.v;
       v.payee_name = x.name; v.payee_type = x.type || 'other'; v.payee_id = x.id || null;
+      S.mb = false;
       v.supplier_id = x.type === 'supplier' ? x.id : null;
       if (!x.free) {
         if (x.bank_name) v.bank_name = x.bank_name;
@@ -185,6 +187,21 @@
       }
       setDirty(); draw(); refreshDup();
     });
+    if (p) updMatch();
+  }
+  var matchT = null;
+  function matchSoon() { clearTimeout(matchT); matchT = setTimeout(updMatch, 250); }
+  async function updMatch() {
+    var my = S; if (!my || !my.v) return; var nm = my.v.payee_name;
+    var m = await C.payeeMatch(my.v);
+    if (my !== S || S.v.payee_name !== nm) return;
+    var slot = $('pvsg-mslot'); if (slot) slot.innerHTML = C.matchChipHtml(S.v, m, 'data-h', '', !!S.mb);
+  }
+  async function useMatch(what) {
+    var v = S.v, m = await C.payeeMatch(v); if (!m.rec) return;
+    if (what === 'usepayee') { if (m.state !== 'one') return; v.payee_name = m.rec.name; v.payee_type = m.rec.type; v.payee_id = m.rec.id; v.supplier_id = m.rec.type === 'supplier' ? m.rec.id : null; S.mb = true; refreshDup(); }
+    else { if (m.rec.bank_name) v.bank_name = m.rec.bank_name; if (m.rec.bank_account_no) v.bank_account_no = m.rec.bank_account_no; }
+    setDirty(); draw();
   }
   function onEdit(e) {
     var t = e.target, f = t && t.getAttribute && t.getAttribute('data-f'); if (!f || !editable()) return;
@@ -192,7 +209,8 @@
     if (f === 'amount') v.amount = Number(val) || 0;
     else if (f === 'gl_account_id' || f === 'category') v[f] = val || null;
     else v[f] = val;
-    if (f === 'payee_name' && e.type === 'input') { v.payee_type = 'other'; v.payee_id = null; v.supplier_id = null; }
+    if (f === 'payee_name' && e.type === 'input') { v.payee_type = 'other'; v.payee_id = null; v.supplier_id = null; S.mb = false; }
+    if (e.type === 'input' && (f === 'payee_name' || f === 'bank_name' || f === 'bank_account_no')) matchSoon();
     setDirty(); refreshHead();
     if (f === 'category' && e.type === 'change') draw();
     if (f === 'amount' || f === 'payee_name' || f === 'voucher_date') refreshDup();
@@ -207,6 +225,7 @@
     var cur = await sb.from('payment_vouchers').select('status').eq('id', v.id).eq('tenant_id', X.tid()).maybeSingle();
     if (cur.data && X.locked(cur.data.status)) { S.dirty = false; X.toast(L('This voucher is locked (shared or signed). Reloading.', 'Baucar ini dikunci (dikongsi atau ditandatangani). Memuat semula.'), 'error'); renderPVDetail(v.id); return false; }
     if (!quiet && S.dup.length && !(await _confirmSheet(L('Possible duplicate payment this month. Save anyway?', 'Kemungkinan bayaran berganda bulan ini. Simpan juga?')))) return false;
+    await C.masterNames([v]);
     var row = { updated_at: new Date().toISOString() };
     FIELDS.forEach(function (k) { if (v[k] !== undefined) row[k] = v[k] === '' ? null : v[k]; });
     row.payee_name = String(v.payee_name).trim(); row.amount = X.r2(v.amount);

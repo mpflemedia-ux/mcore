@@ -65,6 +65,11 @@
       '.pvc-pick button:hover,.pvc-pick button:focus{background:var(--bg)}' +
       '.pvc-pick small{color:var(--text-3);font-size:11px;white-space:nowrap}' +
       '.pvc-pick .pvc-pk-free{color:var(--text-3);font-style:italic}' +
+      '.pvc-match{margin-top:6px;padding:8px 10px;border:1px dashed var(--border-2);border-radius:var(--radius-sm);background:var(--bg);font-size:12.5px;color:var(--text-2);display:flex;flex-direction:column;gap:6px}' +
+      '.pvc-mrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}' +
+      '.pvc-mt{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.pvc-mt b{color:var(--text);font-weight:600}' +
+      '.pvc-match .btn{white-space:nowrap}' +
+      '@media(max-width:520px){.pvc-mt{flex-basis:100%}}' +
       '.pvc-empty{padding:28px 12px;text-align:center;color:var(--text-3);font-size:13px}' +
       '.pvc-bar{z-index:50;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;background:var(--bg-card);border-top:1px solid var(--border);padding:10px 14px calc(10px + env(safe-area-inset-bottom));color:var(--text)}' +
       '.pvc-tot{display:flex;flex-direction:column;min-width:0}' +
@@ -166,6 +171,41 @@
     inp.addEventListener('input', show);
     inp.addEventListener('blur', function () { setTimeout(close, 150); });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  };
+
+  /* ---------- free-text payee -> master record suggestion (never links by itself, never fills bank by itself) ---------- */
+  C.normName = function (s) { return (typeof _pdocTranslit === 'function' ? _pdocTranslit(s) : String(s == null ? '' : s)).toLowerCase().replace(/\s+/g, ' ').trim(); };
+  function recFor(all, o) {
+    return all.filter(function (p) { return String(p.id) === String(o.payee_id) && (o.payee_type !== 'supplier' && o.payee_type !== 'employee' || p.type === o.payee_type); })[0] || null;
+  }
+  C.payeeMatch = async function (o) {
+    var all = await X.payees();
+    if (o.payee_id) { var r = recFor(all, o); return r ? { state: 'linked', rec: r } : { state: 'none' }; }
+    var q = C.normName(o.payee_name); if (!q) return { state: 'none' };
+    var hits = all.filter(function (p) { return C.normName(p.name) === q; });
+    return hits.length === 1 ? { state: 'one', rec: hits[0] } : (hits.length > 1 ? { state: 'many' } : { state: 'none' });
+  };
+  C.bankDiffers = function (o, rec) {
+    if (!rec || !(rec.bank_name || rec.bank_account_no)) return false;
+    var n = function (s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); };
+    return !!((rec.bank_name && n(rec.bank_name) !== n(o.bank_name)) || (rec.bank_account_no && n(rec.bank_account_no) !== n(o.bank_account_no)));
+  };
+  // key: 'data-a' | 'data-h'; extra: more attributes for the buttons; showBank: offer the record's bank when linked
+  C.matchChipHtml = function (o, m, key, extra, showBank) {
+    if (!m || m.state === 'none') return '';
+    var at = function (a) { return key + '="' + a + '"' + (extra ? ' ' + extra : ''); };
+    if (m.state === 'many') return '<div class="pvc-match" role="status"><div class="pvc-mrow"><span class="pvc-mt"><i class="ti ti-users"></i> ' + esc(L('Several records share this name — pick from the list', 'Ada beberapa rekod dengan nama sama — pilih dari senarai')) + '</span></div></div>';
+    var rec = m.rec, typ = rec.type === 'supplier' ? L('supplier', 'pembekal') : L('employee', 'pekerja');
+    var bank = C.bankDiffers(o, rec) ? '<div class="pvc-mrow"><span class="pvc-mt">' + esc(L('Bank on record: ', 'Bank dalam rekod: ') + [rec.bank_name, rec.bank_account_no].filter(Boolean).join(' · ')) + '</span>' +
+      '<button type="button" class="btn btn-outline btn-sm" ' + at('usebank') + '><i class="ti ti-building-bank"></i> ' + esc(L('Use bank', 'Guna bank')) + '</button></div>' : '';
+    if (m.state === 'linked') return showBank && bank ? '<div class="pvc-match" role="status">' + bank + '</div>' : '';
+    return '<div class="pvc-match" role="status"><div class="pvc-mrow"><span class="pvc-mt">' + esc(L('Matches ' + typ + ': ', 'Padan dengan ' + typ + ': ')) + '<b>' + esc(rec.name) + '</b>' + esc(L(' — use this record?', ' — guna rekod ini?')) + '</span>' +
+      '<button type="button" class="btn btn-outline btn-sm" ' + at('usepayee') + '><i class="ti ti-link"></i> ' + esc(L('Use', 'Guna')) + '</button></div>' + bank + '</div>';
+  };
+  // picked payees (payee_id set) are saved under the master record's spelling
+  C.masterNames = async function (lines) {
+    var all = await X.payees();
+    lines.forEach(function (l) { if (!l.payee_id) return; var r = recFor(all, l); if (r && r.name) l.payee_name = r.name; });
   };
 
   /* ---------- duplicate payee + amount (same month, other batches / single PVs, and inside this batch) ---------- */
@@ -323,10 +363,10 @@
   function bodyEdit(l, i) {
     return '<div class="pvc-grid">' +
       '<div class="form-group pvc-full"><label class="form-label" for="pvc-payee_name-' + i + '">' + esc(L('Payee', 'Penerima')) + ' <span style="color:var(--text-3);font-weight:400">· ' + esc(payeeTypeLabel(l.payee_type)) + '</span></label>' +
-      '<div class="pvc-field"><input id="pvc-payee_name-' + i + '" class="form-input" data-f="payee_name" data-i="' + i + '" data-pick="1" maxlength="160" placeholder="' + esc(L('Search supplier / employee or type a name', 'Cari pembekal / pekerja atau taip nama')) + '" value="' + esc(l.payee_name) + '"></div></div>' +
+      '<div class="pvc-field"><input id="pvc-payee_name-' + i + '" class="form-input" data-f="payee_name" data-i="' + i + '" data-pick="1" maxlength="160" data-no-titlecase="1" placeholder="' + esc(L('Search supplier / employee or type a name', 'Cari pembekal / pekerja atau taip nama')) + '" value="' + esc(l.payee_name) + '"></div><div data-mslot="' + i + '"></div></div>' +
       fld(i, 'amount', L('Amount (RM)', 'Jumlah (RM)'), l.amount ? l.amount : '', 'type="number" inputmode="decimal" min="0" step="0.01"') +
       '<div class="form-group"><label class="form-label" for="pvc-payment_method-' + i + '">' + esc(L('Method', 'Kaedah')) + '</label><select id="pvc-payment_method-' + i + '" class="form-select" data-f="payment_method" data-i="' + i + '">' + methodOpts(l.payment_method || 'Bank Transfer') + '</select></div>' +
-      fld(i, 'bank_name', L('Bank', 'Bank'), l.bank_name, 'maxlength="80"') +
+      fld(i, 'bank_name', L('Bank', 'Bank'), l.bank_name, 'maxlength="80" data-no-titlecase="1"') +
       fld(i, 'bank_account_no', L('Account no.', 'No. akaun'), l.bank_account_no, 'maxlength="40" inputmode="numeric"') +
       fld(i, 'phone', L('Phone', 'Telefon'), l.phone, 'maxlength="30" inputmode="tel"') +
       (l.payment_method === 'Cheque' ? fld(i, 'cheque_no', L('Cheque no.', 'No. cek'), l.cheque_no, 'maxlength="40"') : '') +
@@ -463,6 +503,7 @@
       C.attachPicker(inp, function (p) {
         var i = Number(inp.getAttribute('data-i')), l = S.lines[i]; if (!l) return;
         l.payee_name = p.name; l.payee_type = p.type || 'other'; l.payee_id = p.id || null;
+        l._mb = false;
         if (!p.free) {
           if (p.bank_name) l.bank_name = p.bank_name;
           if (p.bank_account_no) l.bank_account_no = p.bank_account_no;
@@ -471,7 +512,25 @@
         }
         setDirty(); redrawCard(i); refreshDupSoon();
       });
+      updMatch(Number(inp.getAttribute('data-i')));
     });
+  }
+  var matchT = {};
+  function matchSoon(i) { clearTimeout(matchT[i]); matchT[i] = setTimeout(function () { updMatch(i); }, 250); }
+  async function updMatch(i) {
+    var l = S && S.lines[i]; if (!l) return;
+    var my = S, k = l._k, nm = l.payee_name;
+    var m = await C.payeeMatch(l);
+    if (my !== S || S.lines[i] !== l || l.payee_name !== nm) return;
+    var slot = document.querySelector('#pvc-lines .pvc-card[data-k="' + k + '"] [data-mslot]'); if (!slot) return;
+    slot.innerHTML = C.matchChipHtml(l, m, 'data-a', 'data-i="' + i + '"', !!l._mb);
+  }
+  async function useMatch(i, what) {
+    var l = S.lines[i]; if (!l) return;
+    var m = await C.payeeMatch(l); if (!m.rec) return;
+    if (what === 'usepayee') { if (m.state !== 'one') return; l.payee_name = m.rec.name; l.payee_type = m.rec.type; l.payee_id = m.rec.id; l._mb = true; refreshDupSoon(); }
+    else { if (m.rec.bank_name) l.bank_name = m.rec.bank_name; if (m.rec.bank_account_no) l.bank_account_no = m.rec.bank_account_no; }
+    setDirty(); redrawCard(i);
   }
   var dupT = null;
   function refreshDupSoon() { clearTimeout(dupT); dupT = setTimeout(refreshDup, 700); }
@@ -521,7 +580,8 @@
       var f = t.getAttribute('data-f'); if (!f) return;
       var i = Number(t.getAttribute('data-i')), l = S.lines[i]; if (!l) return;
       l[f] = f === 'amount' ? (t.value === '' ? 0 : Number(t.value)) : (f === 'gl_account_id' ? (t.value || null) : t.value);
-      if (f === 'payee_name') { l.payee_type = 'other'; l.payee_id = null; }
+      if (f === 'payee_name') { l.payee_type = 'other'; l.payee_id = null; l._mb = false; }
+      if (f === 'payee_name' || f === 'bank_name' || f === 'bank_account_no') matchSoon(i);
       setDirty(); refreshHead(i);
       if (f === 'amount' || f === 'payment_method') refreshTotals();
       if (f === 'amount' || f === 'payee_name') refreshDupSoon();
@@ -538,6 +598,7 @@
       if (k === 'tog' && l) { S.open[l._k] = !S.open[l._k]; redrawCard(i); return; }
       if (k === 'rm' && l) { if (!(await _confirmSheet(L('Remove this payee?', 'Buang penerima ini?')))) return; S.lines.splice(i, 1); setDirty(); draw(); refreshDupSoon(); return; }
       if (k === 'single' && l) return toSingle(i);
+      if ((k === 'usepayee' || k === 'usebank') && l) return useMatch(i, k);
       if (k === 'pv') { openPage('vouchers', { view: 'pv-detail', id: a.getAttribute('data-id') }); return; }
       if (k === 'paid' && l) return payLine(i);
       if (k === 'fail' && l) return failLine(i);
@@ -585,6 +646,7 @@
       if (hits.length && !(await _confirmSheet(L('Possible duplicate payment (same payee and amount this month). Save anyway?', 'Kemungkinan bayaran berganda (penerima dan jumlah sama bulan ini). Simpan juga?')))) return false;
     }
     if (btn) btn.disabled = true;
+    await C.masterNames(valid);
     var tot = r2(valid.reduce(function (s, l) { return s + Number(l.amount); }, 0));
     var payload = { tenant_id: T(), title: title, batch_date: b.batch_date || X.today(), total_amount: tot, line_count: valid.length, updated_at: new Date().toISOString() };
     var bid = b.id;
