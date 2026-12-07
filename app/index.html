@@ -30113,7 +30113,7 @@ async function renderPVDForm(id) {
   if(id) {
     const {data} = await sb.from('payment_voucher_batches').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single()
     batch = data
-    const {data: ln} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',id).order('sort_order')
+    const {data: ln} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',id).is('deleted_at',null).order('sort_order')
     lines = ln || []
   }
   _pvdLines = lines.length ? lines.map(l=>({
@@ -30214,7 +30214,7 @@ async function _pvdLoadReuse(sel) {
     showToast(isBm?'Baris dimuat.':'Lines loaded.', 'success')
   } else if(v.startsWith('batch:')) {
     const bid = v.slice(6)
-    const {data: ln, error} = await sb.from('payment_voucher_batch_lines').select('payee_name,amount,payment_method,bank_name,description').eq('batch_id', bid).order('sort_order')
+    const {data: ln, error} = await sb.from('payment_voucher_batch_lines').select('payee_name,amount,payment_method,bank_name,description').eq('batch_id', bid).is('deleted_at',null).order('sort_order')
     if(error) { showToast(error.message,'error'); sel.value=''; return }
     _pvdLines = _pvdCloneLines(ln)
     if(!_pvdLines.length) _pvdLines = [{ payee_name:'', amount:0, payment_method:'Bank Transfer', bank_name:'', description:'', bill_id:null }]
@@ -30294,7 +30294,7 @@ async function _pvdSave(id) {
   if(id) {
     const {error} = await sb.from('payment_voucher_batches').update(payload).eq('id',id).eq('tenant_id',APP.tenant.id)
     if(error) { err.textContent = error.message; err.style.display='block'; return }
-    await sb.from('payment_voucher_batch_lines').delete().eq('batch_id', id)
+    await sb.from('payment_voucher_batch_lines').delete().eq('batch_id', id).is('deleted_at',null)
   } else {
     payload.ref_no = await _genFallbackRefNo('payment_voucher_batches','ref_no','PVD')
     payload.created_at = new Date().toISOString()
@@ -30326,7 +30326,7 @@ async function renderPVDDetail(id) {
     : { back:'Disbursement', print:'Print', convert:'Convert to Single PVs', edit:'Edit', notFound:'Not found' }
   const {data: b} = await sb.from('payment_voucher_batches').select('*').eq('id',id).eq('tenant_id',APP.tenant.id).single()
   if(!b) { document.getElementById('main').innerHTML = `<div class="empty-state" style="padding:60px"><p>${t.notFound}</p></div>`; return }
-  const {data: lines} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',id).order('sort_order')
+  const {data: lines} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',id).is('deleted_at',null).order('sort_order')
   const tn = await _pdocGetTenant()
   const accent = _pdocAccentGet('pvd')
   _pdocSetPageOrientation('landscape')
@@ -30443,7 +30443,7 @@ async function _pvdConvert(batchId) {
   const isBm = APP.language==='bm'
   if(!(await _confirmSheet(isBm?'Convert setiap baris kepada single Payment Voucher (portrait)?':'Convert each line to a single Payment Voucher (portrait)?'))) return
   const {data: b} = await sb.from('payment_voucher_batches').select('*').eq('id',batchId).eq('tenant_id',APP.tenant.id).single()
-  const {data: lines} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',batchId).order('sort_order')
+  const {data: lines} = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id',batchId).is('deleted_at',null).order('sort_order')
   if(!lines?.length) { showToast((APP.language==='bm'?'Tiada baris':'No lines'),'error'); return }
   let ok = 0
   for(const l of lines) {
@@ -41403,13 +41403,13 @@ if('serviceWorker' in navigator){
 <script src="./sd-mobile-view.js?v=3"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
 <script src="./payslip-cards.js?v=5"></script>
-<script src="./pv-core.js?v=4"></script>
-<script src="./pv-cards.js?v=6"></script>
-<script src="./pv-single.js?v=6"></script>
+<script src="./pv-core.js?v=5"></script>
+<script src="./pv-cards.js?v=7"></script>
+<script src="./pv-single.js?v=7"></script>
 <script src="./pv-signatures.js?v=6"></script>
 <script src="./pv-bulk-share.js?v=4"></script>
-<script src="./pv-tools.js?v=2"></script>
-<script src="./pv-print.js?v=7"></script>
+<script src="./pv-tools.js?v=3"></script>
+<script src="./pv-print.js?v=8"></script>
 <script src="./booking-free-confirm.js?v=2"></script>
 <script src="./settings-form-fit.js?v=4"></script>
 <script src="./keep-page-scroll.js?v=1"></script>

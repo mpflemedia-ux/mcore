@@ -196,7 +196,7 @@
   T.duplicate = async function (id) {
     var bq = await sb.from('payment_voucher_batches').select('*').eq('id', id).eq('tenant_id', X.tid()).maybeSingle();
     var b = bq.data; if (!b) return;
-    var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', X.tid()).order('sort_order');
+    var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', X.tid()).is('deleted_at', null).order('sort_order');
     var src = (lq.data || []);
     if (!(await _confirmSheet(L('Make a new draft copy of ' + (b.ref_no || '') + ' with ' + src.length + ' payee(s)? Pay status, receipts and signatures are not copied.', 'Buat salinan draf baharu ' + (b.ref_no || '') + ' dengan ' + src.length + ' penerima? Status bayaran, resit dan tandatangan tidak disalin.')))) return;
     try {

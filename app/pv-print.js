@@ -14,7 +14,7 @@
     if (kind === 'pvd') {
       var b = (await sb.from('payment_voucher_batches').select('*').eq('id', id).eq('tenant_id', X.tid()).maybeSingle()).data;
       if (!b) throw new Error(L('Not found', 'Tidak dijumpai'));
-      var ls = (await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', X.tid()).order('sort_order')).data || [];
+      var ls = (await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', X.tid()).is('deleted_at', null).order('sort_order')).data || [];
       return { kind: kind, tn: tn, ref: b.ref_no || 'PVD', date: b.batch_date, status: b.status, title: b.title || '', note: b.notes || b.description || '', doc: b, lines: ls,
         total: X.r2(ls.reduce(function (s, l) { return s + (Number(l.amount) || 0); }, 0)), phone: '', to: null };
     }

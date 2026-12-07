@@ -240,16 +240,16 @@
     try {
       var q = await sb.from('payment_vouchers').select('id,batch_line_id').eq('id', pvId).eq('tenant_id', tid()).maybeSingle();
       var lineId = q.data && q.data.batch_line_id;
-      var up = sb.from('payment_voucher_batch_lines').update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq('tenant_id', tid());
+      var up = sb.from('payment_voucher_batch_lines').update(Object.assign({ updated_at: new Date().toISOString() }, patch)).eq('tenant_id', tid()).is('deleted_at', null);
       up = lineId ? up.eq('id', lineId) : up.eq('voucher_id', pvId);
       var r = await up; if (r && r.error) return;
-      var l = await sb.from('payment_voucher_batch_lines').select('batch_id').eq('voucher_id', pvId).eq('tenant_id', tid()).limit(1);
+      var l = await sb.from('payment_voucher_batch_lines').select('batch_id').eq('voucher_id', pvId).eq('tenant_id', tid()).is('deleted_at', null).limit(1);
       var bid = l.data && l.data[0] && l.data[0].batch_id; if (bid) await X.batchPaidCheck(bid);
     } catch (e) {}
   }
   X.syncLine = syncLine;
   X.batchPaidCheck = async function (bid) {
-    var r = await sb.from('payment_voucher_batch_lines').select('id,pay_status').eq('batch_id', bid).eq('tenant_id', tid());
+    var r = await sb.from('payment_voucher_batch_lines').select('id,pay_status').eq('batch_id', bid).eq('tenant_id', tid()).is('deleted_at', null);
     var ls = (r && r.data) || []; if (!ls.length) return;
     var all = ls.every(function (x) { return x.pay_status === 'paid'; });
     var b = await sb.from('payment_voucher_batches').select('status').eq('id', bid).eq('tenant_id', tid()).maybeSingle();
@@ -260,6 +260,27 @@
     } else if (!all && st === 'paid') {
       await sb.from('payment_voucher_batches').update({ status: 'approved', updated_at: new Date().toISOString() }).eq('id', bid).eq('tenant_id', tid());
     }
+  };
+
+  /* Move one unpaid PVD line out into its own draft single PV (RPC pv_line_to_single: soft-deletes the line, recomputes the
+     batch, voids its signatures + revokes links if any, bell + push to approvers/creator without amounts). */
+  X.canLineToSingle = function (b, l, activeCount) {
+    if (!b || !l || !b.id || !l.id || l.deleted_at || l.voucher_id) return false;
+    if ((l.pay_status || 'unpaid') !== 'unpaid') return false;
+    if (['draft', 'shared', 'pending', 'approved'].indexOf(b.status || 'draft') < 0) return false;
+    if (['sd', 'svc'].indexOf(String(b.source || '')) >= 0 || ['sd', 'svc'].indexOf(String(l.source || '')) >= 0) return false;
+    if ((activeCount || 0) < 2) return false;
+    try { if (window.PAE && PAE.viewOnly()) return false; } catch (e) {}
+    return X.isApprover();
+  };
+  X.lineToSingle = async function (lineId, reason) {
+    var r = await sb.rpc('pv_line_to_single', { p_line: lineId, p_reason: String(reason || '').trim() || null });
+    if (r.error) throw r.error;
+    var d = r.data || {};
+    try { auditLog('update', 'payment_voucher_batches', d.batch_id, null, { action: 'line_to_single_pv', line_id: lineId, pv_id: d.pv_id, reset: !!d.reset }); } catch (e) {}
+    try { auditLog('create', 'payment_vouchers', d.pv_id); } catch (e) {}
+    try { if (window.NT && NT.push && typeof NT.push.flush === 'function') NT.push.flush(); } catch (e) {}
+    return d;
   };
 
   /* Same steps as index.html _pvMarkPaid (bill payment, PV paid, bill balance, payments row, journal),
@@ -342,7 +363,7 @@
     if (!b) { toast(L('Batch not found.', 'Kelompok tidak dijumpai.'), 'error'); return; }
     if (['approved', 'converted'].indexOf(b.status) < 0) { toast(L('Approve the batch first (signatures).', 'Luluskan kelompok dahulu (tandatangan).'), 'error'); return; }
     if (!(await _confirmSheet(L('Create one payment voucher per line that has none yet?', 'Cipta satu baucar bayaran bagi setiap baris yang belum ada?')))) return;
-    var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', batchId).eq('tenant_id', T).order('sort_order');
+    var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', batchId).eq('tenant_id', T).is('deleted_at', null).order('sort_order');
     var lines = (lq.data || []).filter(function (l) { return !l.voucher_id; });
     var ok = 0, fail = [];
     for (var i = 0; i < lines.length; i++) {
