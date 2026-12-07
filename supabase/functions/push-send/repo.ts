@@ -23,7 +23,7 @@ export function makeRepo(sb: any): Repo {
     recentPushed: async (uid, since, exceptId) => {
       const lg = await rows(sb.from('push_log').select('notification_id').eq('user_id', uid).eq('channel', 'push').in('status', ['sent', 'grouped']).gte('created_at', since).not('notification_id', 'is', null).limit(20));
       const ids = lg.map((x) => String(x.notification_id)).filter((x) => x !== String(exceptId));
-      return ids.length ? rows(sb.from('notifications').select('id,title,user_id').in('id', ids).eq('user_id', uid)) : [];
+      return ids.length ? rows(sb.from('notifications').select('id,title,user_id,priority,kind,category,type,ref_table,ref_id').in('id', ids).eq('user_id', uid)) : [];
     },
     sr: (id) => one(sb.from('service_requests').select('id,priority,tenant_id,status,ref_no,title').eq('id', id).maybeSingle()),
     // fetch-then-filter-in-JS for the meta.ai_draft flag (no jsonb '->>' operator filter -- stays

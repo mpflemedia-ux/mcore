@@ -77,7 +77,12 @@ export async function processOne(n: Row, d: Deps): Promise<string> {
   };
   const subs = await db.subs(n.tenant_id, n.user_id);
   if (!subs.length) return tgFallback('no_sub');
-  const recent = await db.recentPushed(n.user_id, iso(ago(now, 120000)), n.id), group = recent.length > 0;
+  /* Urgent (prio 2: priority>=2, or an urgent SR) never joins a summary: it is pushed on its own (?nt= deep link), and a later
+     summary neither counts it nor closes it via `replaces`, so it stays in the tray until tapped. */
+  const isUrgent = async (x: Row) => { if (classify(x).prio >= 2) return true; if (x.ref_table === 'service_requests' && x.ref_id) { const sr = await db.sr(String(x.ref_id)); return !!(sr && sr.priority === 'urgent'); } return false; };
+  const recent: Row[] = [];
+  if (info.prio < 2) for (const x of await db.recentPushed(n.user_id, iso(ago(now, 120000)), n.id)) if (!(await isUrgent(x))) recent.push(x);
+  const group = info.prio < 2 && recent.length > 0;
   const rt = await d.sign(n.id, n.user_id);
   let ok = 0, gone = 0;
   for (const sub of subs) {
