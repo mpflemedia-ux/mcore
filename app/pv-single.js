@@ -34,8 +34,10 @@
     if (!q.data) { m.innerHTML = '<div class="empty-state" style="padding:60px"><p>' + esc(L('Voucher not found.', 'Baucar tidak dijumpai.')) + '</p></div>'; return; }
     var st = { v: q.data, ready: await X.ready(), dirty: false, open: true, accs: [], dup: [], batch: null };
     try { st.accs = await X.accounts(); } catch (e) {}
-    if (st.v.batch_id) {
-      try { var bq = await sb.from('payment_voucher_batches').select('id,ref_no').eq('id', st.v.batch_id).eq('tenant_id', X.tid()).maybeSingle(); st.batch = bq.data || null; } catch (e) {}
+    // batch link: PVs made by a batch (batch_id) and PVs moved out of one ("Make single PV": source 'pvd_split', source_ref = batch id)
+    var fromBatch = st.v.batch_id || (st.v.source === 'pvd_split' && st.v.source_ref) || null;
+    if (fromBatch) {
+      try { var bq = await sb.from('payment_voucher_batches').select('id,ref_no').eq('id', fromBatch).eq('tenant_id', X.tid()).maybeSingle(); st.batch = bq.data || null; } catch (e) {}
     }
     S = st;
     try { if (typeof _pdocSetPageOrientation === 'function') _pdocSetPageOrientation('portrait'); } catch (e) {}

@@ -187,7 +187,7 @@
       if (bs.length) {
         var ids = bs.map(function (b) { return b.id; }), refOf = {};
         bs.forEach(function (b) { refOf[b.id] = b.ref_no; });
-        var lq = await sb.from('payment_voucher_batch_lines').select('*').in('batch_id', ids).eq('tenant_id', T()).limit(2000);
+        var lq = await sb.from('payment_voucher_batch_lines').select('*').in('batch_id', ids).eq('tenant_id', T()).is('deleted_at', null).limit(2000);
         ((lq && lq.data) || []).forEach(function (x) { mine.forEach(function (a) { if (same(a, x)) hits.push({ line: a, where: refOf[x.batch_id] || 'PVD' }); }); });
       }
       var pq = await sb.from('payment_vouchers').select('*').eq('tenant_id', T()).is('deleted_at', null).gte('voucher_date', from).lt('voucher_date', to).neq('status', 'void').limit(500);
@@ -280,7 +280,7 @@
       var bq = await sb.from('payment_voucher_batches').select('*').eq('id', id).eq('tenant_id', T()).maybeSingle();
       if (!bq.data) { m.innerHTML = '<div class="empty-state" style="padding:60px"><p>' + esc(L('Not found', 'Tidak dijumpai')) + '</p></div>'; return; }
       st.b = bq.data;
-      var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', T()).order('sort_order');
+      var lq = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', id).eq('tenant_id', T()).is('deleted_at', null).order('sort_order');
       st.lines = (lq.data || []).map(function (l) { l._k = l.id; return l; });
     } else {
       st.b = { status: 'draft', title: '', batch_date: X.today(), ref_no: '' };
@@ -315,6 +315,11 @@
   function ro(label, val, mono, full) {
     return '<div' + (full ? ' class="pvc-full"' : '') + '><div class="pvc-cap">' + esc(label) + '</div><div class="pvc-val' + (mono ? ' pvc-mono' : '') + '">' + (val ? esc(val) : '<span style="color:var(--text-3)">—</span>') + '</div></div>';
   }
+  function savedCount() { return S.lines.filter(function (x) { return x.id; }).length; }
+  function singleBtn(l, i) {
+    if (!window.PVX || !X.canLineToSingle || !X.canLineToSingle(S.b, l, savedCount())) return '';
+    return '<button type="button" class="btn btn-outline btn-sm" data-a="single" data-i="' + i + '" title="' + esc(L('Move this payee out into its own payment voucher', 'Pindahkan penerima ini ke baucar bayaran sendiri')) + '"><i class="ti ti-arrow-bar-to-right"></i> ' + esc(L('Make single PV', 'Jadikan PV tunggal')) + '</button>';
+  }
   function bodyEdit(l, i) {
     return '<div class="pvc-grid">' +
       '<div class="form-group pvc-full"><label class="form-label" for="pvc-payee_name-' + i + '">' + esc(L('Payee', 'Penerima')) + ' <span style="color:var(--text-3);font-weight:400">· ' + esc(payeeTypeLabel(l.payee_type)) + '</span></label>' +
@@ -329,7 +334,7 @@
       '<div class="form-group"><label class="form-label" for="pvc-gl_account_id-' + i + '">' + esc(L('GL account', 'Akaun GL')) + '</label><select id="pvc-gl_account_id-' + i + '" class="form-select" data-f="gl_account_id" data-i="' + i + '">' + glOpts(l.gl_account_id, S.accs) + '</select></div>' +
       fld(i, 'description', L('Description', 'Keterangan'), X.descText(l.description), 'maxlength="300" data-no-titlecase="1"', true) +
       (l.category === 'salary' ? '<div class="pvc-full" style="font-size:11px;color:var(--text-3)">' + esc(L('Salary is already expensed by the payroll journal — paying this line posts no second expense.', 'Gaji sudah direkod oleh jurnal gaji — bayaran baris ini tidak merekod perbelanjaan kedua.')) + '</div>' : '') +
-      '</div><div class="pvc-acts"><button type="button" class="btn btn-outline btn-sm pvc-danger" data-a="rm" data-i="' + i + '"><i class="ti ti-trash"></i> ' + esc(L('Remove payee', 'Buang penerima')) + '</button></div>';
+      '</div><div class="pvc-acts">' + singleBtn(l, i) + '<button type="button" class="btn btn-outline btn-sm pvc-danger" data-a="rm" data-i="' + i + '"><i class="ti ti-trash"></i> ' + esc(L('Remove payee', 'Buang penerima')) + '</button></div>';
   }
   function glName(id) { var a = (S.accs || []).filter(function (x) { return x.id === id; })[0]; return a ? (a.code ? a.code + ' · ' : '') + (a.name_en || '') : ''; }
   function bodyView(l, i) {
@@ -340,6 +345,7 @@
       ro(L('Category', 'Kategori'), X.catLabel(l.category)) + ro(L('GL account', 'Akaun GL'), glName(l.gl_account_id) || (l.category === 'salary' ? L('Payroll journal', 'Jurnal gaji') : L('Default for category', 'Lalai mengikut kategori'))) +
       ro(L('Description', 'Keterangan'), X.descText(l.description), false, true) + '</div>';
     if (payPhase()) h += payHtml(l, i);
+    var sb1 = singleBtn(l, i); if (sb1) h += '<div class="pvc-acts">' + sb1 + '</div>';
     return h;
   }
   function payHtml(l, i) {
@@ -482,6 +488,30 @@
     });
   }
 
+  async function toSingle(i) {
+    var l = S.lines[i]; if (!l || !l.id) return;
+    if (S.dirty) {
+      if (!(await _confirmSheet(L('Save your changes first?', 'Simpan perubahan dahulu?'), { ok: L('Save', 'Simpan') }))) return;
+      if (!(await save(true))) return;
+    }
+    var n = 0;
+    try { var c = await sb.from('pv_signatures').select('id', { count: 'exact', head: true }).eq('doc_kind', 'pvd').eq('doc_id', S.b.id).eq('tenant_id', T()).is('voided_at', null); n = c.count || 0; } catch (e) {}
+    var reset = n > 0 || (S.b.status || 'draft') !== 'draft';
+    var who = l.payee_name || L('this payee', 'penerima ini');
+    var msg = L(who + ' (' + rm(l.amount) + ') leaves ' + (S.b.ref_no || 'this disbursement') + ' and becomes a new draft payment voucher that is signed on its own.' +
+        (reset ? ' ' + n + ' signature(s) on this disbursement will be voided and its links stop working — it goes back to Draft and must be signed again.' : '') + ' Reason (optional):',
+      who + ' (' + rm(l.amount) + ') keluar dari ' + (S.b.ref_no || 'penyaluran ini') + ' dan menjadi baucar bayaran draf baru yang ditandatangani berasingan.' +
+        (reset ? ' ' + n + ' tandatangan pada penyaluran ini akan dibatalkan dan pautannya tidak lagi berfungsi — ia kembali ke Draf dan perlu ditandatangani semula.' : '') + ' Sebab (pilihan):');
+    var reason = await _promptSheet(msg, '', { title: L('Make single PV?', 'Jadikan PV tunggal?'), ok: L('Make single PV', 'Jadikan PV tunggal'), danger: reset });
+    if (reason === null) return;
+    try {
+      var d = await X.lineToSingle(l.id, reason);
+      X.toast(L('Moved to ' + (d.pv_ref || 'a new PV') + (d.reset ? ' — disbursement back to Draft, sign again.' : '.'), 'Dipindah ke ' + (d.pv_ref || 'PV baru') + (d.reset ? ' — penyaluran kembali ke Draf, tandatangan semula.' : '.')), 'success');
+      S.dirty = false;
+      renderPVDDetail(S.b.id);
+    } catch (e) { X.toast(L('Could not move: ', 'Tidak dapat dipindah: ') + X.errMsg(e), 'error'); }
+  }
+
   function bind() {
     var root = $('pvc-root'), bar = $('pvc-bar');
     pickers();
@@ -507,6 +537,7 @@
       var l = S.lines[i];
       if (k === 'tog' && l) { S.open[l._k] = !S.open[l._k]; redrawCard(i); return; }
       if (k === 'rm' && l) { if (!(await _confirmSheet(L('Remove this payee?', 'Buang penerima ini?')))) return; S.lines.splice(i, 1); setDirty(); draw(); refreshDupSoon(); return; }
+      if (k === 'single' && l) return toSingle(i);
       if (k === 'pv') { openPage('vouchers', { view: 'pv-detail', id: a.getAttribute('data-id') }); return; }
       if (k === 'paid' && l) return payLine(i);
       if (k === 'fail' && l) return failLine(i);
@@ -572,9 +603,9 @@
     }
     var keep = valid.filter(function (l) { return l.id; }).map(function (l) { return l.id; });
     var oldIds = [];
-    if (b.id) { var oq = await sb.from('payment_voucher_batch_lines').select('id').eq('batch_id', bid).eq('tenant_id', T()); oldIds = (oq.data || []).map(function (x) { return x.id; }); }
+    if (b.id) { var oq = await sb.from('payment_voucher_batch_lines').select('id').eq('batch_id', bid).eq('tenant_id', T()).is('deleted_at', null); oldIds = (oq.data || []).map(function (x) { return x.id; }); }
     var gone = oldIds.filter(function (x) { return keep.indexOf(x) < 0; });
-    if (gone.length) { var d = await sb.from('payment_voucher_batch_lines').delete().in('id', gone).eq('tenant_id', T()); if (d.error) return fail(d.error.message); }
+    if (gone.length) { var d = await sb.from('payment_voucher_batch_lines').delete().in('id', gone).eq('tenant_id', T()).is('deleted_at', null); if (d.error) return fail(d.error.message); }
     for (var i = 0; i < valid.length; i++) {
       var l = valid[i], row = lineRow(l, i, bid), r;
       if (l.id) {
@@ -617,7 +648,7 @@
     var v = sel.value; if (!v) return;
     var src = [];
     if (v.indexOf('tpl:') === 0) { var t = readTpls()[Number(v.slice(4))]; src = (t && t.lines) || []; }
-    else { var q = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', v.slice(2)).eq('tenant_id', T()).order('sort_order'); src = q.data || []; }
+    else { var q = await sb.from('payment_voucher_batch_lines').select('*').eq('batch_id', v.slice(2)).eq('tenant_id', T()).is('deleted_at', null).order('sort_order'); src = q.data || []; }
     sel.value = '';
     if (!src.length) return;
     var blanks = S.lines.every(function (l) { return !String(l.payee_name || '').trim() && !Number(l.amount); });
