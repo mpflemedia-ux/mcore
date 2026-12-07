@@ -182,8 +182,9 @@
 
   /* ---------- PDF (pdf-lib, A4) ---------- */
   function clean(s) {
-    return String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '.').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
-      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x').replace(/[^\x20-\x7E\n]/g, '');
+    s = String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '.').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
+      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x');
+    return (typeof _pdocTranslit === 'function' ? _pdocTranslit : String)(s).replace(/[^\x20-\x7E\n]/g, '');
   }
   function fetchBuf(url) {
     if (!url) return Promise.resolve(null);

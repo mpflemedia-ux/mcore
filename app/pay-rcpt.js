@@ -25,7 +25,7 @@
       var PL = PDFLib; return PL.PDFDocument.create().then(function (doc) {
         return Promise.all([doc.embedFont(PL.StandardFonts.Helvetica), doc.embedFont(PL.StandardFonts.HelveticaBold)]).then(function (f) {
           var pg = doc.addPage([419.53, 595.28]), W = 419.53, y = 545, R = f[0], B = f[1], ink = PL.rgb(0.06, 0.09, 0.16), mut = PL.rgb(0.35, 0.4, 0.48), acc = PL.rgb(0.05, 0.45, 0.56);
-          var clean = function (s) { return String(s == null ? '' : s).replace(/[^\x20-\x7E]/g, ' '); };
+          var clean = function (s) { return (typeof _pdocTranslit === 'function' ? _pdocTranslit : String)(String(s == null ? '' : s)).replace(/[^\x20-\x7E]/g, ' '); };
           var c = function (s, sz, fo, co) { s = clean(s); var w = fo.widthOfTextAtSize(s, sz); pg.drawText(s, { x: Math.max(24, (W - w) / 2), y: y, size: sz, font: fo, color: co }); y -= sz + 6; };
           var row = function (k, v, bold) { v = clean(v); pg.drawText(clean(k), { x: 36, y: y, size: 10, font: R, color: mut }); var fo = bold ? B : R, sz = bold ? 13 : 10, w = fo.widthOfTextAtSize(v, sz); pg.drawText(v, { x: Math.max(160, W - 36 - w), y: y, size: sz, font: fo, color: ink }); y -= bold ? 22 : 18; };
           c(d.tn.name || (window.APP && APP.tenant && APP.tenant.name) || '', 14, B, acc);

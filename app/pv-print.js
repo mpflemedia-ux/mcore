@@ -110,8 +110,9 @@
 
   /* ---------- PDF (pdf-lib) ---------- */
   function clean(s) {
-    return String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '|').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
-      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E]/g, '');
+    s = String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '|').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
+      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+    return (typeof _pdocTranslit === 'function' ? _pdocTranslit : String)(s).replace(/[^\x20-\x7E]/g, '');
   }
   function b64(dataUrl) { var s = atob(String(dataUrl).split(',')[1] || ''), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   async function fetchBuf(url) {
