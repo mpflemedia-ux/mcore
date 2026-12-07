@@ -1,0 +1,49 @@
+# Critical symbols. pr-guard fails if a definition disappears (static: the snippet must stay in the file)
+# or if the symbol is missing at runtime after app/index.html loads (headless smoke, login screen, no credentials).
+# Format: symbol | file (repo path) | definition snippet (fixed string)
+# Core shell, navigation, RBAC
+openPage | app/index.html | function openPage(
+canAccess | app/index.html | function canAccess(
+canMutate | app/role-permissions-sync.js | window.canMutate =
+canDelete | app/role-permissions-sync.js | window.canDelete =
+_rpAllowView | app/role-permissions-sync.js | window._rpAllowView =
+isPlatformAdmin | app/index.html | function isPlatformAdmin(
+applyTheme | app/index.html | function applyTheme(
+toggleLang | app/index.html | async function toggleLang(
+# UI helpers
+showToast | app/index.html | function showToast(
+_errMsg | app/index.html | function _errMsg(
+_confirmSheet | app/index.html | function _confirmSheet(
+_promptSheet | app/index.html | function _promptSheet(
+auditLog | app/index.html | function auditLog(
+formatRM | app/index.html | function formatRM(
+formatDate | app/index.html | function formatDate(
+# Ref numbers, documents, PDF text
+_refNoInsert | app/index.html | async function _refNoInsert(
+_genFallbackRefNo | app/index.html | async function _genFallbackRefNo(
+_pdocTranslit | app/index.html | function _pdocTranslit(
+_pdocPdfText | app/index.html | function _pdocPdfText(
+_pdocSlug | app/index.html | function _pdocSlug(
+# Accounting, invoices, payroll
+_postJournalEntry | app/index.html | async function _postJournalEntry(
+_invBal | app/index.html | function _invBal(
+_invIsOverdue | app/index.html | function _invIsOverdue(
+_calcPayroll | app/index.html | function _calcPayroll(
+_socsoEisBand | app/index.html | function _socsoEisBand(
+_payrollPostJournalOnce | app/index.html | async function _payrollPostJournalOnce(
+# Payment vouchers (PV / PVD)
+renderPVDetail | app/index.html | async function renderPVDetail(
+renderPVDDetail | app/index.html | async function renderPVDDetail(
+PVX.payees | app/pv-core.js | X.payees = async function
+PVX.lineToSingle | app/pv-core.js | X.lineToSingle = async function
+PVC.attachPicker | app/pv-cards.js | C.attachPicker = function
+PVC.matchChipHtml | app/pv-cards.js | C.matchChipHtml = function
+PVC.dupCheck | app/pv-cards.js | C.dupCheck = async function
+PVS.mount | app/pv-signatures.js | P.mount = async function
+PVS.printSlots | app/pv-signatures.js | P.printSlots = async function
+PVS.printHtml | app/pv-signatures.js | P.printHtml = async function
+PVP.print | app/pv-print.js | P.print = async function
+PVP.pdf | app/pv-print.js | P.pdf = async function
+PAYV.on | app/pay-void.js | V.on = function
+# Notifications
+NT.notify | app/notif-core.js | NT.notify = function

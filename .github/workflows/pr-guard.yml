@@ -1,0 +1,68 @@
+name: pr-guard
+# Blocks broken or truncated app code before it ships (root cause #1180: a 242-line cut passed node --check).
+#  1. syntax  — node --check on every app/*.js and every inline <script> in app/*.html
+#  2. shrink  — a changed app/*.js|html that loses > 30% of its lines fails unless the PR description says
+#               "allow-shrink: <file>"
+#  3. symbols — every critical definition in .github/guard/symbols.txt must still exist
+#  4. smoke   — static server + headless Chromium (390 / 1280): index.html, public.html, public-pv.html,
+#               public-sd.html load with zero uncaught errors; critical symbols exist after load (login screen,
+#               no credentials, no tokens)
+# PUBLIC REPO → logs print file names, line counts, symbol names and error messages only. No data, no secrets.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: pr-guard-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  pr-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 1. Syntax
+        run: node .github/guard/check.js syntax
+      - name: 2. Shrink guard
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            export GUARD_BASE="$PR_BASE" GUARD_HEAD="$PR_HEAD" GUARD_BODY="$PR_BODY"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            export GUARD_BASE="$PUSH_BEFORE" GUARD_HEAD="$GITHUB_SHA"
+            # merged PR's description (for allow-shrink); never printed
+            export GUARD_BODY="$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].body // ""' 2>/dev/null || true)"
+          fi
+          node .github/guard/check.js shrink
+      - name: 3. Critical symbols
+        if: always()
+        run: node .github/guard/check.js symbols
+      - name: Install headless Chromium
+        if: always()
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock --silent playwright@1.49.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium > /dev/null
+      - name: 4. Headless smoke (390 + 1280)
+        if: always()
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" > /dev/null 2>&1 &
+          sleep 2
+          node .github/guard/smoke.js http://127.0.0.1:8080
