@@ -92,7 +92,8 @@ begin
     if public.pin_set('3691', '1111')->>'error' is distinct from 'PIN_CURRENT_WRONG' then raise exception 'ASSERT 27'; end if;
     if not (public.pin_set('3691', '4826')->>'ok')::boolean then raise exception 'ASSERT 28'; end if;
     if public.pin_disable('4826')->>'error' is distinct from 'PIN_CURRENT_WRONG' then raise exception 'ASSERT 29'; end if;
-    if not (public.pin_disable('3691')->>'ok')::boolean or (public.pin_status()->>'enabled')::boolean then raise exception 'ASSERT 30'; end if;
+    if not (public.pin_disable('3691')->>'ok')::boolean then raise exception 'ASSERT 30'; end if;
+    if (public.pin_status()->>'enabled')::boolean then raise exception 'ASSERT 30b'; end if;
     if not public.pin_session_ok() then raise exception 'ASSERT 31 no PIN = ok'; end if;
 
     -- T6 Forgot PIN: stale sign-in refused, fresh one clears + bell to the user
@@ -100,7 +101,8 @@ begin
     perform pg_temp.act(s, 'authenticated', 'sessD', 900);
     if public.pin_forgot_clear()->>'error' is distinct from 'REAUTH_REQUIRED' then raise exception 'ASSERT 33 stale sign-in'; end if;
     perform pg_temp.act(s, 'authenticated', 'sessD', 10);
-    if not (public.pin_forgot_clear()->>'ok')::boolean or (public.pin_status()->>'enabled')::boolean then raise exception 'ASSERT 34'; end if;
+    if not (public.pin_forgot_clear()->>'ok')::boolean then raise exception 'ASSERT 34'; end if;
+    if (public.pin_status()->>'enabled')::boolean then raise exception 'ASSERT 34b'; end if;
     perform pg_temp.act(null, null);
     if not exists (select 1 from public.notifications where user_id = s and type = 'self.pin_cleared' and link->>'page' = 'settings'
                    and link->'params'->>'tab' = 'security' and body !~ 'RM ?[0-9]') then raise exception 'ASSERT 35 forgot bell'; end if;
@@ -172,7 +174,7 @@ begin
     if not ok then raise exception 'ASSERT 62 anon'; end if;
     perform pg_temp.act(null, null);
 
-    raise notice 'ALL 62 ASSERTS PASSED';
+    raise notice 'ALL 64 ASSERTS PASSED';
     raise exception 'TEST_ROLLBACK_OK';
   exception when others then
     if sqlerrm <> 'TEST_ROLLBACK_OK' then raise; end if;
