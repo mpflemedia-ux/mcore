@@ -378,8 +378,9 @@
     return pd ? parse(pd) : null;
   }
   function clean(s) {
-    return String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '.').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
-      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7E]/g, '');
+    s = String(s == null ? '' : s).replace(/[−–—]/g, '-').replace(/·/g, '.').replace(/…/g, '...').replace(/[\u00a0\u2007\u202f]/g, ' ')
+      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+    return (typeof _pdocTranslit === 'function' ? _pdocTranslit : String)(s).replace(/[^\x20-\x7E]/g, '');
   }
   function fetchLogo(url) {
     if (!url) return Promise.resolve(null);

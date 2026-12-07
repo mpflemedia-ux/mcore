@@ -3854,8 +3854,24 @@ function _pdocAddressLine(tn) {
 // time component is only needed for documents with no unique DB reference
 // number (Payslip, Salary Disbursement use month+year, which collides on
 // reprint), everything with a ref_no is already unique without it.
+// Text for PDF fonts (pdf-lib Helvetica / WinAnsi) and ASCII filenames: letters they can't carry become the closest
+// ASCII (ı→i, é→e, ß→ss, ×→x, →→->) instead of being dropped ("Hafız" printed as "Hafz"). Symbols/emoji with no
+// ASCII form become ''. Used by _pdocSlug and every pdf-lib clean() (PV, payslip, DK doc, pay receipt, POS receipt).
+var _PDOC_TR = { 'ı': 'i', 'İ': 'I', 'ł': 'l', 'Ł': 'L', 'ø': 'o', 'Ø': 'O', 'đ': 'd', 'Đ': 'D', 'ð': 'd', 'Ð': 'D', 'þ': 'th', 'Þ': 'Th',
+  'ß': 'ss', 'æ': 'ae', 'Æ': 'AE', 'œ': 'oe', 'Œ': 'OE', 'ħ': 'h', 'Ħ': 'H', 'ŧ': 't', 'Ŧ': 'T', 'ŋ': 'n', 'Ŋ': 'N', 'ĸ': 'k',
+  '×': 'x', '÷': '/', '→': '->', '←': '<-', '⇒': '=>', '•': '-', '·': '|', '…': '...', '—': '-', '–': '-', '−': '-',
+  '‘': "'", '’': "'", '‚': "'", '“': '"', '”': '"', '„': '"', '«': '"', '»': '"', ' ': ' ', ' ': ' ', ' ': ' ',
+  '€': 'EUR', '£': 'GBP', '©': '(c)', '®': '(R)', '™': 'TM', '°': ' deg' }
+function _pdocTranslit(str) {
+  return String(str == null ? '' : str).replace(/[^\x00-\x7E]/g, ch => {
+    if (_PDOC_TR[ch] !== undefined) return _PDOC_TR[ch]
+    const d = ch.normalize('NFD').replace(/[̀-ͯ]/g, '')
+    return /^[\x20-\x7E]+$/.test(d) ? d : ''
+  })
+}
+function _pdocPdfText(str) { return _pdocTranslit(str).replace(/[^\x20-\x7E\n]/g, '') }
 function _pdocSlug(str) {
-  return String(str||'').trim()
+  return _pdocTranslit(str).trim()
     .replace(/[^a-zA-Z0-9\s-]/g, '')
     .replace(/\s+/g, '')
     .slice(0, 40) || 'NexERP'
@@ -39015,7 +39031,7 @@ async function _posBuildReceiptPdf(r) {
   let y = PAGE_H - 70
 
   const wrapText = (text, f, size, maxW) => {
-    const words = String(text).split(' ')
+    const words = _pdocPdfText(text).split(' ')
     const lines = []
     let cur = ''
     for(const w of words) {
@@ -39027,6 +39043,7 @@ async function _posBuildReceiptPdf(r) {
     return lines
   }
   const drawCenter = (text, f, size, color=textColor) => {
+    text = _pdocPdfText(text)
     const w = f.widthOfTextAtSize(text, size)
     page.drawText(text, { x: cardX + (cardW-w)/2, y, size, font:f, color })
     y -= lineH
@@ -39035,6 +39052,7 @@ async function _posBuildReceiptPdf(r) {
     wrapText(text, f, size, maxW).forEach(line => drawCenter(line, f, size, color))
   }
   const drawRow = (left, right, f=regular, size=9, color=textColor) => {
+    left = _pdocPdfText(left); right = _pdocPdfText(right)
     page.drawText(left, { x: cardX+marginX, y, size, font:f, color })
     const rw = f.widthOfTextAtSize(right, size)
     page.drawText(right, { x: cardX+cardW-marginX-rw, y, size, font:f, color })
@@ -41402,14 +41420,14 @@ if('serviceWorker' in navigator){
 <script src="./sd-signatures.js?v=3"></script>
 <script src="./sd-mobile-view.js?v=3"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
-<script src="./payslip-cards.js?v=5"></script>
+<script src="./payslip-cards.js?v=6"></script>
 <script src="./pv-core.js?v=5"></script>
 <script src="./pv-cards.js?v=7"></script>
 <script src="./pv-single.js?v=7"></script>
 <script src="./pv-signatures.js?v=7"></script>
 <script src="./pv-bulk-share.js?v=4"></script>
 <script src="./pv-tools.js?v=3"></script>
-<script src="./pv-print.js?v=9"></script>
+<script src="./pv-print.js?v=10"></script>
 <script src="./booking-free-confirm.js?v=2"></script>
 <script src="./settings-form-fit.js?v=4"></script>
 <script src="./keep-page-scroll.js?v=1"></script>
@@ -41521,7 +41539,7 @@ if('serviceWorker' in navigator){
 <script src="./pay-void.js?v=5"></script>
 <script src="./pay-vlist.js?v=1"></script>
 <script src="./pay-claim.js?v=3"></script>
-<script src="./pay-rcpt.js?v=1"></script>
+<script src="./pay-rcpt.js?v=2"></script>
 <script src="./pay-zip.js?v=1"></script>
 <script src="./pay-rep.js?v=2"></script>
 <script src="./pay-pack.js?v=1"></script>
@@ -41549,7 +41567,7 @@ if('serviceWorker' in navigator){
 <script src="./ffm-po.js?v=10"></script>
 <script src="./dk-cards.js?v=6"></script>
 <script src="./pos-mobile-bar.js?v=1"></script>
-<script src="./dk-doc.js?v=5"></script>
+<script src="./dk-doc.js?v=6"></script>
 <script src="./dk-sign.js?v=2"></script>
 <script src="./dk-share.js?v=2"></script>
 <script src="./dk-sales.js?v=2"></script>
