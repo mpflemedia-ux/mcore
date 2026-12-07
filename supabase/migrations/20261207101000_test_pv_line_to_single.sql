@@ -9,8 +9,10 @@ begin
     select id into tid from public.tenants where name ilike 'maju trading%' order by created_at limit 1;
     if tid is null then raise exception 'ASSERT 0 demo tenant missing'; end if;
     select tenant_id into brz from public.payment_voucher_batches where ref_no = 'PVD-KWSP-DEC-2026-V2' and deleted_at is null limit 1;
-    -- T1 pv__next_ref ignores custom refs (PV-YYYYMMDD-…) and gives the next numeric one for Brzky
-    if public.pv__next_ref(brz, 'PV') is distinct from 'PV-0015' then raise exception 'ASSERT 1 next ref'; end if;
+    -- T1 pv__next_ref ignores custom refs (PV-YYYYMMDD-…) and gives max(PV-####)+1 for Brzky
+    if public.pv__next_ref(brz, 'PV') is distinct from 'PV-' || lpad(((select max((substring(ref_no from '^PV-(\d+)$'))::int) from public.payment_vouchers
+         where tenant_id = brz and ref_no ~ '^PV-\d+$') + 1)::text, 4, '0')
+       or public.pv__next_ref(brz, 'PV') !~ '^PV-\d{4}$' then raise exception 'ASSERT 1 next ref'; end if;
 
     -- fixture: demo PVD PV-2601-0002 (draft, 2 signatures, 1 line) + a second line + an open sign link
     select id into bid from public.payment_voucher_batches where tenant_id = tid and ref_no = 'PV-2601-0002' and deleted_at is null;
