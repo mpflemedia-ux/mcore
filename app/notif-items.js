@@ -150,6 +150,13 @@
   NT.open = function (it) {
     if (!it) return; NT.markRead(it.ids); if (it.live) NT.markSeen([it]); if (it.kind === 'action' && it.row) NT.acted(it.ids);
     (NT.rows || []).forEach(function (n) { if ((it.ids || []).indexOf(n.id) >= 0) n.read_at = n.read_at || new Date().toISOString(); }); try { NT.badge(NT.build()); } catch (e) {}
+    /* Selera Lemuni Cafe (SLC) rider alerts carry link.url to the SLC owner page. Exact-prefix allowlist; any other url is ignored. */
+    var lu = it.row && it.row.link && it.row.link.url;
+    if (typeof lu === 'string' && lu.indexOf('https://mpflemedia-ux.github.io/selera-lemuni-cafe/') === 0) {
+      var w = null; try { w = window.open(lu, '_blank'); if (w) w.opener = null; } catch (e) {}
+      if (!w) location.assign(lu);
+      return;
+    }
     var g = it.go || ['dashboard', {}], p = Object.assign({}, g[1]);
     if (p.taskId) { window._pjOpenTask = p.taskId; delete p.taskId; } // projects.js reads+clears this to auto-open that task's detail (same mechanism as the WhatsApp task deep-link)
     if (p.ref && !p.id) {
