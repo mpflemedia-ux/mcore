@@ -88,6 +88,25 @@ Deno.test('410 -> soft delete + Telegram fallback; no_sub without opt-in stays q
   ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' }, had: { [U]: 1 }, settings: { [U]: { m: { sd: { t: 1 } } } } })); assertEquals(await processOne(N('i'), d), 'skipped:no_sub:telegram_on');
   ({ W, d } = world({ codes: [500] })); assertEquals(await processOne(N('j'), d), 'failed:push_failed'); assertEquals(W.subs[0].fail_count, 1);
 });
+Deno.test('urgent (prio 2) never grouped, never counted or replaced by a later summary', async () => {
+  // (a) prio 2 within 2 min after a normal push -> own push, ?nt= deep link
+  let { W, d } = world(); const a = N('u1'), b = N('u2', { priority: 2, title: 'Rider: masalah' }); W.n.push(a, b);
+  assertEquals(await processOne(a, d), 'sent'); W.now = new Date(W.now.getTime() + 30000);
+  assertEquals(await processOne(b, d), 'sent'); let p = W.pushed[1].b;
+  assertEquals(p.tag, 'mcore-n-u2'); assertEquals(p.url, '/app/?nt=u2'); assertEquals(p.requireInteraction, true); assertEquals(p.replaces, undefined);
+  // (b) normal within 2 min after the urgent one -> must not close the urgent tag (only u1 is grouped/replaced)
+  W.now = new Date(W.now.getTime() + 30000); const c = N('u3', { title: 'Rider: selesai' }); W.n.push(c);
+  assertEquals(await processOne(c, d), 'grouped:n=2'); p = W.pushed[2].b;
+  assertEquals(p.replaces, ['mcore-n-u1']); assert(!p.replaces.includes('mcore-n-u2'));
+  // (b') only an urgent push in the window -> normal push goes out alone, replaces nothing
+  ({ W, d } = world()); const e = N('v1', { priority: 2 }), f = N('v2'); W.n.push(e, f);
+  assertEquals(await processOne(e, d), 'sent'); W.now = new Date(W.now.getTime() + 30000);
+  assertEquals(await processOne(f, d), 'sent'); p = W.pushed[1].b; assertEquals(p.tag, 'mcore-n-v2'); assertEquals(p.url, '/app/?nt=v2'); assertEquals(p.replaces, undefined);
+  // urgent SR (raised to prio 2 via service_requests.priority) is treated the same when it is the earlier push
+  ({ W, d } = world({ sr: { sr9: { id: 'sr9', priority: 'urgent' } } })); const g = N('w1', { ref_table: 'service_requests', ref_id: 'sr9' }), h = N('w2'); W.n.push(g, h);
+  assertEquals(await processOne(g, d), 'sent'); assertEquals(W.pushed[0].b.requireInteraction, true); W.now = new Date(W.now.getTime() + 30000);
+  assertEquals(await processOne(h, d), 'sent'); assertEquals(W.pushed[1].b.replaces, undefined);
+});
 Deno.test('grouping within 2 min -> one summary replacing earlier tags', async () => {
   const { W, d } = world(); const a = N('g1'), b = N('g2', { title: 'SR-202610-0025: new message' }); W.n.push(a, b);
   assertEquals(await processOne(a, d), 'sent'); W.now = new Date(W.now.getTime() + 60000);
