@@ -1981,7 +1981,7 @@ html[data-skip-intro="1"] #intro-skip {
     
       <div id="form-pin" style="display:none">
         <div class="auth-error" id="pin-error"></div>
-        <p style="font-size:13px;color:var(--text-3);margin-bottom:12px" id="pin-hint">Masukkan PIN keselamatan anda</p>
+        <p style="font-size:13px;color:var(--text-3);margin-bottom:12px" id="pin-hint">Masukkan PIN kunci aplikasi anda</p>
         <div class="form-group">
           <label class="form-label">PIN</label>
           <input type="password" id="pin-input" class="form-input" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
@@ -4831,7 +4831,7 @@ function _pinBm() { const l = APP.language || window._pendingPinProfile?.languag
 function _pinT(en, bm) { return _pinBm() ? bm : en }
 function _pinApplyLang() {
   const set = (id, txt) => { const el = document.getElementById(id); if(el) el.textContent = txt }
-  set('pin-hint', _pinT('Enter your security PIN', 'Masukkan PIN keselamatan anda'))
+  set('pin-hint', _pinT('Enter your app lock PIN', 'Masukkan PIN kunci aplikasi anda'))
   set('btn-pin', _pinT('Verify PIN', 'Sahkan PIN'))
   set('btn-pin-cancel', _pinT('Cancel', 'Batal'))
 }
@@ -5010,7 +5010,7 @@ function _obcItems() {
   const stored = perms.onboarding_checklist_items || {}
   const items = [
     { key:'first_login', en:'First login', bm:'Log masuk pertama kali', done:true, onclick:'' },
-    { key:'security_pin', en:'Set up your security PIN', bm:'Tetapkan PIN keselamatan anda', done: !!perms.pin_enabled, onclick:"openPage('settings',{})" },
+    { key:'security_pin', en:'Set up your app lock PIN', bm:'Tetapkan PIN kunci aplikasi anda', done: !!perms.pin_enabled, onclick:"openPage('settings',{})" },
   ]
   _onbVisibleNavItems().forEach(item => {
     const k = 'visited_'+item.id
@@ -15506,7 +15506,7 @@ async function renderSettings(params={}) {
         {id:'stg-tax', en:'Tax Guidance', bm:'Panduan Cukai'},
         {id:'stg-docgen', en:'Doc Generator', bm:'Penjana Dokumen'},
         {id:'stg-periodlock', en:'Period Lock', bm:'Kunci Tempoh'},
-        {id:'stg-pin', en:'Security PIN', bm:'PIN Keselamatan'},
+        {id:'stg-pin', en:'App Lock PIN', bm:'PIN Kunci Aplikasi'},
         {id:'stg-replay-tour', en:'Welcome Tour', bm:'Tur Panduan'},
         {id:'stg-backup', en:'Data Backup', bm:'Sandaran Data'},
         {id:'stg-fraud', en:'Fraud Check', bm:'Semakan Penipuan'},
@@ -15517,7 +15517,7 @@ async function renderSettings(params={}) {
       )
     } else {
       items.push(
-        {id:'stg-pin', en:'Security PIN', bm:'PIN Keselamatan'},
+        {id:'stg-pin', en:'App Lock PIN', bm:'PIN Kunci Aplikasi'},
         {id:'stg-docgen', en:'Doc Generator', bm:'Penjana Dokumen'},
         {id:'stg-replay-tour', en:'Welcome Tour', bm:'Tur Panduan'}
       )
@@ -15895,11 +15895,11 @@ async function renderSettings(params={}) {
     </div>
   </div>` : ''}
   <div class="card" style="max-width:500px;margin-top:16px" id="stg-pin">
-    <div class="card-header"><div class="card-title">${APP.language==='bm'?'PIN Keselamatan (2FA)':'Security PIN (2FA)'}</div></div>
+    <div class="card-header"><div class="card-title">${APP.language==='bm'?'PIN Kunci Aplikasi':'App Lock PIN'}</div></div>
     <div style="padding:16px">
       <p style="font-size:12px;color:var(--text-3);margin-bottom:10px">${APP.language==='bm'
-        ?'Selepas login, diminta PIN 4–8 digit. Disimpan hash di profil (bukan plain text).'
-        :'After login, you will be asked for a 4–8 digit PIN. Stored as a hash on your profile.'}</p>
+        ?'Mengunci aplikasi pada peranti ini selepas log masuk (PIN 4–8 digit). Bukan pengganti kata laluan dan bukan faktor kedua.'
+        :'Locks the app on this device after you sign in (4–8 digit PIN). Not a replacement for your password and not a second factor.'}</p>
       ${_pinInSupport() ? `<div role="note" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--text);background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:12px"><i class="ti ti-user-shield" style="color:var(--warning);font-size:16px;flex:0 0 auto"></i><span>${APP.language==='bm'?'Ini PIN akaun anda sendiri (Platform Admin), bukan akaun tenant ini. PIN pengguna tenant hanya boleh ditukar oleh pengguna itu sendiri.':'This is YOUR own (Platform Admin) PIN, not this tenant\'s account. A tenant user\'s PIN can only be changed by that user.'}</span></div>` : ''}
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px">
         <input type="checkbox" id="pin-enable" ${(APP.user.permissions&&APP.user.permissions.pin_enabled)?'checked':''}>
@@ -41520,6 +41520,7 @@ if('serviceWorker' in navigator){
 <script src="./lc-lesson.js?v=1"></script>
 <script src="./lc-help.js?v=1"></script>
 <script src="./pa-core.js?v=8"></script>
+<script src="./pin-lock.js?v=1"></script>
 <script src="./pa-guard.js?v=1"></script>
 <script src="./pa-misc.js?v=1"></script>
 <script src="./wa-doc-i18n.js?v=3"></script>
