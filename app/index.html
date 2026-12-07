@@ -1981,13 +1981,13 @@ html[data-skip-intro="1"] #intro-skip {
     
       <div id="form-pin" style="display:none">
         <div class="auth-error" id="pin-error"></div>
-        <p style="font-size:13px;color:var(--text-3);margin-bottom:12px" id="pin-hint">Enter your security PIN</p>
+        <p style="font-size:13px;color:var(--text-3);margin-bottom:12px" id="pin-hint">Masukkan PIN keselamatan anda</p>
         <div class="form-group">
           <label class="form-label">PIN</label>
           <input type="password" id="pin-input" class="form-input" inputmode="numeric" maxlength="8" placeholder="••••••" autocomplete="one-time-code">
         </div>
-        <button class="btn btn-primary" style="width:100%;margin-top:8px" id="btn-pin" onclick="doVerifyPin()">Verify PIN</button>
-        <button class="btn btn-outline" style="width:100%;margin-top:8px" onclick="doPinCancel()">Cancel</button>
+        <button class="btn btn-primary" style="width:100%;margin-top:8px;white-space:nowrap" id="btn-pin" onclick="doVerifyPin()">Sahkan PIN</button>
+        <button class="btn btn-outline" style="width:100%;margin-top:8px;white-space:nowrap" id="btn-pin-cancel" onclick="doPinCancel()">Batal</button>
       </div>
 <div id="form-forgot" style="display:none">
       <div class="auth-form">
@@ -4826,6 +4826,20 @@ function _pinSessionKey() { return 'nexerp_pin_ok_' + (APP.user?.id || '') }
 function _pinIsVerified() { return sessionStorage.getItem(_pinSessionKey()) === '1' }
 function _pinMarkVerified() { sessionStorage.setItem(_pinSessionKey(), '1') }
 function _pinClearVerified() { sessionStorage.removeItem(_pinSessionKey()) }
+// PIN screen language: the saved choice (nexerp_lang → APP.language, also the EN/BM buttons), else profile, default BM.
+function _pinBm() { const l = APP.language || window._pendingPinProfile?.language || 'bm'; return l !== 'en' }
+function _pinT(en, bm) { return _pinBm() ? bm : en }
+function _pinApplyLang() {
+  const set = (id, txt) => { const el = document.getElementById(id); if(el) el.textContent = txt }
+  set('pin-hint', _pinT('Enter your security PIN', 'Masukkan PIN keselamatan anda'))
+  set('btn-pin', _pinT('Verify PIN', 'Sahkan PIN'))
+  set('btn-pin-cancel', _pinT('Cancel', 'Batal'))
+}
+// Platform Admin in support mode: Settings still edits the PA's OWN profile (like Push), never the tenant's users.
+function _pinInSupport() {
+  try { if(window.PAE && PAE.inSupport) return !!PAE.inSupport() } catch(e) {}
+  try { return isPlatformAdmin() && !!sessionStorage.getItem('mcore_support_session') } catch(e) { return false }
+}
 
 async function _userPinHash() {
   const perms = APP.user?.permissions
@@ -4866,12 +4880,9 @@ async function _requirePinGate(user) {
   const tabs = document.querySelector('.auth-tabs'); if(tabs) tabs.style.display = 'none'
   const fp = document.getElementById('form-pin')
   if(fp) fp.style.display = 'block'
-  const hint = document.getElementById('pin-hint')
-  if(hint) hint.textContent = (APP.language==='bm' || profile.language==='bm')
-    ? 'Masukkan PIN keselamatan anda'
-    : 'Enter your security PIN'
   window._pendingPinUser = user
   window._pendingPinProfile = profile
+  _pinApplyLang()
   return true // gated
 }
 
@@ -4881,7 +4892,7 @@ async function doVerifyPin() {
   const pin = (document.getElementById('pin-input')?.value || '').trim()
   errEl?.classList.remove('show')
   if(pin.length < 4) {
-    if(errEl) { errEl.textContent = 'PIN must be at least 4 digits.'; errEl.classList.add('show') }
+    if(errEl) { errEl.textContent = _pinT('PIN must be at least 4 digits.', 'PIN mesti sekurang-kurangnya 4 digit.'); errEl.classList.add('show') }
     return
   }
   if(btn) { btn.disabled = true; btn.innerHTML = '<div class="spinner"></div>' }
@@ -4896,8 +4907,8 @@ async function doVerifyPin() {
       exp = p?.pin_hash
     }
     if(hash !== exp) {
-      if(errEl) { errEl.textContent = APP.language==='bm'?'PIN salah.':'Incorrect PIN.'; errEl.classList.add('show') }
-      if(btn) { btn.disabled = false; btn.textContent = 'Verify PIN' }
+      if(errEl) { errEl.textContent = _pinT('Incorrect PIN.', 'PIN salah.'); errEl.classList.add('show') }
+      if(btn) { btn.disabled = false; btn.textContent = _pinT('Verify PIN', 'Sahkan PIN') }
       return
     }
     _pinMarkVerified()
@@ -4908,9 +4919,9 @@ async function doVerifyPin() {
     const tabs = document.querySelector('.auth-tabs'); if(tabs) tabs.style.display = ''
     await loadUserSession(user, { skipPin: true })
   } catch(e) {
-    if(errEl) { errEl.textContent = e.message; errEl.classList.add('show') }
+    if(errEl) { errEl.textContent = (typeof _errMsg === 'function' ? _errMsg(e) : e.message); errEl.classList.add('show') }
   }
-  if(btn) { btn.disabled = false; btn.textContent = 'Verify PIN' }
+  if(btn) { btn.disabled = false; btn.textContent = _pinT('Verify PIN', 'Sahkan PIN') }
 }
 
 async function doPinCancel() {
@@ -4948,7 +4959,7 @@ async function _settingsSavePin() {
   APP.user.permissions = perms
   _pinClearVerified()
   if(enabled) _pinMarkVerified()
-  showToast(isBm?'PIN disimpan.':'PIN saved.', 'success')
+  showToast(_pinInSupport() ? (isBm?'PIN akaun Platform Admin anda disimpan (bukan akaun tenant ini).':'Your own Platform Admin PIN was saved (not this tenant\'s account).') : (isBm?'PIN disimpan.':'PIN saved.'), 'success')
 }
 
 // ── Staff onboarding: Getting Started checklist + Welcome Tour ──────────
@@ -6203,6 +6214,7 @@ function _applyAuthPageLang() {
   const en = document.getElementById('auth-lang-en'), bm = document.getElementById('auth-lang-bm')
   if(en) { en.classList.toggle('on', !isBm); en.setAttribute('aria-pressed', String(!isBm)) }
   if(bm) { bm.classList.toggle('on', isBm); bm.setAttribute('aria-pressed', String(isBm)) }
+  if(typeof _pinApplyLang === 'function') _pinApplyLang()
   set('tab-login', isBm ? 'Log Masuk' : 'Sign In')
   set('tab-register', isBm ? 'Daftar' : 'Register')
   set('lbl-login-email', isBm ? 'Emel' : 'Email')
@@ -15888,6 +15900,7 @@ async function renderSettings(params={}) {
       <p style="font-size:12px;color:var(--text-3);margin-bottom:10px">${APP.language==='bm'
         ?'Selepas login, diminta PIN 4–8 digit. Disimpan hash di profil (bukan plain text).'
         :'After login, you will be asked for a 4–8 digit PIN. Stored as a hash on your profile.'}</p>
+      ${_pinInSupport() ? `<div role="note" style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--text);background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--warning);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:12px"><i class="ti ti-user-shield" style="color:var(--warning);font-size:16px;flex:0 0 auto"></i><span>${APP.language==='bm'?'Ini PIN akaun anda sendiri (Platform Admin), bukan akaun tenant ini. PIN pengguna tenant hanya boleh ditukar oleh pengguna itu sendiri.':'This is YOUR own (Platform Admin) PIN, not this tenant\'s account. A tenant user\'s PIN can only be changed by that user.'}</span></div>` : ''}
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px">
         <input type="checkbox" id="pin-enable" ${(APP.user.permissions&&APP.user.permissions.pin_enabled)?'checked':''}>
         ${APP.language==='bm'?'Aktifkan PIN':'Enable PIN'}
