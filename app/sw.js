@@ -1,4 +1,4 @@
-const CACHE='mcore-shell-v146'
+const CACHE='mcore-shell-v147'
 self.addEventListener('install',e=>{e.waitUntil(self.skipWaiting())})
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))).then(()=>self.clients.claim()))})
 self.addEventListener('fetch',e=>{
@@ -44,11 +44,23 @@ self.addEventListener('notificationclick',e=>{
     return
   }
   const url=new URL(d.url||'/app/',self.location.origin).href
+  // Single-item push (?nt=) is marked read server-side here (signed token, same as the 'read' action), so read_at
+  // never depends on the page; summary pushes (?ntp=1) stay unread. An open M-Core window must ack the deep link
+  // within 2 s (no reload, open forms safe); without an ack it is navigated to the ?nt= URL, else a new window opens.
+  const one=/[?&]nt=/.test(url)&&d.fn&&d.nid&&d.uid&&d.rt
   e.waitUntil((async()=>{
+    const rd=one?fetch(d.fn,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',id:d.nid,uid:d.uid,t:d.rt})}).catch(()=>{}):null
     const all=await self.clients.matchAll({type:'window',includeUncontrolled:true})
     const c=all.find(w=>new URL(w.url).pathname.indexOf('/app')===0)
-    if(c){try{await c.focus()}catch(_){}c.postMessage({type:'mcore-open',url});return}
-    if(self.clients.openWindow) await self.clients.openWindow(url)
+    if(c){
+      try{await c.focus()}catch(_){}
+      const acked=await new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}}
+        try{const ch=new MessageChannel();ch.port1.onmessage=ev=>fin(!!(ev.data&&ev.data.ack));c.postMessage({type:'mcore-open',url},[ch.port2])}catch(_){fin(false)}
+        setTimeout(()=>fin(false),2000)})
+      if(!acked){let nav=null;try{if(c.navigate)nav=await c.navigate(url)}catch(_){nav=null}
+        if(nav){try{await nav.focus()}catch(_){}}else if(self.clients.openWindow) await self.clients.openWindow(url)}
+    } else if(self.clients.openWindow) await self.clients.openWindow(url)
+    if(rd) await rd
   })())
 })
 // Browser rotated the subscription: re-subscribe; the app saves the new endpoint on next open (old one is cleaned up on 410).
