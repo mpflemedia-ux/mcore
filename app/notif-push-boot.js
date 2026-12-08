@@ -36,8 +36,11 @@
   tick(); setInterval(tick, 1000);
   try {
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
-      var m = e && e.data; if (!m || m.type !== 'mcore-open' || !ready()) return;
-      var d = parse(String(m.url || '').split('?')[1] || ''); if (d) P.route(d);
+      var m = e && e.data; if (!m || m.type !== 'mcore-open') return;
+      /* always ack (sw.js waits <= 2 s, then reloads with ?nt=); not logged in yet -> keep it as pend for tick() */
+      try { if (e.ports && e.ports[0]) e.ports[0].postMessage({ ack: 1 }); } catch (x) {}
+      var d = parse(String(m.url || '').split('?')[1] || ''); if (!d) return;
+      if (ready()) P.route(d); else pend = d;
     });
   } catch (e) {}
   /* app-side inserts into notifications -> ask push-send to deliver (server re-reads rows; idempotent) */
