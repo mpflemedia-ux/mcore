@@ -17524,7 +17524,7 @@ async function renderCustomerForm(id=null) {
     <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.name}</label>
-        <input id="cf-name" type="text" class="form-input" value="${_aiEscapeHtml(cust.name||'')}" placeholder="Nama penuh / Company name">
+        <input id="cf-name" type="text" class="form-input" data-titlecase value="${_aiEscapeHtml(cust.name||'')}" placeholder="Nama penuh / Company name">
       </div>
       <div class="form-group">
         <label class="form-label">${t.email}</label>
@@ -19900,7 +19900,7 @@ async function renderCOAForm(id=null) {
       </div>
       <div class="form-group" style="grid-column:1/-1">
         <label class="form-label">${t.name}</label>
-        <input id="cf-name" type="text" class="form-input" value="${acc.name_en||''}" placeholder="Cash in Hand">
+        <input id="cf-name" type="text" class="form-input" data-titlecase value="${acc.name_en||''}" placeholder="Cash in Hand">
       </div>
       <div class="form-group" style="grid-column:1/-1;flex-direction:row;align-items:center;gap:8px">
         <input id="cf-active" type="checkbox" ${acc.is_active===false?'':'checked'} style="width:auto">
@@ -28013,7 +28013,7 @@ async function renderSupplierForm(id=null) {
   <div class="card" style="max-width:600px">
     <div id="supp-form-err" class="auth-error" style="margin:16px 16px 0;display:none"></div>
     <div style="padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:16px">
-      <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.name}</label><input id="sf-name" type="text" class="form-input" value="${supp.name?_aiEscapeHtml(supp.name):''}"></div>
+      <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.name}</label><input id="sf-name" type="text" class="form-input" data-titlecase value="${supp.name?_aiEscapeHtml(supp.name):''}"></div>
       <div class="form-group"><label class="form-label">${t.phone}</label><input id="sf-phone" type="text" class="form-input" value="${supp.phone||''}" placeholder="+601X-XXXXXXX"></div>
       <div class="form-group"><label class="form-label">${t.email}</label><input id="sf-email" type="email" class="form-input" value="${supp.email||''}"></div>
       <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.address}</label><textarea id="sf-address" class="form-input" rows="2">${supp.address||''}</textarea></div>
@@ -31158,7 +31158,7 @@ async function renderEmployeeForm(id, fromApplicantId) {
   </div>` : ''}
   <div class="card" style="max-width:600px;padding:20px">
     <div class="app-row2">
-      <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.name}</label><input id="emp-name" class="form-input" value="${_aiEscapeHtml(src.name||'')}"></div>
+      <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.name}</label><input id="emp-name" class="form-input" data-titlecase value="${_aiEscapeHtml(src.name||'')}"></div>
       <div class="form-group" style="grid-column:1/-1"><label class="form-label">Staff ID</label><input id="emp-staff-code" class="form-input" data-no-titlecase="1" autocapitalize="characters" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()" value="${_aiEscapeHtml(String(src.staff_code||'').trim().toUpperCase())}"></div>
       <div class="form-group"><label class="form-label">${t.ic}</label><input id="emp-ic" class="form-input" placeholder="${t.icPh}" value="${src.ic_no||''}"></div>
       <div class="form-group"><label class="form-label">${t.position}</label><input id="emp-position" class="form-input" value="${_aiEscapeHtml(src.position||'')}"></div>
@@ -41255,7 +41255,7 @@ if('serviceWorker' in navigator){
 </script>
 <script src="./pdoc-customer-lock.js?v=8"></script>
 <script src="./pdoc-invoice-terms.js?v=5"></script>
-<script src="./title-case-inputs.js?v=3"></script>
+<script src="./title-case-inputs.js?v=4"></script>
 <script src="./public-apply.js?v=3"></script>
 <script src="./public-apply-bank.js?v=1"></script>
 <script src="./payslip-band-align.js?v=1"></script>
