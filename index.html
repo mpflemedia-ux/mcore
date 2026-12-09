@@ -298,7 +298,7 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
   color: var(--muted); font-size: 1.02rem; max-width: 28rem;
   margin-bottom: 10px; line-height: 1.55;
 }
-.hero .proof {
+.hero .hero-proof {
   color: var(--muted); font-size: 0.88rem; max-width: 28rem;
   margin-bottom: 24px; line-height: 1.5; opacity: 0.9;
 }
@@ -669,6 +669,48 @@ footer a:hover { color: var(--cyan); }
   flex: 1; min-width: 200px; height: 40px; padding: 0 12px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--bg-2); color: var(--muted); font-size: 13px;
 }
+
+/* ---- Landing UI/UX audit fixes ---- */
+/* Anchor targets clear the sticky header */
+section[id] { scroll-margin-top: 76px; }
+/* Light theme: small accent text + filled accent controls reach WCAG AA (derived from existing tokens) */
+html[data-theme="light"] .eyebrow,
+html[data-theme="light"] .usp-label,
+html[data-theme="light"] .setup-card .free-note,
+html[data-theme="light"] .svc-price .tier .rm { color: color-mix(in srgb, var(--teal) 85%, var(--text)); }
+html[data-theme="light"] .btn-primary,
+html[data-theme="light"] .nav-cta,
+html[data-theme="light"] .bill-toggle button.active,
+html[data-theme="light"] .ribbon { background: color-mix(in srgb, var(--cyan) 70%, var(--text)); }
+.foot-top { color: var(--muted); }
+/* Tablet: nav fits one row */
+@media (min-width: 721px) and (max-width: 960px) {
+  .nav-inner { padding: 14px 16px; gap: 8px; }
+  .nav-actions { gap: 2px; }
+  .nav-link { padding: 0 7px; }
+  .nav-lang { padding: 0 8px; }
+  .nav-cta { padding: 0 10px; }
+  .logo-lockup { max-width: 120px; }
+}
+/* Touch sizes (phone + tablet): tap targets ≥ 44px */
+@media (max-width: 960px) {
+  .logo, .nav-link, .nav-btn, .nav-lang, .nav-cta { min-height: 44px; height: 44px; }
+  .nav-btn.theme-toggle { min-width: 44px; }
+  .bill-toggle button { height: 44px; }
+  .btn-sm { height: 44px; }
+  .foot-top { min-height: 44px; }
+  .scroll-fab { width: 44px; height: 44px; }
+}
+/* Phone: menu scrolls away instead of pinning ~260px over content */
+@media (max-width: 720px) {
+  .nav { position: relative; }
+  section[id] { scroll-margin-top: 12px; }
+  .btn-row .btn { flex: 1 1 auto; }
+}
+/* Referral: error under each field */
+.ref-err { font-size: 12px; color: #F87171; }
+.ref-field input[aria-invalid="true"] { border-color: #F87171; }
+html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color: color-mix(in srgb, #F87171 60%, var(--text)); }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script type="application/ld+json">
@@ -753,7 +795,7 @@ footer a:hover { color: var(--cyan); }
       <div class="hero-badge"><i></i><span data-i18n="hero_badge">For your business</span></div>
       <h1 data-i18n="hero_title">One login for your business.<br><em>Sales, stock, payroll, and the books.</em></h1>
       <p class="sub" data-i18n="hero_sub">You run it. Or we run it for you.</p>
-      <p class="proof" data-i18n="hero_proof">EPF, SOCSO, EIS, PCB. Roles so staff only see what you allow.</p>
+      <p class="hero-proof" data-i18n="hero_proof">EPF, SOCSO, EIS, PCB. Roles so staff only see what you allow.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="https://mpflemedia.my/app/" data-i18n="hero_cta_primary">Start free</a>
         <a class="btn btn-ghost" data-wa-talk href="https://wa.me/60122073140?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
@@ -1095,6 +1137,7 @@ const I18N = {
     ref_submit:'Join Referral Program', ref_copy:'Copy link',
     ref_result_lede:'You\'re in! Share this link, you\'ll get commission on every paid signup.',
     ref_err_required:'Please fill in name, phone, email and all bank details.',
+    ref_err_field:'This field is required.',
     ref_err_generic:'Something went wrong. Please try again.',
     ref_submitting:'Submitting…', ref_copied:'Copied!'
   },
@@ -1150,6 +1193,7 @@ const I18N = {
     ref_submit:'Sertai Program Referral', ref_copy:'Salin link',
     ref_result_lede:'Anda dah daftar! Kongsi link ni, anda dapat komisen setiap signup berbayar.',
     ref_err_required:'Sila isi nama, no telefon, emel dan semua butiran bank.',
+    ref_err_field:'Ruangan ini wajib diisi.',
     ref_err_generic:'Ada masalah. Sila cuba lagi.',
     ref_submitting:'Menghantar…', ref_copied:'Disalin!'
   }
@@ -1296,9 +1340,17 @@ async function submitReferralPartner() {
   const bankAccName = document.getElementById('ref-bank-acc-name').value.trim();
   const qrUrl = '';
 
-  if (!fullName || !phone || !email || !bankName || !bankAccNo || !bankAccName) {
-    msgEl.textContent = t.ref_err_required;
-    msgEl.hidden = false;
+  document.querySelectorAll('#refForm .ref-err').forEach(e => e.remove());
+  const missing = [...document.querySelectorAll('#refForm .ref-field input[required]')].filter(i => !i.value.trim());
+  document.querySelectorAll('#refForm .ref-field input').forEach(i => i.removeAttribute('aria-invalid'));
+  if (missing.length) {
+    missing.forEach(i => {
+      i.setAttribute('aria-invalid', 'true');
+      const e = document.createElement('div'); e.className = 'ref-err'; e.id = i.id + '-err'; e.textContent = t.ref_err_field;
+      i.setAttribute('aria-describedby', e.id); i.insertAdjacentElement('afterend', e);
+      i.addEventListener('input', () => { i.removeAttribute('aria-invalid'); e.remove(); }, { once: true });
+    });
+    missing[0].focus();
     return;
   }
   if (!refSb) {
