@@ -777,7 +777,7 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
       <p class="sub" data-i18n="hero_sub">You run it. Or we run it for you.</p>
       <p class="hero-proof" data-i18n="hero_proof">EPF, SOCSO, EIS, PCB. Roles so staff only see what you allow.</p>
       <div class="btn-row">
-        <a class="btn btn-primary" href="https://mpflemedia.my/app/" data-i18n="hero_cta_primary">Start free</a>
+        <a class="btn btn-primary" href="https://mpflemedia.my/app/?signup=1" data-signup data-i18n="hero_cta_primary">Start free</a>
         <a class="btn btn-ghost" data-wa-talk href="https://wa.me/60122073140?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
       </div>
     </div>
@@ -970,7 +970,7 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
     <h2 data-i18n="hero_title">One login for your business.<br><em>Sales, stock, payroll, and the books.</em></h2>
     <p data-i18n="hero_sub">You run it. Or we run it for you.</p>
     <div class="btn-row">
-      <a class="btn btn-primary" href="https://mpflemedia.my/app/" data-i18n="hero_cta_primary">Start free</a>
+      <a class="btn btn-primary" href="https://mpflemedia.my/app/?signup=1" data-signup data-i18n="hero_cta_primary">Start free</a>
       <a class="btn btn-ghost" data-wa-talk href="https://wa.me/60122073140?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
     </div>
   </section>
@@ -1346,6 +1346,19 @@ function initNavMenu(nav) {
   if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
   window.syncNavMenu();
 }
+// "Start free" -> app Register tab; forward traffic-source params from this landing URL (sanitised)
+function syncSignupLinks() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const out = new URLSearchParams({ signup: '1' });
+    ['src', 'utm_source', 'utm_medium', 'utm_campaign', 'ref'].forEach(k => {
+      const v = String(q.get(k) || '').replace(/[^A-Za-z0-9_.\-]/g, '').slice(0, 64);
+      if (v) out.set(k, v);
+    });
+    const href = 'https://mpflemedia.my/app/?' + out.toString();
+    document.querySelectorAll('a[data-signup]').forEach(a => { a.href = href; });
+  } catch (e) {}
+}
 function toggleLang() { applyLang(currentLang === 'en' ? 'ms' : 'en'); }
 
 async function submitReferralPartner() {
@@ -1533,6 +1546,7 @@ function boot() {
     applyLang(currentLang);
     const nav = document.getElementById('nav');
     initNavMenu(nav);
+    syncSignupLinks();
     const scrollFab = document.getElementById('scrollFab');
     window.addEventListener('scroll', () => {
       if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
