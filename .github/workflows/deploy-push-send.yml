@@ -1,0 +1,43 @@
+name: deploy-push-send
+# Deploys ONLY the push-send edge function (Web Push sender) to Supabase project wjqhhnjlgoigoagsnsen.
+# Runs its unit tests first (pure, no network). Needs repo secret SUPABASE_ACCESS_TOKEN. Logs status codes only.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/push-send/**'
+concurrency:
+  group: deploy-push-send
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wjqhhnjlgoigoagsnsen
+    steps:
+      - name: Check secret
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error title=Missing secret::SUPABASE_ACCESS_TOKEN is not set (repo Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Unit tests (pure, no network)
+        run: deno test --no-check supabase/functions/push-send/
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy push-send (no gateway JWT — secret / user JWT / signed token checked inside)
+        run: supabase functions deploy push-send --project-ref "$PROJECT_REF" --use-api --no-verify-jwt --yes
+      - name: Smoke check (must not be 404)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "https://$PROJECT_REF.supabase.co/functions/v1/push-send")
+          echo "push-send → HTTP $code"
+          [ "$code" = "404" ] && exit 1 || exit 0

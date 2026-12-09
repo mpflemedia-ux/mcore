@@ -19,6 +19,7 @@ function world(over: Row = {}) {
     settings: async (t, u) => W.settings[u] ? { settings: W.settings[u] } : null,
     tenantSettings: async (t) => W.ts[t] ? { settings: W.ts[t] } : null,
     subs: async (t, u) => W.subs.filter((s: Row) => s.tenant_id === t && s.user_id === u && !s.deleted_at),
+    userSubs: async (u) => W.subs.filter((s: Row) => s.user_id === u && !s.deleted_at),
     hadSub: async (t, u) => !!W.had[u] || W.subs.some((s: Row) => s.user_id === u),
     touchSub: async (id, p) => { Object.assign(W.subs.find((s: Row) => s.id === id), p); },
     telegramChat: async (t, u) => W.tg[u] || null,
@@ -186,4 +187,29 @@ Deno.test('tick: anonymous public-page message (sd-result bellAdmins row) reache
   const r = await handle({ action: 'tick' }, new Headers({ 'x-push-secret': 'S3\n' }), d);
   assertEquals(r.status, 200); assertEquals(r.body.flush.sent, 1); assertEquals(W.pushed.at(-1).s, 'sp');
   assertEquals((await flush(d, 15)).sent, undefined); /* deduped on next tick */
+});
+
+Deno.test('platform.* to platform_admin: pushed to subs in any tenant (one per device); other types keep same-tenant rule', async () => {
+  const TX = 'ten-x';
+  const subs = [{ id: 'p1', tenant_id: TP, user_id: PA, endpoint: 'dev-A', lang: 'en', fail_count: 0 }, { id: 'p2', tenant_id: 'ten-y', user_id: PA, endpoint: 'dev-A', lang: 'en', fail_count: 0 }, { id: 'p3', tenant_id: 'ten-y', user_id: PA, endpoint: 'dev-B', lang: 'bm', fail_count: 0 }];
+  const prof = { [U]: { id: U, tenant_id: T, role: 'staff' }, [PA]: { id: PA, tenant_id: TX, role: 'platform_admin' } };
+  const sig = N('ps1', { tenant_id: TX, user_id: PA, category: 'self', kind: 'for_you', type: 'platform.signup', priority: 1, title: 'New signup: X', ref_table: 'tenants' });
+  // 1) platform.signup, PA's active tenant has no sub -> pushed to the 2 devices (dev-A once)
+  let w = world({ subs: JSON.parse(JSON.stringify(subs)), prof });
+  assertEquals(await processOne(sig, w.d), 'sent');
+  assertEquals(w.W.pushed.map((x: Row) => x.s).sort(), ['p1', 'p3']);
+  // 2) same row but another type -> current rule (no sub in active tenant)
+  w = world({ subs: JSON.parse(JSON.stringify(subs)), prof });
+  assertEquals(await processOne({ ...sig, id: 'ps2', type: 'assigned.x' }, w.d), 'skipped:no_sub');
+  assertEquals(w.W.pushed.length, 0);
+  // 3) platform.* row in a tenant that is not the PA's active one -> still delivered
+  w = world({ subs: JSON.parse(JSON.stringify(subs)), prof });
+  assertEquals(await processOne({ ...sig, id: 'ps3', tenant_id: 'ten-z' }, w.d), 'sent');
+  // 4) platform.* to a non-PA in another tenant -> tenant rule
+  w = world({ subs: JSON.parse(JSON.stringify(subs)), prof });
+  assertEquals(await processOne({ ...sig, id: 'ps4', user_id: U, tenant_id: 'ten-z' }, w.d), 'skipped:tenant');
+  // 5) PA with no subscription anywhere -> skipped:no_sub, nothing pushed
+  w = world({ subs: [], prof });
+  assertEquals(await processOne({ ...sig, id: 'ps5' }, w.d), 'skipped:no_sub');
+  assertEquals(w.W.pushed.length, 0);
 });
