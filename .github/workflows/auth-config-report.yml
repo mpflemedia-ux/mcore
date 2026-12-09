@@ -1,0 +1,54 @@
+name: auth-config-report
+# READ ONLY. GET /v1/projects/{ref}/config/auth and print derived, non-sensitive facts about sign-up email:
+# confirmation on/off, custom SMTP yes/no (+ provider host only), email rate limits, confirmation template checks
+# (subject, language guess, branding, redirect). Never prints emails, keys, passwords or the template body.
+on:
+  workflow_dispatch:
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wjqhhnjlgoigoagsnsen
+    steps:
+      - name: Read auth config (derived facts only)
+        run: |
+          set -eu
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN missing"; exit 1; }
+          f=$(mktemp)
+          code=$(curl -sS -o "$f" -w '%{http_code}' "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN") || code=000
+          echo "HTTP $code"
+          [ "${code#2}" != "$code" ] || { rm -f "$f"; exit 1; }
+          jq -r '
+            def has(s): ((. // "") | test(s; "i"));
+            (.mailer_templates_confirmation_content // "") as $t |
+            [
+              "email_signup_enabled=\(.external_email_enabled)",
+              "email_confirmation_required=\((.mailer_autoconfirm // false) | not)",
+              "secure_email_change=\(.mailer_secure_email_change_enabled)",
+              "custom_smtp=\(((.smtp_host // "") | length) > 0)",
+              "smtp_provider_host=\(if ((.smtp_host // "") | length) > 0 then .smtp_host else "-" end)",
+              "smtp_sender_name_set=\(((.smtp_sender_name // "") | length) > 0)",
+              "rate_limit_email_sent_per_hour=\(.rate_limit_email_sent)",
+              "rate_limit_otp=\(.rate_limit_otp)",
+              "rate_limit_verify=\(.rate_limit_verify)",
+              "rate_limit_token_refresh=\(.rate_limit_token_refresh)",
+              "smtp_max_frequency_sec=\(.smtp_max_frequency)",
+              "site_url_is_app=\((.site_url // "") | test("^https://mpflemedia\\.my/app/?$"))",
+              "site_url_host=\((.site_url // "") | sub("^https?://"; "") | sub("/.*$"; ""))",
+              "redirect_allow_list_has_app=\((.uri_allow_list // "") | test("mpflemedia\\.my/app"))",
+              "confirm_subject=\(.mailer_subjects_confirmation // "(default)")",
+              "confirm_template_custom=\(($t | length) > 0)",
+              "confirm_template_len=\($t | length)",
+              "confirm_template_has_ConfirmationURL=\($t | has("ConfirmationURL"))",
+              "confirm_template_has_RedirectTo=\($t | has("RedirectTo"))",
+              "confirm_template_bm_words=\($t | has("sahkan|pengesahan|akaun anda|klik"))",
+              "confirm_template_en_words=\($t | has("confirm your|sign ?up|follow this link"))",
+              "confirm_template_brand_mcore=\($t | has("m-?core"))",
+              "confirm_template_brand_mpflemedia=\($t | has("mpflemedia"))",
+              "confirm_template_has_img=\($t | has("<img"))"
+            ] | .[]' "$f"
+          rm -f "$f"
