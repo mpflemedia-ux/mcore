@@ -171,65 +171,41 @@ html[data-theme="light"] .hero-wash {
 html[data-theme="dark"] .theme-toggle .icon-sun { display: inline; }
 html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 
-/* Mobile: readable, aligned controls */
+.nav-right { display: flex; align-items: center; gap: 6px; }
+.nav-menu-btn, .cta-short { display: none; }
+.nav-menu-btn span { font-size: 18px; line-height: 1; }
+
+/* Phone: one-row header (logo + Log in + menu); links/theme/lang in a dropdown panel */
 @media (max-width: 720px) {
-  .nav-inner {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 12px 14px 14px;
-    gap: 10px;
-  }
-  .logo {
-    font-size: 1.08rem;
-    line-height: 1.2;
-  }
+  .nav-inner { position: relative; padding: 8px 14px; gap: 8px; }
+  .nav-right { gap: 8px; }
+  .nav-menu-btn { display: inline-flex; width: 44px; min-width: 44px; }
+  .cta-long { display: none; }
+  .cta-short { display: inline; }
+  .nav-cta { font-size: 13px; padding: 0 14px; border-radius: 10px; }
   .nav-actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    width: 100%;
+    display: none;
+    position: absolute; top: calc(100% + 4px); left: 12px; right: 12px;
+    grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--r);
+    box-shadow: 0 24px 48px -28px rgba(0,0,0,.45);
   }
+  .nav.menu-open .nav-actions { display: grid; }
+  .nav.menu-open { background: color-mix(in srgb, var(--bg) 92%, transparent); border-bottom-color: var(--border); }
   .nav-link {
-    height: 42px; min-height: 42px;
-    font-size: 13px; font-weight: 600;
-    padding: 0 8px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    color: var(--text);
-    background: color-mix(in srgb, var(--panel, #262A2F) 85%, transparent);
-    text-align: center;
+    font-size: 13px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px;
+    color: var(--text); background: var(--elev); text-align: center;
   }
   .nav-link:hover { color: var(--cyan); border-color: var(--border-hi); }
-  .nav-btn.theme-toggle {
-    height: 42px; min-height: 42px; width: 100%;
-    font-size: 15px;
-  }
-  .nav-lang {
-    height: 42px; min-height: 42px; width: 100%;
-    font-size: 12px; font-weight: 700;
-    padding: 0 6px;
-  }
-  .nav-cta {
-    grid-column: 1 / -1;
-    height: 44px; min-height: 44px;
-    width: 100%;
-    font-size: 14px; font-weight: 700;
-    padding: 0 16px;
-    border-radius: 10px;
-    letter-spacing: 0.01em;
-  }
-  /* Order: 4 links (2x2), then theme+lang side by side, then full-width login */
-  .nav-actions .nav-link:nth-child(1) { order: 1; }
-  .nav-actions .nav-link:nth-child(2) { order: 2; }
-  .nav-actions .nav-link:nth-child(3) { order: 3; }
-  .nav-actions .nav-link:nth-child(4) { order: 4; }
-  .nav-actions .theme-toggle { order: 5; }
-  .nav-actions .nav-lang { order: 6; }
-  .nav-actions .nav-cta { order: 7; }
+  .nav-btn.theme-toggle, .nav-actions .nav-lang { width: 100%; border-radius: 10px; }
+  .nav-btn.theme-toggle { font-size: 15px; }
+  .nav-actions .nav-lang { font-size: 12px; font-weight: 700; }
 }
 @media (max-width: 360px) {
+  .nav-inner { padding: 8px 10px; }
+  .nav-right { gap: 6px; }
   .nav-link { font-size: 12px; }
-  .nav-cta { font-size: 13px; }
+  .nav-cta { font-size: 12px; padding: 0 10px; }
 }
 
 .shell { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
@@ -350,10 +326,12 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
   font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text);
 }
 .mock-kpi .d { font-size: 11px; color: var(--teal); font-weight: 600; margin-top: 2px; }
-@media (max-width: 480px) {
-  .mock-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mock-kpi:first-child { grid-column: 1 / -1; }
-  .mock-kpi .l, .mock-kpi .v { white-space: nowrap; }
+.mock-kpi .l, .mock-kpi .v { white-space: nowrap; }
+/* 3 one-line labels need ~446px (EN "Payments received"); narrower -> Sales | Payroll, then Payments received full row */
+.mock-kpi-wrap { container-type: inline-size; }
+@container (max-width: 449px) {
+  .mock-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .mock-kpi:nth-child(2) { grid-column: 1 / -1; }
 }
 .mock-body {
   display: grid; grid-template-columns: 1.4fr 0.75fr; gap: 10px;
@@ -701,10 +679,9 @@ html[data-theme="light"] .ribbon { background: color-mix(in srgb, var(--cyan) 70
   .foot-top { min-height: 44px; }
   .scroll-fab { width: 44px; height: 44px; }
 }
-/* Phone: menu scrolls away instead of pinning ~260px over content */
+/* Phone: compact sticky header (~61px) -> anchors clear it */
 @media (max-width: 720px) {
-  .nav { position: relative; }
-  section[id] { scroll-margin-top: 12px; }
+  section[id] { scroll-margin-top: 72px; }
   .btn-row .btn { flex: 1 1 auto; }
 }
 /* Referral: error under each field */
@@ -775,14 +752,17 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
     <a href="#hero" class="logo" aria-label="M-Core by MPFLE Media">
       <img class="logo-lockup" src="assets/m-core-lockup.png" alt="M-Core" width="160" height="36" decoding="async">
     </a>
-    <div class="nav-actions">
+    <div class="nav-right">
+    <div class="nav-actions" id="navMenu">
       <a class="nav-link" href="#modules" data-i18n="nav_modules">Modules</a>
       <a class="nav-link" href="#pricing" data-i18n="nav_pricing">Pricing</a>
       <a class="nav-link" href="#service-pricing" data-i18n="nav_services">Services</a>
       <a class="nav-link" href="#referral" data-i18n="nav_referral">Referral Program</a>
       <button type="button" class="nav-btn theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="Toggle day and dark mode" title="Day / Dark"><span class="icon-sun" aria-hidden="true">☀</span><span class="icon-moon" aria-hidden="true">☾</span></button>
       <button type="button" class="nav-btn nav-lang" id="langToggleBtn" onclick="toggleLang()" aria-label="Toggle language">EN | BM</button>
-      <a href="https://mpflemedia.my/app/" class="nav-cta" data-i18n="cta_mini">Client login</a>
+    </div>
+      <a href="https://mpflemedia.my/app/" class="nav-cta"><span class="cta-long" data-i18n="cta_mini">Client login</span><span class="cta-short" data-i18n="cta_mini_short">Log in</span></a>
+      <button type="button" class="nav-btn nav-menu-btn" id="navMenuBtn" aria-controls="navMenu" aria-expanded="false" aria-label="Open menu" title="Menu"><span aria-hidden="true">☰</span></button>
     </div>
   </div>
 </header>
@@ -809,11 +789,11 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
         </div>
         <span class="dot" aria-hidden="true"></span>
       </div>
-      <div class="mock-kpis">
+      <div class="mock-kpi-wrap"><div class="mock-kpis">
         <div class="mock-kpi"><div class="l" data-i18n="mock_kpi1_l">Sales</div><div class="v" data-prefix="RM " data-target="48.2" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">+12% MoM</div></div>
         <div class="mock-kpi"><div class="l" data-i18n="mock_kpi2_l">Payments received</div><div class="v" data-prefix="RM " data-target="41.6" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">86% rate</div></div>
         <div class="mock-kpi"><div class="l" data-i18n="mock_kpi3_l">Payroll</div><div class="v" data-prefix="RM " data-target="18.4" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">12 staff</div></div>
-      </div>
+      </div></div>
       <div class="mock-body">
         <div class="mock-chart">
           <div class="t" data-i18n="mock_chart_t">Sales trend (6 mo)</div>
@@ -1086,7 +1066,7 @@ try {
 
 const I18N = {
   en: {
-    nav_modules:'Modules', nav_pricing:'Pricing', nav_services:'Services', nav_referral:'Referral Program', cta_mini:'Client login',
+    nav_modules:'Modules', nav_pricing:'Pricing', nav_services:'Services', nav_referral:'Referral Program', cta_mini:'Client login', cta_mini_short:'Log in', nav_menu_open:'Open menu', nav_menu_close:'Close menu', nav_theme_aria:'Toggle day and dark mode', nav_lang_aria:'Toggle language',
     hero_badge:'For your business',
     hero_title:'One login for your business.<br><em>Sales, stock, payroll, and the books.</em>',
     hero_sub:'You run it. Or we run it for you.',
@@ -1142,7 +1122,7 @@ const I18N = {
     ref_submitting:'Submitting…', ref_copied:'Copied!'
   },
   ms: {
-    nav_modules:'Modul', nav_pricing:'Harga', nav_services:'Perkhidmatan', nav_referral:'Program Referral', cta_mini:'Log masuk klien',
+    nav_modules:'Modul', nav_pricing:'Harga', nav_services:'Perkhidmatan', nav_referral:'Program Referral', cta_mini:'Log masuk klien', cta_mini_short:'Log masuk', nav_menu_open:'Buka menu', nav_menu_close:'Tutup menu', nav_theme_aria:'Tukar mod siang / gelap', nav_lang_aria:'Tukar bahasa',
     hero_badge:'Untuk perniagaan anda',
     hero_title:'Satu log masuk untuk perniagaan anda.<br><em>Jualan, stok, gaji, dan lejar.</em>',
     hero_sub:'Anda kendalikan. Atau kami kendalikan untuk anda.',
@@ -1322,7 +1302,49 @@ function applyLang(lang) {
   renderSvcPriceGrid();
   const btn = document.getElementById('langToggleBtn');
   if (btn) btn.textContent = lang === 'en' ? 'EN | BM' : 'BM | EN';
+  const thb = document.getElementById('themeToggleBtn');
+  if (thb) thb.setAttribute('aria-label', I18N[lang].nav_theme_aria);
+  if (btn) btn.setAttribute('aria-label', I18N[lang].nav_lang_aria);
+  if (window.syncNavMenu) window.syncNavMenu();
   observeReveals();
+}
+// Phone header menu (≤720px): open/close, outside click, Esc, focus kept in panel
+function initNavMenu(nav) {
+  const btn = document.getElementById('navMenuBtn');
+  const panel = document.getElementById('navMenu');
+  if (!nav || !btn || !panel) return;
+  const isOpen = () => nav.classList.contains('menu-open');
+  const focusables = () => [btn, ...panel.querySelectorAll('a[href], button:not([disabled])')];
+  function setOpen(open, returnFocus) {
+    nav.classList.toggle('menu-open', open);
+    btn.setAttribute('aria-expanded', String(open));
+    window.syncNavMenu();
+    if (open) { const f = panel.querySelector('a[href], button'); if (f) f.focus(); }
+    else if (returnFocus) btn.focus();
+  }
+  window.syncNavMenu = () => {
+    const t = I18N[currentLang] || I18N.en;
+    btn.setAttribute('aria-label', isOpen() ? t.nav_menu_close : t.nav_menu_open);
+    btn.title = btn.getAttribute('aria-label');
+  };
+  btn.addEventListener('click', () => setOpen(!isOpen(), false));
+  panel.addEventListener('click', e => { if (e.target.closest('a.nav-link')) setOpen(false, false); });
+  document.addEventListener('click', e => {
+    if (isOpen() && !panel.contains(e.target) && !btn.contains(e.target)) setOpen(false, false);
+  });
+  document.addEventListener('keydown', e => {
+    if (!isOpen()) return;
+    if (e.key === 'Escape') { e.preventDefault(); setOpen(false, true); return; }
+    if (e.key === 'Tab') {
+      const f = focusables(), i = f.indexOf(document.activeElement);
+      e.preventDefault();
+      f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
+    }
+  });
+  const mq = window.matchMedia('(max-width: 720px)');
+  const onMq = () => { if (!mq.matches && isOpen()) setOpen(false, false); };
+  if (mq.addEventListener) mq.addEventListener('change', onMq); else if (mq.addListener) mq.addListener(onMq);
+  window.syncNavMenu();
 }
 function toggleLang() { applyLang(currentLang === 'en' ? 'ms' : 'en'); }
 
@@ -1510,6 +1532,7 @@ function boot() {
     else applyTheme('dark');
     applyLang(currentLang);
     const nav = document.getElementById('nav');
+    initNavMenu(nav);
     const scrollFab = document.getElementById('scrollFab');
     window.addEventListener('scroll', () => {
       if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
