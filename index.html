@@ -676,7 +676,7 @@ footer a:hover { color: var(--cyan); }
       "name": "MPFLE Media",
       "url": "https://mpflemedia.my/",
       "email": "hello@mpflemedia.my",
-      "telephone": "+601169980433",
+      "telephone": "+60122073140",
       "logo": "https://mpflemedia.my/assets/icon-512.png",
       "areaServed": "MY"
     },
@@ -751,7 +751,7 @@ footer a:hover { color: var(--cyan); }
       <p class="proof" data-i18n="hero_proof">EPF, SOCSO, EIS, PCB. Roles so staff only see what you allow.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="https://mpflemedia.my/app/" data-i18n="hero_cta_primary">Start free</a>
-        <a class="btn btn-ghost" href="https://wa.me/601169980433?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
+        <a class="btn btn-ghost" data-wa-talk href="https://wa.me/60122073140?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
       </div>
     </div>
     <aside class="mock" id="mockPanel" aria-label="M-Core dashboard preview">
@@ -944,7 +944,7 @@ footer a:hover { color: var(--cyan); }
     <p data-i18n="hero_sub">You run it. Or we run it for you.</p>
     <div class="btn-row">
       <a class="btn btn-primary" href="https://mpflemedia.my/app/" data-i18n="hero_cta_primary">Start free</a>
-      <a class="btn btn-ghost" href="https://wa.me/601169980433?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
+      <a class="btn btn-ghost" data-wa-talk href="https://wa.me/60122073140?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core" target="_blank" rel="noopener" data-i18n="hero_cta_secondary">Want us to run it?</a>
     </div>
   </section>
 </div>
@@ -979,7 +979,11 @@ footer a:hover { color: var(--cyan); }
 <script>
 document.documentElement.classList.add('js');
 
-const WA_TALK = 'https://wa.me/601169980433?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core';
+// Platform contact — single source of truth for this page (keep in step with PLATFORM_WHATSAPP in app/index.html).
+const PLATFORM_WHATSAPP = '60122073140';
+const PLATFORM_PHONE_DISPLAY = '+60 12-207 3140';
+const WA_TALK = 'https://wa.me/' + PLATFORM_WHATSAPP + '?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core';
+document.querySelectorAll('a[data-wa-talk]').forEach(a => { a.href = WA_TALK; });
 
 const modules = [
   {en:{n:'Sales & invoicing',d:'Quotes, invoices, payments, credit notes.'},ms:{n:'Jualan & invois',d:'Sebut harga, invois, bayaran, nota kredit.'}},
