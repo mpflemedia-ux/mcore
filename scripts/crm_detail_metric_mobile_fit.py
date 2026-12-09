@@ -115,7 +115,7 @@ def patch(html: str) -> str:
     return html
 
 def main():
-    paths = [Path('app/index.html'), Path('build/app/index.html')]
+    paths = [Path('app/index.html')]
     for p in paths:
         if not p.exists():
             raise SystemExit(f'missing {p}')

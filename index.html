@@ -350,6 +350,11 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
   font-size: 1.05rem; font-weight: 700; letter-spacing: -0.02em; color: var(--text);
 }
 .mock-kpi .d { font-size: 11px; color: var(--teal); font-weight: 600; margin-top: 2px; }
+@media (max-width: 480px) {
+  .mock-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mock-kpi:first-child { grid-column: 1 / -1; }
+  .mock-kpi .l, .mock-kpi .v { white-space: nowrap; }
+}
 .mock-body {
   display: grid; grid-template-columns: 1.4fr 0.75fr; gap: 10px;
 }
@@ -764,7 +769,7 @@ footer a:hover { color: var(--cyan); }
       </div>
       <div class="mock-kpis">
         <div class="mock-kpi"><div class="l" data-i18n="mock_kpi1_l">Sales</div><div class="v" data-prefix="RM " data-target="48.2" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">+12% MoM</div></div>
-        <div class="mock-kpi"><div class="l" data-i18n="mock_kpi2_l">Collected</div><div class="v" data-prefix="RM " data-target="41.6" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">86% rate</div></div>
+        <div class="mock-kpi"><div class="l" data-i18n="mock_kpi2_l">Payments received</div><div class="v" data-prefix="RM " data-target="41.6" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">86% rate</div></div>
         <div class="mock-kpi"><div class="l" data-i18n="mock_kpi3_l">Payroll</div><div class="v" data-prefix="RM " data-target="18.4" data-suffix="k" data-decimals="1">RM 0.0k</div><div class="d">12 staff</div></div>
       </div>
       <div class="mock-body">
@@ -991,7 +996,7 @@ const modules = [
   {en:{n:'Inventory',d:'Stock levels, movements, low-stock alerts.'},ms:{n:'Inventori',d:'Stok, pergerakan, amaran stok rendah.'}},
   {en:{n:'HR & Payroll',d:'Payslips, EPF/SOCSO/PCB, staff cost clarity.'},ms:{n:'HR & Gaji',d:'Payslip, EPF/SOCSO/PCB, ketampakan kos staf.'}},
   {en:{n:'Accounting',d:'COA, journals, P&L, balance sheet, cash flow.'},ms:{n:'Perakaunan',d:'COA, jurnal, P&L, kunci kira-kira, aliran tunai.'}},
-  {en:{n:'Reports',d:'Sales, collection, aging, decision-ready.'},ms:{n:'Laporan',d:'Jualan, kutipan, aging, sedia keputusan.'}}
+  {en:{n:'Reports',d:'Sales, payments received, aging, decision-ready.'},ms:{n:'Laporan',d:'Jualan, bayaran diterima, aging, sedia keputusan.'}}
 ];
 
 const softwarePlans = [
@@ -1045,7 +1050,7 @@ const I18N = {
     hero_sub:'You run it. Or we run it for you.',
     hero_proof:'EPF, SOCSO, EIS, PCB. Roles so staff only see what you allow.',
     hero_cta_primary:'Start free', hero_cta_secondary:'Want us to run it?',
-    mock_cap:'M-Core preview', mock_kpi1_l:'Sales', mock_kpi2_l:'Collected', mock_kpi3_l:'Payroll',
+    mock_cap:'M-Core preview', mock_kpi1_l:'Sales', mock_kpi2_l:'Payments received', mock_kpi3_l:'Payroll',
     mock_chart_t:'Sales trend (6 mo)', mock_radar_t:'Business health',
     proof_1_v:'One workspace', proof_1_l:'Sales · stock · payroll · ledger',
     proof_2_v:'MY compliance', proof_2_l:'EPF · SOCSO · PCB ready',
@@ -1100,7 +1105,7 @@ const I18N = {
     hero_sub:'Anda kendalikan. Atau kami kendalikan untuk anda.',
     hero_proof:'EPF, SOCSO, EIS, PCB. Peranan supaya staf nampak hanya apa yang anda benarkan.',
     hero_cta_primary:'Mula percuma', hero_cta_secondary:'Nak kami uruskan?',
-    mock_cap:'Pratonton M-Core', mock_kpi1_l:'Jualan', mock_kpi2_l:'Kutipan', mock_kpi3_l:'Gaji',
+    mock_cap:'Pratonton M-Core', mock_kpi1_l:'Jualan', mock_kpi2_l:'Bayaran diterima', mock_kpi3_l:'Gaji',
     mock_chart_t:'Trend jualan (6 bln)', mock_radar_t:'Kesihatan perniagaan',
     proof_1_v:'Satu workspace', proof_1_l:'Jualan · stok · gaji · lejar',
     proof_2_v:'Pematuhan MY', proof_2_l:'EPF · SOCSO · PCB sedia',

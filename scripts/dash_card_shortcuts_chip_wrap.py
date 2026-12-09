@@ -89,7 +89,7 @@ def patch(html: str) -> str:
 
 
 def main():
-    paths = [Path('app/index.html'), Path('build/app/index.html')]
+    paths = [Path('app/index.html')]
     changed = False
     for p in paths:
         if not p.exists():
