@@ -14122,7 +14122,7 @@ async function _contentAiGenerate() {
     const demoFlow = Array.isArray(parsed.demo_flow) ? parsed.demo_flow.filter(Boolean).map(String) : []
     if (!hook.length || !captionBody) throw new Error(isBm?'AI pulangkan data tak lengkap.':'AI returned incomplete data.')
 
-    const cta = 'Chat WhatsApp sekarang +60 11 6998 0433 @ layari www.mpflemedia.my'
+    const cta = 'Chat WhatsApp sekarang ' + PLATFORM_PHONE_DISPLAY + ' @ layari www.mpflemedia.my'
     const fullCaption = captionBody + (hashtags.length ? '\n\n' + hashtags.join(' ') : '') + '\n\n' + cta
 
     if (song) _contentAiSaveSong(song)
@@ -15004,12 +15004,16 @@ async function renderAdminTenantDetail(tenantId) {
 
 const MY_STATES = ['Johor','Kedah','Kelantan','Melaka','Negeri Sembilan','Pahang','Perak','Perlis','Pulau Pinang','Sabah','Sarawak','Selangor','Terengganu','Kuala Lumpur','Labuan','Putrajaya']
 
+/** M-CORE platform contact — single source of truth (WhatsApp digits for wa.me, display text, tel: link) */
+const PLATFORM_WHATSAPP = '60122073140'
+const PLATFORM_PHONE_DISPLAY = '+60 12-207 3140'
+const PLATFORM_PHONE_TEL = 'tel:+60122073140'
 /** MPFLE Media receiving account — client bank transfer destination */
 const _PLATFORM_PAYEE = {
   bank: 'GX Bank Berhad',
   account_no: '8888 0002 980 34',
   account_name: 'Ahmad Muhaimin Putera bin Ahmad',
-  whatsapp: '601169980433', // 011-6998 0433
+  whatsapp: PLATFORM_WHATSAPP,
   email: 'hello@mpflemedia.my'
 }
 
