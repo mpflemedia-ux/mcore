@@ -5466,6 +5466,20 @@ async function doLogin() {
   }
 }
 
+// register_tenant() error codes (server-side guard) → BM/EN message. Unknown → null (caller keeps its own text).
+function _regTenantErr(code, isBm) {
+  const c = String(code || '').toUpperCase()
+  const M = {
+    RATE_LIMIT: ['Terlalu banyak pendaftaran sekarang. Cuba lagi dalam beberapa minit.', 'Too many sign-ups right now. Try again in a few minutes.'],
+    EXPIRED: ['Log masuk untuk teruskan persediaan syarikat.', 'Sign in to continue company setup.'],
+    INVALID_NAME: ['Nama syarikat 2–120 aksara.', 'Company name must be 2–120 characters.'],
+    ALREADY_REGISTERED: ['Akaun ini sudah ada syarikat. Sila log masuk.', 'This account already has a company. Please sign in.'],
+    FORBIDDEN: ['Emel ini mungkin sudah berdaftar. Sila log masuk atau set semula kata laluan.', 'This email may already be registered. Please sign in or reset your password.'],
+    CODE_TAKEN: ['Kod syarikat sedang digunakan. Cuba lagi sebentar.', 'Company code is busy. Please try again shortly.']
+  }
+  const k = Object.keys(M).find(x => c.indexOf(x) >= 0)
+  return k ? M[k][isBm ? 0 : 1] : null
+}
 async function doRegister() {
   const name=document.getElementById('reg-name').value.trim()
   const company=document.getElementById('reg-company').value.trim()
@@ -5602,11 +5616,17 @@ async function doRegister() {
       // RPC does internally. Fire-and-forget, same pattern as other
       // best-effort writes in this file — never blocks/awaits registration.
       sb.from('user_profiles').update({language: 'bm'}).eq('id', data.user.id).is('language', null).then(()=>{},()=>{})
-      if(rpcError) {
-        console.error('register_tenant error:', rpcError)
+      const rtCode = rpcError ? rpcError.message : (rpcData && rpcData.success === false ? rpcData.error : null)
+      if(rtCode) {
+        console.error('register_tenant error:', rtCode)
         // Still allow account — onboarding can repair tenant link
-        errEl.textContent = 'Account created but company setup had an issue: ' + rpcError.message + ' — Sign in and continue onboarding.'
+        const bmRt = (localStorage.getItem('nexerp_lang') || APP.language || 'bm') !== 'en'
+        errEl.textContent = _regTenantErr(rtCode, bmRt) || (bmRt
+          ? 'Akaun dicipta tetapi persediaan syarikat belum siap. Log masuk dan teruskan onboarding.'
+          : 'Account created but company setup had an issue. Sign in and continue onboarding.')
         errEl.classList.add('show')
+        btn.innerHTML='Create Account'; btn.disabled=false
+        return
       } else if(rpcData) {
         const tid = rpcData.tenant_id || rpcData.id || (typeof rpcData==='string'?rpcData:null)
         APP.tenant.id   = tid
@@ -40746,6 +40766,7 @@ function obBack() {
 
 async function obFinish() {
   const L = APP.language
+  OB._rtErr = null
   if(!OB.data.coa_template) {
     obShowError(L==='bm'?'Sila pilih templat akaun.':'Please choose an accounts template.')
     return
@@ -40795,16 +40816,19 @@ async function obFinish() {
         p_industry: OB.data.industry || 'general',
         p_plan_code: 'free' // Free-plan-as-the-hook — new signups land on Free, not silently on a paid tier
       })
-      if(!rpcError) {
+      const obCode = rpcError ? rpcError.message : (rpcData && rpcData.success === false ? rpcData.error : null)
+      if(!obCode) {
         APP.tenant.id = (rpcData && (rpcData.tenant_id || rpcData.id)) || null
       } else {
-        console.warn('register_tenant', rpcError)
+        console.warn('register_tenant', obCode)
+        OB._rtErr = _regTenantErr(obCode, L === 'bm')
         try {
           const { data: tid2 } = await sb.rpc('get_my_tenant_id')
           if(tid2) APP.tenant.id = tid2
         } catch(e) {}
       }
     }
+    if(!APP.tenant.id && OB._rtErr) throw new Error(OB._rtErr)
     if(!APP.tenant.id) {
       throw new Error(L==='bm'
         ? 'ID tenant tidak dijumpai. Jalankan SQL get_my_tenant_id + RLS, kemudian cuba lagi.'
