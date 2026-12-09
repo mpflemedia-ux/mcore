@@ -13,6 +13,7 @@ export interface Repo {
   settings(tid: string, uid: string): Promise<Row | null>;
   tenantSettings(tid: string): Promise<Row | null>;
   subs(tid: string, uid: string): Promise<Row[]>;
+  userSubs(uid: string): Promise<Row[]>;
   hadSub(tid: string, uid: string): Promise<boolean>;
   touchSub(id: string, patch: Row): Promise<void>;
   telegramChat(tid: string, uid: string): Promise<string | null>;
@@ -51,6 +52,13 @@ export interface Deps {
 export const iso = (d: Date) => d.toISOString();
 export const ago = (now: Date, ms: number) => new Date(now.getTime() - ms);
 
+/** One push per device: the same browser can hold a subscription row in several tenants. */
+export function uniqueEndpoints(subs: Row[]): Row[] {
+  const seen = new Set<string>(); const out: Row[] = [];
+  for (const s of subs) { const k = String(s.endpoint || s.id); if (seen.has(k)) continue; seen.add(k); out.push(s); }
+  return out;
+}
+
 /** Deliver one notification row to its recipient (idempotent via push_log.dedupe_key 'n:<id>'). */
 export async function processOne(n: Row, d: Deps): Promise<string> {
   const db = d.db, now = d.now(), key = 'n:' + n.id;
@@ -61,7 +69,11 @@ export async function processOne(n: Row, d: Deps): Promise<string> {
   const done = async (status: string, reason: string | null, channel = 'push') => { await db.updateLog(key, { status, reason, channel }); return status + (reason ? ':' + reason : ''); };
   if (n.deleted_at || n.read_at) return done('skipped', 'read');
   const prof = await db.profile(n.user_id);
-  if (!prof || !n.tenant_id || !same(prof.tenant_id, n.tenant_id)) return done('skipped', 'tenant');
+  /* Platform alerts (type 'platform.*') to a platform_admin follow the person, not the workspace they last opened:
+     any tenant's notification row is accepted and every active subscription of theirs (any tenant) is used.
+     Everything else keeps the same-tenant rule. */
+  const cross = /^platform\./.test(String(n.type || '')) && !!prof && String(prof.role || '').toLowerCase() === 'platform_admin';
+  if (!prof || !n.tenant_id || (!cross && !same(prof.tenant_id, n.tenant_id))) return done('skipped', 'tenant');
   if (n.ref_table === 'service_requests' && n.ref_id) { const sr = await db.sr(String(n.ref_id)); if (sr && sr.priority === 'urgent') info.prio = 2; }
   const s = settingsFor(prof.role, (await db.settings(n.tenant_id, n.user_id))?.settings);
   if (!ch(s, info.cat, 'p')) return done('skipped', 'channel_off');
@@ -69,13 +81,13 @@ export async function processOne(n: Row, d: Deps): Promise<string> {
   if (quiet(s, info.prio, now)) return done('skipped', 'quiet');
   const tgFallback = async (why: string) => {
     if (ch(s, info.cat, 't')) return done('skipped', why + ':telegram_on');
-    if (why === 'no_sub' && !(await db.hadSub(n.tenant_id, n.user_id))) return done('skipped', 'no_sub');
+    if (why === 'no_sub' && !cross && !(await db.hadSub(n.tenant_id, n.user_id))) return done('skipped', 'no_sub');
     const chat = await db.telegramChat(n.tenant_id, n.user_id);
     if (!chat) return done(why === 'no_sub' ? 'skipped' : 'failed', why);
     const ok = await d.telegram(chat, 'M-Core · ' + n.title + (n.body ? '\n' + n.body : ''));
     return done(ok ? 'sent' : 'failed', why, 'telegram');
   };
-  const subs = await db.subs(n.tenant_id, n.user_id);
+  const subs = cross ? uniqueEndpoints(await db.userSubs(n.user_id)) : await db.subs(n.tenant_id, n.user_id);
   if (!subs.length) return tgFallback('no_sub');
   /* Urgent (prio 2: priority>=2, or an urgent SR) never joins a summary: it is pushed on its own (?nt= deep link), and a later
      summary neither counts it nor closes it via `replaces`, so it stays in the tray until tapped. */

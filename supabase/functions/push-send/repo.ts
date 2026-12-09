@@ -18,6 +18,7 @@ export function makeRepo(sb: any): Repo {
     tenantSettings: (tid) => one(sb.from('push_settings').select('settings').eq('tenant_id', tid).is('deleted_at', null).maybeSingle()),
     hadSub: async (tid, uid) => (await rows(sb.from('push_subscriptions').select('id').eq('tenant_id', tid).eq('user_id', uid).limit(1))).length > 0,
     subs: (tid, uid) => rows(sb.from('push_subscriptions').select('*').eq('tenant_id', tid).eq('user_id', uid).is('deleted_at', null).order('last_seen_at', { ascending: false }).limit(10)),
+    userSubs: (uid) => rows(sb.from('push_subscriptions').select('*').eq('user_id', uid).is('deleted_at', null).order('last_seen_at', { ascending: false }).limit(10)),
     touchSub: async (id, patch) => { await sb.from('push_subscriptions').update(patch).eq('id', id); },
     telegramChat: async (tid, uid) => (await one(sb.from('telegram_links').select('chat_id').eq('tenant_id', tid).eq('subject_type', 'user').eq('subject_id', uid).maybeSingle()))?.chat_id || null,
     recentPushed: async (uid, since, exceptId) => {
