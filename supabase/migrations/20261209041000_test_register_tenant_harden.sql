@@ -133,7 +133,7 @@ begin
     if (select count(*) from public.tenant_signup_sources where tenant_id = t1) <> 1 then raise exception 'ASSERT 27 invite source row'; end if;
 
     -- P6 digest: 4 signups so far; 5th individual push, 6th+ bell only + ONE summary with live count
-    select count(*) into n from public.notifications where user_id = pa and type = 'platform.signup';
+    select count(*) into n from public.notifications where user_id = pa and type = 'platform.signup' and created_at > now() - interval '10 minutes';
     if n <> 4 then raise exception 'ASSERT 28 baseline %', n; end if;
     for i in 1..3 loop
       ux := pg_temp.mkuser(interval '1 minute', false);
@@ -142,12 +142,12 @@ begin
       perform pg_temp.act(null, null);
       if not coalesce((r->>'success')::boolean, false) then raise exception 'ASSERT 29 burst %', i; end if;
     end loop;
-    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup') <> 7 then raise exception 'ASSERT 30'; end if;
-    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup' and kind = 'for_you') <> 5 then raise exception 'ASSERT 31 first five pushed'; end if;
-    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup' and kind = 'activity') <> 2 then raise exception 'ASSERT 32 rest bell only'; end if;
-    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup_digest') <> 1 then raise exception 'ASSERT 33 one digest'; end if;
-    if (select title from public.notifications where user_id = pa and type = 'platform.signup_digest') !~ '^7 ' then raise exception 'ASSERT 34 digest count'; end if;
-    if (select link->'params'->>'view' from public.notifications where user_id = pa and type = 'platform.signup_digest') <> 'clients' then raise exception 'ASSERT 35 digest link'; end if;
+    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup' and created_at > now() - interval '10 minutes') <> 7 then raise exception 'ASSERT 30'; end if;
+    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup' and created_at > now() - interval '10 minutes' and kind = 'for_you') <> 5 then raise exception 'ASSERT 31 first five pushed'; end if;
+    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup' and created_at > now() - interval '10 minutes' and kind = 'activity') <> 2 then raise exception 'ASSERT 32 rest bell only'; end if;
+    if (select count(*) from public.notifications where user_id = pa and type = 'platform.signup_digest' and created_at > now() - interval '10 minutes') <> 1 then raise exception 'ASSERT 33 one digest'; end if;
+    if (select title from public.notifications where user_id = pa and type = 'platform.signup_digest' and created_at > now() - interval '10 minutes') !~ '^7 ' then raise exception 'ASSERT 34 digest count'; end if;
+    if (select link->'params'->>'view' from public.notifications where user_id = pa and type = 'platform.signup_digest' and created_at > now() - interval '10 minutes') <> 'clients' then raise exception 'ASSERT 35 digest link'; end if;
 
     -- P7 rate limit: 20 tenants in 10 min -> RATE_LIMIT returned, no tenant, ONE alert per admin per 10 min
     select count(*) into n from public.tenants where created_at > now() - interval '10 minutes';
