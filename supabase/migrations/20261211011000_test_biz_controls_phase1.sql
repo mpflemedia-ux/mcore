@@ -6,7 +6,8 @@ language plpgsql as $$
 begin
   perform set_config('role', 'none', true);
   if p_role is null then return; end if;
-  perform set_config('request.jwt.claims', jsonb_build_object('sub', p_uid, 'role', p_role, 'email', coalesce(p_email, ''))::text, true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', p_uid, 'role', p_role, 'email', coalesce(p_email, ''),
+    'app_metadata', (select jsonb_build_object('tenant_id', u.tenant_id, 'role', lower(u.role)) from public.user_profiles u where u.id = p_uid))::text, true);
   perform set_config('role', p_role, true);
 end $$;
 
