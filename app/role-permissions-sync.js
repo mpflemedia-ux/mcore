@@ -49,7 +49,7 @@
       { id: 'rpt_bs', en: 'Balance Sheet', bm: 'Kunci kira-kira' },
       { id: 'rpt_tb', en: 'Trial Balance', bm: 'Imbangan duga' },
       { id: 'rpt_sales', en: 'Sales Report', bm: 'Laporan jualan' },
-      { id: 'rpt_ar', en: 'AR Aging', bm: 'Penuaan hutang' },
+      { id: 'rpt_ar', en: 'AR Aging', bm: 'Aging Akaun Belum Terima' },
       { id: 'rpt_ap', en: 'AP Aging', bm: 'Penuaan pemiutang' },
       { id: 'rpt_sst', en: 'SST Report', bm: 'Laporan SST' }
     ]}
