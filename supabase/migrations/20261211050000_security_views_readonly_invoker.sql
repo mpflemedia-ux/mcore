@@ -39,10 +39,14 @@ begin
   end if;
 end $$;
 
--- Roadmap
+-- Roadmap (leaked password protection TERSEKAT: Supabase HTTP 402, hanya pelan Pro ke atas -> in_progress)
 insert into public.dev_roadmap_items (title, description, module, stage)
 select 'Keselamatan: leaked password protection + view SECURITY DEFINER',
-       'Auth: password_hibp_enabled = true (workflow auth-admin-ops, token dalam GitHub secret sahaja); ralat "kata laluan bocor" BM/EN dalam daftar, set semula & tukar kata laluan. View: employees_secure & sd_platform_admins kekal definer tetapi BACA SAHAJA (revoke INSERT/UPDATE/DELETE: tulis melalui view memintas RLS); bkpay_pub kekal definer (akses awam bertoken), SELECT sahaja; dev_roadmap_stats -> security_invoker, anon revoke. pg_net dalam public: lapor sahaja.',
-       'security', 'completed'
+       'SIAP: view employees_secure & sd_platform_admins kekal definer tetapi BACA SAHAJA (revoke INSERT/UPDATE/DELETE: tulis melalui view memintas RLS); bkpay_pub kekal definer (akses awam bertoken), SELECT sahaja; dev_roadmap_stats -> security_invoker, anon revoke. Mesej BM/EN "kata laluan bocor" dalam daftar/set semula/tukar kata laluan; action workflow auth-admin-ops enable-leaked-password-protection. TERSEKAT: Supabase pulang HTTP 402 - leaked password protection (HaveIBeenPwned) hanya untuk pelan Pro ke atas. Jalankan semula action selepas naik taraf pelan. pg_net dalam public: lapor sahaja.',
+       'security', 'in_progress'
 where not exists (select 1 from public.dev_roadmap_items where title = 'Keselamatan: leaked password protection + view SECURITY DEFINER');
-update public.dev_roadmap_items set stage = 'completed' where title = 'Keselamatan: leaked password protection + view SECURITY DEFINER';
+
+-- Screenshot POS landing (cubaan kedua berjaya)
+update public.dev_roadmap_items set stage = 'completed',
+  description = 'img/landing/pos.webp (27 KB) + pos.jpg (50 KB), 560x919, BM light: troli 3 barang fizikal RM 320.00, tiada lencana stok pada servis. Cubaan kedua: tunggu grid dimuat (9.8 s). Hash password demo dipulihkan dan disahkan sama.'
+ where title = 'Landing: screenshot POS diambil semula';
