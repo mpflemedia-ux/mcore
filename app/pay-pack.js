@@ -7,7 +7,7 @@
   function opt(q) { return Promise.resolve(q).then(function (r) { return r && !r.error ? r.data || [] : null; }, function () { return null; }); }
   function fill(box, m) {
     var tid = P.tid(), a = m + '-01', b = end(m);
-    opt(sb.from('payments').select('id,amount,payment_method,notes').eq('tenant_id', tid).gte('payment_date', a).lte('payment_date', b)).then(function (pays) {
+    opt(sb.from('payments').select('id,amount,payment_method,notes').eq('tenant_id', tid).eq('payment_type', 'receipt').gte('payment_date', a).lte('payment_date', b)).then(function (pays) {
       pays = pays || []; var ids = pays.map(function (p) { return p.id; });
       return Promise.all([ids.length ? P.list('inv', ids) : {}, opt(sb.from('payment_voids').select('amount').eq('tenant_id', tid).gte('payment_date', a).lte('payment_date', b).is('deleted_at', null)),
         opt(sb.from('payment_claims').select('status').eq('tenant_id', tid).gte('created_at', a + 'T00:00:00+08:00').lte('created_at', b + 'T23:59:59+08:00').is('deleted_at', null))]).then(function (r) {

@@ -25,7 +25,7 @@
   function end(m) { var y = +m.slice(0, 4), mo = +m.slice(5, 7), d = new Date(Date.UTC(y, mo, 0)).getUTCDate(); return m + '-' + (d < 10 ? '0' : '') + d; }
   /* month 'YYYY-MM', custId optional; prog(text). Resolves {blob, name, n, skipped} */
   P.zipSlips = function (month, custId, prog) {
-    var tid = P.tid(), q = sb.from('payments').select('id,ref_no,payment_date,customer_id,customer_name').eq('tenant_id', tid).gte('payment_date', month + '-01').lte('payment_date', end(month));
+    var tid = P.tid(), q = sb.from('payments').select('id,ref_no,payment_date,customer_id,customer_name').eq('tenant_id', tid).eq('payment_type', 'receipt').gte('payment_date', month + '-01').lte('payment_date', end(month));
     if (custId) q = q.eq('customer_id', custId);
     return Promise.resolve(q).then(function (r) {
       if (r.error) throw r.error; var pays = r.data || [], pm = {}; pays.forEach(function (p) { pm[p.id] = p; });
