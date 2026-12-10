@@ -88,6 +88,18 @@ input,select,textarea{font-family:inherit}
   background-size:48px 48px, 48px 48px, auto}
 #auth-page>*{position:relative;z-index:1}
 @media (max-width:420px){#auth-page{padding:16px;box-sizing:border-box}#auth-page .auth-card{padding:28px 20px}}
+/* Auth page is its own scroll area (html/body stay overflow:hidden for the shell); margin:auto centres without cutting the top */
+#auth-page{height:100%;height:100dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;align-items:flex-start;box-sizing:border-box}
+#auth-page>.auth-card{margin:auto}
+@media (max-width:480px){#auth-page .auth-card{padding:20px 18px}#auth-page .auth-lang{margin:-8px -8px 4px 0}#auth-page .auth-logo{margin-bottom:10px!important;gap:6px!important}#auth-page .auth-logo img{height:56px!important}#auth-tagline-wrap{margin:-4px 0 14px!important}#auth-page .auth-tabs{margin-bottom:16px}#auth-page .auth-form{gap:12px}}
+.auth-hint{font-size:12px;color:var(--text-3)}
+.auth-terms{font-size:11px;color:var(--text-3)}
+.auth-title{color:var(--text);font-weight:700;font-size:16px}
+.auth-sub{color:var(--text-3);font-size:12px;margin-top:4px}
+.auth-inv-toggle{background:none;border:0;padding:0 4px;min-height:44px;color:var(--primary);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;align-self:flex-start}
+.auth-inv-toggle:hover{text-decoration:underline}
+#reg-invite-wrap[hidden],.auth-inv-toggle[hidden]{display:none}
+#auth-page .form-input::placeholder{font-size:13px}
 
 /* Post-login boot splash — M-Core theme + quote */
 #mcore-boot{display:none;position:fixed;inset:0;z-index:99990;align-items:center;justify-content:center;
@@ -1895,7 +1907,7 @@ html[data-skip-intro="1"] #intro-skip {
       <img src="assets/m-core-logo.png" alt="M-Core" width="120" height="auto" style="height:88px;width:auto;object-fit:contain;display:block" decoding="async">
       <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)">MPFLE Media</div>
     </div>
-    <div style="text-align:center;margin-bottom:20px;margin-top:-16px">
+    <div id="auth-tagline-wrap" style="text-align:center;margin-bottom:20px;margin-top:-16px">
       <div id="auth-tagline" style="color:var(--text-2);font-size:12px;letter-spacing:.3px">Business OS for books, payroll, stock & sales</div>
     </div>
     <div class="auth-tabs">
@@ -1912,7 +1924,7 @@ html[data-skip-intro="1"] #intro-skip {
           <label class="form-label" id="lbl-login-email">Email</label>
           <div class="input-group">
             <i class="ti ti-mail input-icon"></i>
-            <input type="email" id="login-email" class="form-input" placeholder="name@company.com" autocomplete="email">
+            <input type="email" id="login-email" class="form-input" placeholder="nama@email.com" autocomplete="email" inputmode="email">
           </div>
         </div>
         <div class="form-group">
@@ -1928,51 +1940,43 @@ html[data-skip-intro="1"] #intro-skip {
       </div>
     </div>
 
-    <!-- REGISTER -->
+    <!-- REGISTER: 4 fields; invite code behind a small link (opens itself when a code is present) -->
     <div id="form-register" style="display:none">
       <div class="auth-form">
         <div id="register-error" class="auth-error"></div>
         <div id="register-success" class="auth-success"></div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" id="lbl-reg-name">Full Name</label>
-            <input type="text" id="reg-name" class="form-input" placeholder="Your name">
-          </div>
-          <div class="form-group">
-            <label class="form-label" id="lbl-reg-company">Company Name</label>
-            <input type="text" id="reg-company" class="form-input" placeholder="Company Sdn Bhd">
-          </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-reg-name" for="reg-name">Nama penuh</label>
+          <input type="text" id="reg-name" class="form-input" placeholder="Contoh: Aina Rahman" autocomplete="name">
         </div>
         <div class="form-group">
-          <label class="form-label" id="lbl-reg-invite">Invite code <span style="font-weight:400;color:var(--text-3)" id="lbl-reg-invite-hint">(optional — join existing team)</span></label>
-          <input type="text" id="reg-invite" class="form-input" placeholder="Paste invite code" value="">
+          <label class="form-label" id="lbl-reg-company" for="reg-company">Nama bisnes</label>
+          <input type="text" id="reg-company" class="form-input" placeholder="Contoh: Kek Aina atau Kedai Runcit Maju" autocomplete="organization">
         </div>
         <div class="form-group">
-          <label class="form-label" id="lbl-reg-email">Email</label>
+          <label class="form-label" id="lbl-reg-email" for="reg-email">Emel</label>
           <div class="input-group">
             <i class="ti ti-mail input-icon"></i>
-            <input type="email" id="reg-email" class="form-input" placeholder="name@company.com">
+            <input type="email" id="reg-email" class="form-input" placeholder="nama@email.com" autocomplete="email" inputmode="email">
           </div>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label" id="lbl-reg-password">Password</label>
-            <div class="input-group">
-              <input type="password" id="reg-password" class="form-input has-eye" placeholder="Min. 8 characters">
-              <i class="ti ti-eye eye-toggle" onclick="togglePw('reg-password',this)" title="Show/hide password"></i>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" id="lbl-reg-confirm">Confirm</label>
-            <div class="input-group">
-              <input type="password" id="reg-confirm" class="form-input has-eye" placeholder="Repeat password">
-              <i class="ti ti-eye eye-toggle" onclick="togglePw('reg-confirm',this)" title="Show/hide password"></i>
-            </div>
+        <div class="form-group">
+          <label class="form-label" id="lbl-reg-password" for="reg-password">Kata laluan</label>
+          <div class="input-group">
+            <i class="ti ti-lock input-icon"></i>
+            <input type="password" id="reg-password" class="form-input has-eye" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
+            <i class="ti ti-eye eye-toggle" onclick="togglePw('reg-password',this)" title="Tunjuk/sembunyi kata laluan" id="reg-password-eye"></i>
           </div>
         </div>
-        <button class="btn btn-primary btn-lg btn-block" id="btn-register" onclick="doRegister()">Create Account</button>
-        <div class="auth-link" style="font-size:11px;color:rgba(255,255,255,.3)" id="reg-terms-text">
-          By registering, you agree to <a>Terms & Conditions</a> of M-Core
+        <button type="button" class="auth-inv-toggle" id="reg-invite-toggle" aria-expanded="false" aria-controls="reg-invite-wrap" onclick="_regInviteOpen(true, true)">Ada kod jemputan?</button>
+        <div class="form-group" id="reg-invite-wrap" hidden>
+          <label class="form-label" id="lbl-reg-invite" for="reg-invite">Kod jemputan</label>
+          <input type="text" id="reg-invite" class="form-input" placeholder="Tampal kod jemputan" value="" autocomplete="off">
+          <div class="auth-hint" id="lbl-reg-invite-hint">Hanya jika admin syarikat anda hantar jemputan.</div>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-register" onclick="doRegister()">Daftar</button>
+        <div class="auth-link auth-terms" id="reg-terms-text">
+          Dengan mendaftar, anda bersetuju dengan <a>Terma & Syarat</a> M-Core
         </div>
       </div>
     </div>
@@ -1992,16 +1996,17 @@ html[data-skip-intro="1"] #intro-skip {
 <div id="form-forgot" style="display:none">
       <div class="auth-form">
         <div id="forgot-msg" class="auth-success"></div>
-        <p style="color:rgba(255,255,255,.5);font-size:13px;margin-bottom:4px">Enter your email to reset your password.</p>
+        <div id="forgot-err" class="auth-error"></div>
+        <p class="auth-hint" style="font-size:13px;margin-bottom:4px" id="forgot-intro">Masukkan emel anda. Kami akan hantar kod untuk tetapkan semula kata laluan.</p>
         <div class="form-group">
-          <label class="form-label">Email</label>
+          <label class="form-label" id="lbl-forgot-email" for="forgot-email">Emel</label>
           <div class="input-group">
             <i class="ti ti-mail input-icon"></i>
-            <input type="email" id="forgot-email" class="form-input" placeholder="name@company.com">
+            <input type="email" id="forgot-email" class="form-input" placeholder="nama@email.com" autocomplete="email" inputmode="email">
           </div>
         </div>
-        <button class="btn btn-primary btn-lg btn-block" onclick="doForgotPassword()">Send Reset Link</button>
-        <div class="auth-link"><a onclick="switchAuthTab('login')">← Back to Sign In</a></div>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-forgot" onclick="doForgotPassword()">Hantar kod</button>
+        <div class="auth-link"><a onclick="switchAuthTab('login')" class="auth-back">← Kembali ke Log Masuk</a></div>
       </div>
     </div>
 
@@ -2017,34 +2022,34 @@ html[data-skip-intro="1"] #intro-skip {
           <div style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--secondary));display:flex;align-items:center;justify-content:center;margin:0 auto 10px">
             <i class="ti ti-shield-lock" style="color:var(--on-primary);font-size:22px"></i>
           </div>
-          <div style="color:#fff;font-weight:700;font-size:16px">Enter Reset Code</div>
-          <div style="color:rgba(255,255,255,.4);font-size:12px;margin-top:4px">Enter the 8-digit code we emailed you, then choose a new password</div>
+          <div class="auth-title" id="ro-title">Masukkan kod</div>
+          <div class="auth-sub" id="ro-sub">Masukkan kod 8 digit dalam emel anda, kemudian pilih kata laluan baharu</div>
         </div>
         <div id="reset-otp-msg" class="auth-error"></div>
         <div id="reset-otp-success" class="auth-success"></div>
         <div class="form-group">
-          <label class="form-label">8-Digit Code</label>
+          <label class="form-label" id="lbl-ro-code" for="reset-otp-code">Kod 8 digit</label>
           <input type="text" id="reset-otp-code" class="form-input" inputmode="numeric" maxlength="8" placeholder="••••••••" autocomplete="one-time-code">
         </div>
         <div class="form-group">
-          <label class="form-label">New Password</label>
+          <label class="form-label" id="lbl-ro-pw" for="reset-otp-password">Kata laluan baharu</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-otp-password" class="form-input" placeholder="Min 8 characters">
+            <input type="password" id="reset-otp-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-otp-password',this)"></i>
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">Confirm Password</label>
+          <label class="form-label" id="lbl-ro-pw2" for="reset-otp-password-confirm">Sahkan kata laluan</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-otp-password-confirm" class="form-input" placeholder="Repeat password">
+            <input type="password" id="reset-otp-password-confirm" class="form-input" placeholder="Ulang kata laluan" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-otp-password-confirm',this)"></i>
           </div>
         </div>
-        <button class="btn btn-primary btn-lg btn-block" id="btn-reset-otp" onclick="doVerifyResetOtp()">Update Password</button>
-        <div class="auth-link"><a onclick="doForgotPassword()">Didn't get a code? Resend</a></div>
-        <div class="auth-link"><a onclick="switchAuthTab('login')">← Back to Sign In</a></div>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-reset-otp" onclick="doVerifyResetOtp()">Kemas kini kata laluan</button>
+        <div class="auth-link"><a onclick="doForgotPassword()" id="ro-resend">Tak terima kod? Hantar semula</a></div>
+        <div class="auth-link"><a onclick="switchAuthTab('login')" class="auth-back">← Kembali ke Log Masuk</a></div>
       </div>
     </div>
 
@@ -2055,28 +2060,28 @@ html[data-skip-intro="1"] #intro-skip {
           <div style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--secondary));display:flex;align-items:center;justify-content:center;margin:0 auto 10px">
             <i class="ti ti-lock-open" style="color:var(--on-primary);font-size:22px"></i>
           </div>
-          <div style="color:#fff;font-weight:700;font-size:16px">Set New Password</div>
-          <div style="color:rgba(255,255,255,.4);font-size:12px;margin-top:4px">Choose a strong password for your account</div>
+          <div class="auth-title" id="rl-title">Tetapkan kata laluan baharu</div>
+          <div class="auth-sub" id="rl-sub">Pilih kata laluan yang kukuh untuk akaun anda</div>
         </div>
         <div id="reset-msg" class="auth-error"></div>
         <div id="reset-success" class="auth-success"></div>
         <div class="form-group">
-          <label class="form-label">New Password</label>
+          <label class="form-label" id="lbl-rl-pw" for="reset-password">Kata laluan baharu</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-password" class="form-input" placeholder="Min 8 characters">
+            <input type="password" id="reset-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-password',this)"></i>
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">Confirm Password</label>
+          <label class="form-label" id="lbl-rl-pw2" for="reset-password-confirm">Sahkan kata laluan</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-password-confirm" class="form-input" placeholder="Repeat password">
+            <input type="password" id="reset-password-confirm" class="form-input" placeholder="Ulang kata laluan" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-password-confirm',this)"></i>
           </div>
         </div>
-        <button class="btn btn-primary btn-lg btn-block" id="btn-reset" onclick="doResetPassword()">Update Password</button>
+        <button class="btn btn-primary btn-lg btn-block" id="btn-reset" onclick="doResetPassword()">Kemas kini kata laluan</button>
       </div>
     </div>
   </div>
@@ -4777,33 +4782,34 @@ async function doResetPassword() {
   const msgEl = document.getElementById('reset-msg')
   const sucEl = document.getElementById('reset-success')
   const btn = document.getElementById('btn-reset')
+  const bmP = _authBm()
 
   msgEl.style.display = 'none'
   sucEl.style.display = 'none'
 
   if(pwd.length < 8) {
-    msgEl.textContent = 'Password must be at least 8 characters.'
+    msgEl.textContent = bmP ? 'Kata laluan mesti sekurang-kurangnya 8 aksara.' : 'Password must be at least 8 characters.'
     msgEl.style.display = 'block'
     return
   }
   if(pwd !== pwd2) {
-    msgEl.textContent = 'Passwords do not match.'
+    msgEl.textContent = bmP ? 'Kata laluan tidak sepadan.' : 'Passwords do not match.'
     msgEl.style.display = 'block'
     return
   }
 
   btn.disabled = true
-  btn.textContent = 'Updating...'
+  btn.textContent = bmP ? 'Mengemas kini...' : 'Updating...'
 
   const { error } = await sb.auth.updateUser({ password: pwd })
 
   if(error) {
-    msgEl.textContent = error.message
+    msgEl.textContent = _authErrMsg(error.message, bmP)
     msgEl.style.display = 'block'
     btn.disabled = false
-    btn.textContent = 'Update Password'
+    btn.textContent = bmP ? 'Kemas kini kata laluan' : 'Update password'
   } else {
-    sucEl.textContent = '✓ Password updated! Redirecting...'
+    sucEl.textContent = bmP ? '✓ Kata laluan dikemas kini! Sedang beralih...' : '✓ Password updated! Redirecting...'
     sucEl.style.display = 'block'
     // Clear hash dari URL
     history.replaceState(null, '', window.location.pathname)
@@ -5413,30 +5419,31 @@ async function doLogin() {
   errEl.classList.remove('show')
   document.getElementById('login-success')?.classList.remove('show')
   if(!email||!pass){
-    errEl.textContent = isBm ? 'Sila masukkan email dan kata laluan.' : 'Please enter your email and password.'
+    errEl.textContent = isBm ? 'Sila masukkan emel dan kata laluan.' : 'Please enter your email and password.'
     errEl.classList.add('show'); return
   }
-  btn.innerHTML='<div class="spinner"></div> Signing in...'
+  const loginLbl = isBm ? 'Log Masuk' : 'Sign In'
+  btn.innerHTML='<div class="spinner"></div> ' + (isBm ? 'Sedang log masuk...' : 'Signing in...')
   btn.disabled=true
 
   try {
     const {data, error} = await sb.auth.signInWithPassword({ email, password: pass })
-    btn.innerHTML='Sign In'; btn.disabled=false
+    btn.innerHTML=loginLbl; btn.disabled=false
     if(error) {
       const msg = String(error.message || '')
       let friendly = msg
       if(/invalid login credentials/i.test(msg)) {
         friendly = isBm
-          ? 'Email atau kata laluan salah. Jika baru daftar, sahkan email atau guna Forgot password.'
+          ? 'Emel atau kata laluan salah. Jika baru daftar, sahkan emel dahulu atau guna Lupa kata laluan.'
           : 'Invalid email or password. If you just registered, confirm email or use Forgot password.'
       } else if(/email not confirmed/i.test(msg)) {
         friendly = isBm
-          ? 'Email belum disahkan. Buka pautan dalam email, atau minta admin sahkan akaun di Supabase.'
+          ? 'Emel belum disahkan. Buka pautan pengesahan dalam emel anda.'
           : 'Email not confirmed. Open the link in your email, or ask admin to confirm the account in Supabase.'
       } else if(/network|fetch|failed to fetch/i.test(msg)) {
         friendly = isBm ? 'Ralat rangkaian. Cuba lagi.' : 'Network error. Please try again.'
       }
-      errEl.textContent = friendly
+      errEl.textContent = friendly === msg ? _authErrMsg(msg, isBm) : friendly
       errEl.classList.add('show')
       console.warn('doLogin', error)
       return
@@ -5450,8 +5457,8 @@ async function doLogin() {
     window._mcoreForceShellPage = true
     await loadUserSession(data.user)
   } catch(e) {
-    btn.innerHTML='Sign In'; btn.disabled=false
-    errEl.textContent = e.message || (isBm ? 'Log masuk gagal.' : 'Sign-in failed.')
+    btn.innerHTML=loginLbl; btn.disabled=false
+    errEl.textContent = e.message ? _authErrMsg(e.message, isBm) : (isBm ? 'Log masuk gagal.' : 'Sign-in failed.')
     errEl.classList.add('show')
     console.warn('doLogin catch', e)
     // Do NOT clear all localStorage — wipes language/theme/invite and hurts other tabs
@@ -5485,17 +5492,19 @@ async function doRegister() {
   const company=document.getElementById('reg-company').value.trim()
   const email=document.getElementById('reg-email').value.trim()
   const pass=document.getElementById('reg-password').value
-  const confirm=document.getElementById('reg-confirm').value
   const errEl=document.getElementById('register-error')
   const sucEl=document.getElementById('register-success')
   const btn=document.getElementById('btn-register')
   errEl.classList.remove('show');sucEl.classList.remove('show')
   const invEarly = (document.getElementById('reg-invite')?.value || localStorage.getItem('nexerp_invite_token') || '').trim()
-  if(!name||!email||!pass){errEl.textContent='Please fill in all fields.';errEl.classList.add('show');return}
-  if(!invEarly && !company){errEl.textContent='Please fill in company name (or use an invite code).';errEl.classList.add('show');return}
-  if(pass.length<8){errEl.textContent='Password must be at least 8 characters.';errEl.classList.add('show');return}
-  if(pass!==confirm){errEl.textContent='Passwords do not match.';errEl.classList.add('show');return}
-  btn.innerHTML='<div class="spinner"></div> Creating account...'
+  const bmR = _authBm()
+  const regLbl = bmR ? 'Daftar' : 'Create account'
+  const regErr = (t, focusId) => { errEl.textContent = t; errEl.classList.add('show'); try { errEl.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch(_) {} ; if(focusId) try { document.getElementById(focusId).focus() } catch(_) {} }
+  if(!name){regErr(bmR?'Sila isi nama penuh.':'Please enter your full name.','reg-name');return}
+  if(!invEarly && !company){regErr(bmR?'Sila isi nama bisnes (atau guna kod jemputan).':'Please enter your business name (or use an invite code).','reg-company');return}
+  if(!email){regErr(bmR?'Sila isi emel.':'Please enter your email.','reg-email');return}
+  if(pass.length<8){regErr(bmR?'Kata laluan mesti sekurang-kurangnya 8 aksara.':'Password must be at least 8 characters.','reg-password');return}
+  btn.innerHTML='<div class="spinner"></div> ' + (bmR ? 'Mendaftar...' : 'Creating account...')
   btn.disabled=true
 
   try {
@@ -5511,17 +5520,17 @@ async function doRegister() {
       const {data: signData, error: signErr} = await sb.auth.signInWithPassword({email, password: pass})
       if(signErr) {
         errEl.textContent = (APP.language==='bm')
-          ? 'Emel sudah berdaftar. Sign In dengan password betul, atau reset password.'
+          ? 'Emel sudah berdaftar. Log Masuk dengan kata laluan yang betul, atau tetapkan semula kata laluan.'
           : 'Email already registered. Sign In with the correct password, or reset password.'
         errEl.classList.add('show')
-        btn.innerHTML='Create Account'; btn.disabled=false
+        btn.innerHTML=regLbl; btn.disabled=false
         return
       }
       data = signData
       error = null
     }
     if(error) throw error
-    if(!data.user) throw new Error('User creation failed.')
+    if(!data.user) throw new Error(bmR ? 'Akaun tidak dapat dicipta.' : 'User creation failed.')
 
     if(inviteToken) {
       // Join existing tenant — must run ONLY after session exists (auth.uid()).
@@ -5547,7 +5556,7 @@ async function doRegister() {
           ? '✓ Akaun dicipta. Sila semak emel anda dan klik pautan pengesahan, kemudian Log Masuk — jemputan diguna automatik.'
           : '✓ Account created. Please check your email and click the confirmation link, then Sign In — invite applies automatically.'
         _showPostRegisterNotice(msg, { goLogin: true, email })
-        btn.innerHTML='Create Account'; btn.disabled=false
+        btn.innerHTML=regLbl; btn.disabled=false
         return
       }
 
@@ -5561,11 +5570,11 @@ async function doRegister() {
         if(/not authenticated/i.test(msg)) {
           // Keep invite token; user can Sign In and _tryJoinInvite will retry
           errEl.textContent = isBm
-            ? 'Sesi belum sedia. Sign In dengan emel/kata laluan yang sama — jemputan akan diproses automatik.'
+            ? 'Sesi belum sedia. Log Masuk dengan emel dan kata laluan yang sama — jemputan akan diproses automatik.'
             : 'Session not ready. Sign In with the same email/password — invite will apply automatically.'
         } else if(/already belongs to a tenant/i.test(msg)) {
           errEl.textContent = isBm
-            ? 'Emel ni sudah ada dalam sistem. Cuba Sign In. Kalau admin dah padam anda dari team, minta admin run SQL revive invite atau soft-delete profile dulu.'
+            ? 'Emel ini sudah ada dalam sistem. Cuba Log Masuk. Jika admin telah keluarkan anda daripada team, minta admin hantar jemputan baharu.'
             : 'This email is already registered. Try Sign In. If admin removed you from the team, ask them to re-invite after profile cleanup — or run the join_invite revive SQL.'
         } else if(/invalid|expired|fully used/i.test(msg)) {
           errEl.textContent = isBm
@@ -5575,7 +5584,7 @@ async function doRegister() {
           errEl.textContent = (isBm ? 'Jemputan gagal: ' : 'Invite failed: ') + msg
         }
         errEl.classList.add('show')
-        btn.innerHTML='Create Account'; btn.disabled=false
+        btn.innerHTML=regLbl; btn.disabled=false
         return
       }
       localStorage.removeItem('nexerp_invite_token')
@@ -5585,7 +5594,7 @@ async function doRegister() {
       if(data.user) {
         sucEl.textContent = isBm ? '✓ Berjaya sertai team!' : '✓ Joined team successfully!'
         sucEl.classList.add('show')
-        btn.innerHTML='Create Account'; btn.disabled=false
+        btn.innerHTML=regLbl; btn.disabled=false
         try {
           _resetSessionLoadGuard()
           window._mcoreFreshLogin = true; await loadUserSession(data.user)
@@ -5625,7 +5634,7 @@ async function doRegister() {
           ? 'Akaun dicipta tetapi persediaan syarikat belum siap. Log masuk dan teruskan onboarding.'
           : 'Account created but company setup had an issue. Sign in and continue onboarding.')
         errEl.classList.add('show')
-        btn.innerHTML='Create Account'; btn.disabled=false
+        btn.innerHTML=regLbl; btn.disabled=false
         return
       } else if(rpcData) {
         const tid = rpcData.tenant_id || rpcData.id || (typeof rpcData==='string'?rpcData:null)
@@ -5662,11 +5671,11 @@ async function doRegister() {
       }
     }
   } catch(err) {
-    errEl.textContent=err.message||'Registration failed. Please try again.'
+    errEl.textContent=_authErrMsg(err && err.message, bmR)
     errEl.classList.add('show')
   }
 
-  btn.innerHTML='Create Account'
+  btn.innerHTML=regLbl
   btn.disabled=false
 }
 
@@ -5678,15 +5687,21 @@ let _pwResetEmail = ''
 
 async function doForgotPassword() {
   const email=document.getElementById('forgot-email').value.trim()
-  if(!email)return
+  const bmF = _authBm()
+  const fErr = document.getElementById('forgot-err')
+  if(fErr) fErr.classList.remove('show')
+  if(!email){ if(fErr){ fErr.textContent = bmF ? 'Sila isi emel.' : 'Please enter your email.'; fErr.classList.add('show') } return }
+  const fBtn = document.getElementById('btn-forgot')
+  if(fBtn){ fBtn.disabled = true; fBtn.textContent = bmF ? 'Menghantar...' : 'Sending...' }
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:`https://mpflemedia.my/app/`})
-  if(error){showToast(error.message,'error');return}
+  if(fBtn){ fBtn.disabled = false; fBtn.textContent = bmF ? 'Hantar kod' : 'Send code' }
+  if(error){ const t = _authErrMsg(error.message, bmF); if(fErr && document.getElementById('form-forgot').style.display !== 'none'){ fErr.textContent = t; fErr.classList.add('show') } else showToast(t,'error'); return }
   _pwResetEmail = email
   switchAuthTab('reset-otp')
   document.getElementById('reset-otp-code').value = ''
   const msgEl = document.getElementById('reset-otp-msg'); if(msgEl) msgEl.classList.remove('show')
   const sucEl = document.getElementById('reset-otp-success')
-  if(sucEl) { sucEl.textContent = '✓ An 8-digit code has been sent to ' + email; sucEl.classList.add('show') }
+  if(sucEl) { sucEl.textContent = (bmF ? '✓ Kod 8 digit telah dihantar ke ' : '✓ An 8-digit code has been sent to ') + email; sucEl.classList.add('show') }
 }
 
 async function doVerifyResetOtp() {
@@ -5697,55 +5712,57 @@ async function doVerifyResetOtp() {
   const msgEl = document.getElementById('reset-otp-msg')
   const sucEl = document.getElementById('reset-otp-success')
   const btn = document.getElementById('btn-reset-otp')
+  const bmO = _authBm()
+  const updLbl = bmO ? 'Kemas kini kata laluan' : 'Update password'
 
   msgEl.classList.remove('show')
   sucEl.classList.remove('show')
 
   if(!code || code.length < 6) {
-    msgEl.textContent = 'Please enter the 8-digit code from your email (all digits, no spaces).'
+    msgEl.textContent = bmO ? 'Sila masukkan kod 8 digit daripada emel anda.' : 'Please enter the 8-digit code from your email (all digits, no spaces).'
     msgEl.classList.add('show')
     return
   }
   if(pwd.length < 8) {
-    msgEl.textContent = 'Password must be at least 8 characters.'
+    msgEl.textContent = bmO ? 'Kata laluan mesti sekurang-kurangnya 8 aksara.' : 'Password must be at least 8 characters.'
     msgEl.classList.add('show')
     return
   }
   if(pwd !== pwd2) {
-    msgEl.textContent = 'Passwords do not match.'
+    msgEl.textContent = bmO ? 'Kata laluan tidak sepadan.' : 'Passwords do not match.'
     msgEl.classList.add('show')
     return
   }
   if(!_pwResetEmail) {
-    msgEl.textContent = 'Session expired — please request a new code.'
+    msgEl.textContent = bmO ? 'Sesi tamat. Sila minta kod baharu.' : 'Session expired — please request a new code.'
     msgEl.classList.add('show')
     return
   }
 
   btn.disabled = true
-  btn.textContent = 'Verifying...'
+  btn.textContent = bmO ? 'Menyemak...' : 'Verifying...'
 
   const { error: verifyError } = await sb.auth.verifyOtp({ email: _pwResetEmail, token: code, type: 'recovery' })
 
   if(verifyError) {
-    msgEl.textContent = verifyError.message
+    msgEl.textContent = _authErrMsg(verifyError.message, bmO)
     msgEl.classList.add('show')
     btn.disabled = false
-    btn.textContent = 'Update Password'
+    btn.textContent = updLbl
     return
   }
 
   const { error: updateError } = await sb.auth.updateUser({ password: pwd })
 
   if(updateError) {
-    msgEl.textContent = updateError.message
+    msgEl.textContent = _authErrMsg(updateError.message, bmO)
     msgEl.classList.add('show')
     btn.disabled = false
-    btn.textContent = 'Update Password'
+    btn.textContent = updLbl
     return
   }
 
-  sucEl.textContent = '✓ Password updated! Redirecting...'
+  sucEl.textContent = bmO ? '✓ Kata laluan dikemas kini! Sedang beralih...' : '✓ Password updated! Redirecting...'
   sucEl.classList.add('show')
   setTimeout(async () => {
     await sb.auth.signOut()
@@ -5858,6 +5875,7 @@ async function _applyInvitePrefill() {
     if(!token) return
     const invEl = document.getElementById('reg-invite')
     if(invEl) invEl.value = token
+    _regInviteOpen(true)
     let preview = null
     try {
       const { data, error } = await sb.rpc('preview_team_invite', { p_token: token })
@@ -5906,6 +5924,7 @@ function _applyInviteAuthUI() {
       if(!still) return
       const inp = document.getElementById('reg-invite')
       if(inp) inp.value = still
+      _regInviteOpen(true)
       if(typeof switchAuthTab === 'function') switchAuthTab('register')
       if(inp) { try { inp.focus() } catch(e) {} }
     }
@@ -5966,7 +5985,7 @@ try {
 setTimeout(() => {
   const el = document.getElementById('reg-invite')
   const tok = localStorage.getItem('nexerp_invite_token')
-  if(el && tok) el.value = tok
+  if(el && tok) { el.value = tok; try { _regInviteOpen(true) } catch(e) {} }
 }, 0)
 
 // Wait until supabase client has a real session (auth.uid() available for RPCs).
@@ -6241,15 +6260,49 @@ function _applyAuthPageLang() {
   set('lbl-login-password', isBm ? 'Kata Laluan' : 'Password')
   set('btn-login', isBm ? 'Log Masuk' : 'Sign In')
   set('link-forgot-password', isBm ? 'Lupa kata laluan?' : 'Forgot password?')
-  set('lbl-reg-name', isBm ? 'Nama Penuh' : 'Full Name')
-  set('lbl-reg-company', isBm ? 'Nama Syarikat' : 'Company Name')
-  const invLbl = document.getElementById('lbl-reg-invite')
-  if(invLbl) invLbl.childNodes[0].textContent = isBm ? 'Kod jemputan ' : 'Invite code '
-  set('lbl-reg-invite-hint', isBm ? '(pilihan — sertai team sedia ada)' : '(optional — join existing team)')
+  const ph = (id, text) => { const el = document.getElementById(id); if(el) el.placeholder = text }
+  const ti = (id, text) => { const el = document.getElementById(id); if(el) el.title = text }
+  const email = isBm ? 'nama@email.com' : 'name@email.com'
+  const min8 = isBm ? 'Sekurang-kurangnya 8 aksara' : 'At least 8 characters'
+  const rep = isBm ? 'Ulang kata laluan' : 'Repeat password'
+  const eye = isBm ? 'Tunjuk/sembunyi kata laluan' : 'Show/hide password'
+  ph('login-email', email)
+  document.querySelectorAll('#auth-page .eye-toggle').forEach(e => { e.title = eye; e.setAttribute('aria-label', eye) })
+  set('lbl-reg-name', isBm ? 'Nama penuh' : 'Full name')
+  ph('reg-name', isBm ? 'Contoh: Aina Rahman' : 'e.g. Aina Rahman')
+  set('lbl-reg-company', isBm ? 'Nama bisnes' : 'Business name')
+  ph('reg-company', isBm ? 'Contoh: Kek Aina atau Kedai Runcit Maju' : 'e.g. Aina Cakes or Maju Grocery')
   set('lbl-reg-email', isBm ? 'Emel' : 'Email')
-  set('lbl-reg-password', isBm ? 'Kata Laluan' : 'Password')
-  set('lbl-reg-confirm', isBm ? 'Sahkan' : 'Confirm')
-  set('btn-register', isBm ? 'Cipta Akaun' : 'Create Account')
+  ph('reg-email', email)
+  set('lbl-reg-password', isBm ? 'Kata laluan' : 'Password')
+  ph('reg-password', min8)
+  set('reg-invite-toggle', isBm ? 'Ada kod jemputan?' : 'Have an invite code?')
+  set('lbl-reg-invite', isBm ? 'Kod jemputan' : 'Invite code')
+  ph('reg-invite', isBm ? 'Tampal kod jemputan' : 'Paste invite code')
+  set('lbl-reg-invite-hint', isBm ? 'Hanya jika admin syarikat anda hantar jemputan.' : 'Only if your company admin sent you an invite.')
+  set('btn-register', isBm ? 'Daftar' : 'Create account')
+  // Forgot password + reset code + reset link panels
+  set('forgot-intro', isBm ? 'Masukkan emel anda. Kami akan hantar kod untuk tetapkan semula kata laluan.' : 'Enter your email. We will send a code to reset your password.')
+  set('lbl-forgot-email', isBm ? 'Emel' : 'Email')
+  ph('forgot-email', email)
+  set('btn-forgot', isBm ? 'Hantar kod' : 'Send code')
+  document.querySelectorAll('#auth-page .auth-back').forEach(e => { e.textContent = isBm ? '← Kembali ke Log Masuk' : '← Back to Sign In' })
+  set('ro-title', isBm ? 'Masukkan kod' : 'Enter reset code')
+  set('ro-sub', isBm ? 'Masukkan kod 8 digit dalam emel anda, kemudian pilih kata laluan baharu' : 'Enter the 8-digit code we emailed you, then choose a new password')
+  set('lbl-ro-code', isBm ? 'Kod 8 digit' : '8-digit code')
+  set('lbl-ro-pw', isBm ? 'Kata laluan baharu' : 'New password')
+  ph('reset-otp-password', min8)
+  set('lbl-ro-pw2', isBm ? 'Sahkan kata laluan' : 'Confirm password')
+  ph('reset-otp-password-confirm', rep)
+  set('btn-reset-otp', isBm ? 'Kemas kini kata laluan' : 'Update password')
+  set('ro-resend', isBm ? 'Tak terima kod? Hantar semula' : "Didn't get a code? Resend")
+  set('rl-title', isBm ? 'Tetapkan kata laluan baharu' : 'Set new password')
+  set('rl-sub', isBm ? 'Pilih kata laluan yang kukuh untuk akaun anda' : 'Choose a strong password for your account')
+  set('lbl-rl-pw', isBm ? 'Kata laluan baharu' : 'New password')
+  ph('reset-password', min8)
+  set('lbl-rl-pw2', isBm ? 'Sahkan kata laluan' : 'Confirm password')
+  ph('reset-password-confirm', rep)
+  set('btn-reset', isBm ? 'Kemas kini kata laluan' : 'Update password')
   const termsEl = document.getElementById('reg-terms-text')
   if(termsEl) {
     const link = termsEl.querySelector('a')
@@ -6257,8 +6310,44 @@ function _applyAuthPageLang() {
     termsEl.innerHTML = isBm
       ? `Dengan mendaftar, anda bersetuju dengan ${linkText || '<a>Terma & Syarat</a>'} M-Core`
       : `By registering, you agree to ${linkText || '<a>Terms & Conditions</a>'} of M-Core`
+    const a2 = termsEl.querySelector('a'); if(a2) a2.textContent = isBm ? 'Terma & Syarat' : 'Terms & Conditions'
   }
+  _regInviteOpen(false)
 }
+// Auth screen language (saved choice → APP.language; BM default)
+function _authBm() { return (APP.language || _lsLang() || 'bm') !== 'en' }
+// Invite code field: hidden behind "Have an invite code?"; opens itself when a code is present (invite link / storage)
+function _regInviteOpen(force, focus) {
+  const wrap = document.getElementById('reg-invite-wrap'), tg = document.getElementById('reg-invite-toggle'), inp = document.getElementById('reg-invite')
+  if(!wrap || !tg) return
+  const open = !!force || !!(inp && inp.value.trim()) || !!(()=>{ try { return (localStorage.getItem('nexerp_invite_token') || '').trim() } catch(e) { return '' } })()
+  if(!open) return
+  wrap.hidden = false; tg.hidden = true; tg.setAttribute('aria-expanded', 'true')
+  if(focus && inp) { try { inp.focus() } catch(e) {} }
+}
+// Supabase auth errors (English) → BM/EN text for the auth screen; unknown → generic + original text
+function _authErrMsg(msg, isBm) {
+  const m = String(msg || '')
+  const M = [
+    [/already registered|already been registered|user already exists/i, 'Emel ini sudah berdaftar. Sila Log Masuk atau tetapkan semula kata laluan.', 'This email is already registered. Please sign in or reset your password.'],
+    [/rate limit|too many|security purposes/i, 'Terlalu banyak cubaan. Cuba lagi dalam beberapa minit.', 'Too many attempts. Please try again in a few minutes.'],
+    [/valid email|invalid email|email address .* invalid|unable to validate email/i, 'Format emel tidak sah. Contoh: nama@email.com', 'Invalid email format. Example: name@email.com'],
+    [/password should|weak password|password is too/i, 'Kata laluan terlalu lemah. Guna sekurang-kurangnya 8 aksara dengan huruf dan nombor.', 'Password is too weak. Use at least 8 characters with letters and numbers.'],
+    [/expired|invalid.*(otp|token)|token has expired|otp/i, 'Kod tidak sah atau sudah luput. Minta kod baharu.', 'The code is invalid or has expired. Request a new code.'],
+    [/same.*password|different from the old/i, 'Kata laluan baharu mesti berbeza daripada kata laluan lama.', 'The new password must be different from the old one.'],
+    [/network|failed to fetch|fetch/i, 'Ralat rangkaian. Cuba lagi.', 'Network error. Please try again.']
+  ]
+  const hit = M.find(x => x[0].test(m))
+  if(hit) return isBm ? hit[1] : hit[2]
+  return (isBm ? 'Tidak berjaya. Cuba lagi. ' : 'Something went wrong. Please try again. ') + (m ? '(' + m + ')' : '')
+}
+// Phone keyboard: keep the focused auth field in view (auth page is its own scroll area)
+document.addEventListener('focusin', e => {
+  const t = e.target
+  if(!t || !t.closest || !t.closest('#auth-page') || !/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
+  if(window.innerWidth > 900) return
+  setTimeout(() => { try { t.scrollIntoView({ block: 'center', behavior: 'smooth' }) } catch(_) {} }, 300)
+})
 
 function showAuthPage() {
   try { if (typeof hideOnboarding === 'function') hideOnboarding() } catch (e) {}
