@@ -64,6 +64,8 @@
       '.sdc-row .sdc-v{font-size:12px;font-weight:600;white-space:nowrap;color:var(--text)}' +
       '.sdc-row .form-input,.sdc-row .form-select{height:32px;min-height:32px;padding:4px 8px;font-size:12px;border-radius:var(--radius-sm)}' +
       '.sdc-row .form-input{flex:0 0 104px;width:104px;text-align:right}' +
+      /* MOBILE BASE UI-03: 44px tap targets on touch widths (≤900px); compact 32px stays on laptop */
+      '@media (max-width:900px){.sdc-row{min-height:48px}.sdc-row .form-input,.sdc-row .form-select{height:44px;min-height:44px}}' +
       '.sdc-row .form-select{flex:1;min-width:0;width:auto}' +
       '.sdc-row .form-input.sdc-amended{border-color:var(--warning)}' +
       '.sdc-netrow{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2)}' +
