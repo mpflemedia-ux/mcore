@@ -17,6 +17,7 @@ export interface Repo {
   hadSub(tid: string, uid: string): Promise<boolean>;
   touchSub(id: string, patch: Row): Promise<void>;
   telegramChat(tid: string, uid: string): Promise<string | null>;
+  markTelegram(id: string): Promise<void>;
   recentPushed(uid: string, sinceIso: string, exceptId: string): Promise<Row[]>;
   sr(id: string): Promise<Row | null>;
   pendingSlaNotifications(): Promise<Row[]>;
@@ -76,15 +77,26 @@ export async function processOne(n: Row, d: Deps): Promise<string> {
   if (!prof || !n.tenant_id || (!cross && !same(prof.tenant_id, n.tenant_id))) return done('skipped', 'tenant');
   if (n.ref_table === 'service_requests' && n.ref_id) { const sr = await db.sr(String(n.ref_id)); if (sr && sr.priority === 'urgent') info.prio = 2; }
   const s = settingsFor(prof.role, (await db.settings(n.tenant_id, n.user_id))?.settings);
-  if (!ch(s, info.cat, 'p')) return done('skipped', 'channel_off');
+  const pOn = ch(s, info.cat, 'p'), tOn = ch(s, info.cat, 't');
+  if (!pOn && !tOn) return done('skipped', 'channel_off');
   if (!roleAllows((await db.tenantSettings(n.tenant_id))?.settings, prof.role, info.cat)) return done('skipped', 'role');
   if (quiet(s, info.prio, now)) return done('skipped', 'quiet');
+  const chatFor = async () => (await db.telegramChat(n.tenant_id, n.user_id)) || (cross && !same(prof.tenant_id, n.tenant_id) ? await db.telegramChat(prof.tenant_id, n.user_id) : null);
+  const tgText = 'M-Core · ' + n.title + (n.body ? '\n' + n.body : '');
+  /* Telegram channel ON: one Telegram per row. The browser (NT.notify) stamps telegram_sent_at on the rows it sends itself;
+     rows created anywhere else (DB triggers / RPCs / jobs) arrive unstamped and are sent here once, then stamped. */
+  let tg = '';
+  if (tOn) {
+    if (n.telegram_sent_at) tg = 'tg_client';
+    else { const chat = await chatFor(); if (!chat) tg = 'tg_nolink'; else { const ok = await d.telegram(chat, tgText); if (ok) await db.markTelegram(String(n.id)); tg = ok ? 'tg_sent' : 'tg_failed'; } }
+  }
+  if (!pOn) return done(tg === 'tg_sent' ? 'sent' : 'skipped', 'channel_off:' + tg, 'telegram');
   const tgFallback = async (why: string) => {
-    if (ch(s, info.cat, 't')) return done('skipped', why + ':telegram_on');
+    if (tOn) return done(tg === 'tg_sent' ? 'sent' : 'skipped', why + ':' + tg, tg === 'tg_sent' ? 'telegram' : 'push');
     if (why === 'no_sub' && !cross && !(await db.hadSub(n.tenant_id, n.user_id))) return done('skipped', 'no_sub');
-    const chat = await db.telegramChat(n.tenant_id, n.user_id);
+    const chat = await chatFor();
     if (!chat) return done(why === 'no_sub' ? 'skipped' : 'failed', why);
-    const ok = await d.telegram(chat, 'M-Core · ' + n.title + (n.body ? '\n' + n.body : ''));
+    const ok = await d.telegram(chat, tgText);
     return done(ok ? 'sent' : 'failed', why, 'telegram');
   };
   const subs = cross ? uniqueEndpoints(await db.userSubs(n.user_id)) : await db.subs(n.tenant_id, n.user_id);
@@ -107,7 +119,7 @@ export async function processOne(n: Row, d: Deps): Promise<string> {
     else await db.touchSub(sub.id, { fail_count: (sub.fail_count || 0) + 1 });
   }
   if (!ok) return tgFallback(gone === subs.length ? 'gone' : 'push_failed');
-  return done(group ? 'grouped' : 'sent', group ? 'n=' + (recent.length + 1) : null);
+  return done(group ? 'grouped' : 'sent', [group ? 'n=' + (recent.length + 1) : '', tg].filter(Boolean).join(':') || null);
 }
 
 /* tolerant compare: Vault/dashboard pastes often carry a trailing newline, spaces or wrapping quotes */

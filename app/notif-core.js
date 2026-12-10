@@ -101,20 +101,36 @@
       var us = (r.data || []).filter(function (u) { return !NT.same(u.id, me) && (!o.roles || o.roles.indexOf(String(u.role || '').toLowerCase()) >= 0); });
       if (!us.length) return 0;
       var rows = us.map(function (u) { return { tenant_id: tid, user_id: u.id, actor_id: me, title: String(o.title).slice(0, 200), body: String(o.body || '').slice(0, 500), category: o.category || cat, kind: o.kind || 'for_you', type: o.type || null, priority: o.priority || 0, link: o.link || null, ref_table: o.ref_table || null, ref_id: o.ref_id != null ? String(o.ref_id) : null, group_key: o.group_key || null }; });
-      return sb.from('notifications').insert(rows).then(function (x) {
-        if (x.error) return 0;
-        if (o.kind !== 'activity') NT.tgFan(tid, us.map(function (u) { return u.id; }), cat, o);
-        return rows.length;
+      /* Telegram: decide BEFORE insert and stamp telegram_sent_at on the rows this browser will send, so push-send
+         (DB webhook, runs within ms of the insert) skips them; rows created by DB triggers/RPCs stay unstamped and push-send sends those once. */
+      var pre = o.kind !== 'activity' ? NT.tgPick(tid, us.map(function (u) { return u.id; }), cat, o) : Promise.resolve([]);
+      return pre.then(function (tgIds) {
+        var at = new Date().toISOString();
+        rows.forEach(function (rw) { if (tgIds.indexOf(String(rw.user_id)) >= 0) rw.telegram_sent_at = at; });
+        return sb.from('notifications').insert(rows).then(function (x) {
+          if (x.error && tgIds.length && /telegram_sent_at/.test(String(x.error.message || ''))) { /* column not migrated yet: legacy insert */
+            rows.forEach(function (rw) { delete rw.telegram_sent_at; });
+            return sb.from('notifications').insert(rows).then(function (y) { if (y.error) return 0; NT.tgSend(tgIds, o); return rows.length; });
+          }
+          if (x.error) return 0;
+          NT.tgSend(tgIds, o);
+          return rows.length;
+        });
       });
     }).catch(function () { return 0; });
   };
-  NT.tgFan = function (tid, ids, cat, o) {
-    if (typeof _tgNotifySubject !== 'function') return;
-    sb.from('notification_settings').select('user_id,settings').eq('tenant_id', tid).in('user_id', ids).then(function (r) {
+  /* ids (strings) whose Telegram channel is on and not in quiet hours -- same rule as before, evaluated before insert */
+  NT.tgPick = function (tid, ids, cat, o) {
+    if (typeof _tgNotifySubject !== 'function' || !ids.length) return Promise.resolve([]);
+    return Promise.resolve(sb.from('notification_settings').select('user_id,settings').eq('tenant_id', tid).in('user_id', ids)).then(function (r) {
       var map = {}; (r.data || []).forEach(function (x) { map[x.user_id] = NT.merge(x.settings); });
-      ids.forEach(function (id) { var s = map[id] || NT.merge(); if (NT.ch(cat, 't', s) && !NT.quiet(s, o.priority)) { try { _tgNotifySubject('user', id, 'M-Core · ' + o.title + (o.body ? '\n' + o.body : '')); } catch (e) {} } });
-    }, function () {});
+      return ids.filter(function (id) { var s = map[id] || NT.merge(); return NT.ch(cat, 't', s) && !NT.quiet(s, o.priority); }).map(String);
+    }, function () { return []; });
   };
+  NT.tgSend = function (ids, o) {
+    ids.forEach(function (id) { try { _tgNotifySubject('user', id, 'M-Core · ' + o.title + (o.body ? '\n' + o.body : '')); } catch (e) {} });
+  };
+  NT.tgFan = function (tid, ids, cat, o) { NT.tgPick(tid, ids, cat, o).then(function (x) { NT.tgSend(x, o); }); };
   NT.activity = function (cat, title, body) {
     var t = String(title || '').replace(/^M-Core · /, '').trim(); if (!t || /menunggu|pending/i.test(t)) return Promise.resolve(0);
     return NT.notify({ kind: 'activity', type: 'activity.' + (cat || 'x'), category: cat, title: t, body: body, roles: ['owner', 'admin', 'platform_admin'], group_key: 'act:' + (cat || 'x') + ':' + t.slice(0, 40) + ':' + NT.day() });

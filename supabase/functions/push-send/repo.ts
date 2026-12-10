@@ -21,6 +21,7 @@ export function makeRepo(sb: any): Repo {
     userSubs: (uid) => rows(sb.from('push_subscriptions').select('*').eq('user_id', uid).is('deleted_at', null).order('last_seen_at', { ascending: false }).limit(10)),
     touchSub: async (id, patch) => { await sb.from('push_subscriptions').update(patch).eq('id', id); },
     telegramChat: async (tid, uid) => (await one(sb.from('telegram_links').select('chat_id').eq('tenant_id', tid).eq('subject_type', 'user').eq('subject_id', uid).maybeSingle()))?.chat_id || null,
+    markTelegram: async (id) => { await sb.from('notifications').update({ telegram_sent_at: new Date().toISOString() }).eq('id', id).is('telegram_sent_at', null); },
     recentPushed: async (uid, since, exceptId) => {
       const lg = await rows(sb.from('push_log').select('notification_id').eq('user_id', uid).eq('channel', 'push').in('status', ['sent', 'grouped']).gte('created_at', since).not('notification_id', 'is', null).limit(20));
       const ids = lg.map((x) => String(x.notification_id)).filter((x) => x !== String(exceptId));
