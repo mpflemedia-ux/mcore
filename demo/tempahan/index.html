@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Kek &amp; Kuih Mawar Lestari (Demo) · App Tempahan Bisnes dari Rumah</title>
+<meta name="description" content="Demo App Tempahan Bisnes dari Rumah oleh M-CORE. Ini demo, order tidak diproses.">
+<script>
+(function(){try{var t=localStorage.getItem('mcore_theme');if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
+</script>
+<style>
+:root{
+  --bg:#FBF6F7;--bg-2:#F4ECEE;--card:#FFFFFF;--border:rgba(60,30,40,.12);--text:#2A1E22;--muted:#6E5D63;
+  --brand:#B83A5E;--brand-2:#8E2A47;--brand-soft:rgba(184,58,94,.10);--on-brand:#FFFFFF;
+  --ok:#15803D;--ok-soft:rgba(21,128,61,.12);--warn:#B45309;--warn-soft:rgba(180,83,9,.12);--info:#0F766E;--info-soft:rgba(15,118,110,.12);--bad:#B91C1C;--bad-soft:rgba(185,28,28,.10);
+  --mc:#0F766E;--mc-soft:rgba(15,118,110,.12);
+  --r:14px;--shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(60,30,40,.06);
+  --font:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+html[data-theme="dark"]{
+  --bg:#1B1719;--bg-2:#231E21;--card:#2A2427;--border:rgba(255,235,240,.12);--text:#F3E9EC;--muted:#B5A6AC;
+  --brand:#E7799A;--brand-2:#F29AB4;--brand-soft:rgba(231,121,154,.14);--on-brand:#1B1719;
+  --ok:#4ADE80;--ok-soft:rgba(74,222,128,.14);--warn:#FBBF24;--warn-soft:rgba(251,191,36,.14);--info:#2DD4BF;--info-soft:rgba(45,212,191,.14);--bad:#F87171;--bad-soft:rgba(248,113,113,.14);
+  --mc:#2DD4BF;--mc-soft:rgba(45,212,191,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 14px rgba(0,0,0,.25);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.demo-bar{position:sticky;top:0;z-index:30;background:var(--mc);color:#fff;font-size:13px;font-weight:600}
+html[data-theme="dark"] .demo-bar{color:#0B1F1D}
+.demo-bar .wrap{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:40px;padding-top:6px;padding-bottom:6px}
+.demo-bar .msg{flex:1 1 180px}
+.demo-bar a,.demo-bar button{background:rgba(255,255,255,.18);border:0;border-radius:999px;padding:6px 12px;min-height:32px;text-decoration:none;white-space:nowrap;cursor:pointer;font-size:13px;font-weight:600;color:inherit}
+html[data-theme="dark"] .demo-bar a,html[data-theme="dark"] .demo-bar button{background:rgba(0,0,0,.14)}
+header.shop{background:var(--card);border-bottom:1px solid var(--border)}
+header.shop .wrap{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.logo{width:44px;height:44px;flex:0 0 44px}
+.shop-name{flex:1 1 160px;min-width:0}
+.shop-name b{display:block;font-size:16px;line-height:1.2}
+.shop-name span{font-size:12px;color:var(--muted)}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--card);cursor:pointer;font-weight:700;font-size:13px;padding:0 10px;white-space:nowrap}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 8px}
+.tab{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:0 14px;min-height:44px;cursor:pointer;white-space:nowrap;font-weight:600;font-size:14px}
+.tab[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid transparent;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none;font-size:15px}
+.btn-brand{background:var(--brand);color:var(--on-brand)}
+.btn-brand:hover{background:var(--brand-2)}
+.btn-ghost{background:var(--card);border-color:var(--border);color:var(--text)}
+.btn-wa{background:#1F9D55;color:#fff}
+.btn-sm{min-height:40px;padding:0 12px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:22px;line-height:1.2;margin:16px 0 4px}
+h2{font-size:18px;margin:20px 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+@media(min-width:720px){.grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+.prod{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.prod .pic{aspect-ratio:4/3;background:var(--bg-2);display:block}
+.prod .pic svg{width:100%;height:100%;display:block}
+.prod .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.prod .name{font-weight:700;font-size:15px;line-height:1.25}
+.prod .desc{font-size:12px;color:var(--muted)}
+.prod .price{font-weight:800;color:var(--brand);margin-top:auto}
+.qty{display:flex;align-items:center;gap:6px;margin-top:6px}
+.qty button{width:44px;height:44px;border-radius:12px;border:1px solid var(--border);background:var(--bg-2);font-size:20px;font-weight:700;cursor:pointer}
+.qty output{min-width:28px;text-align:center;font-weight:700}
+.cartbar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--card);border-top:1px solid var(--border);box-shadow:0 -6px 18px rgba(0,0,0,.08);padding-bottom:env(safe-area-inset-bottom)}
+.cartbar .wrap{display:flex;align-items:center;gap:12px;min-height:72px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+.cartbar .sum{flex:1 1 120px}
+.cartbar .sum b{font-size:18px;display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.stack{display:flex;flex-direction:column;gap:12px}
+label.f{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+input.in,select.in,textarea.in{border:1px solid var(--border);background:var(--bg);border-radius:12px;min-height:44px;padding:10px 12px;font-weight:400;width:100%}
+textarea.in{min-height:72px;resize:vertical}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg label{flex:1 1 120px;display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:0 12px;min-height:44px;cursor:pointer;background:var(--bg);font-weight:600}
+.seg input{accent-color:var(--brand);width:18px;height:18px}
+.two{display:grid;grid-template-columns:1fr;gap:16px}
+@media(min-width:900px){.two{grid-template-columns:1.2fr 1fr}}
+.lines{display:flex;flex-direction:column;gap:6px}
+.line{display:flex;justify-content:space-between;gap:12px}
+.line.total{font-weight:800;border-top:1px dashed var(--border);padding-top:8px;margin-top:4px}
+.badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.st-new{background:var(--warn-soft);color:var(--warn)}
+.st-paid{background:var(--info-soft);color:var(--info)}
+.st-prep{background:var(--brand-soft);color:var(--brand)}
+.st-ready{background:var(--mc-soft);color:var(--mc)}
+.st-done{background:var(--ok-soft);color:var(--ok)}
+.st-cancel{background:var(--bad-soft);color:var(--bad)}
+.orders{display:flex;flex-direction:column;gap:10px}
+.order{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:start}
+.order .meta{font-size:13px;color:var(--muted)}
+.order .acts{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 14px}
+.kpi .k{font-size:12px;color:var(--muted);font-weight:600}
+.kpi .v{font-size:20px;font-weight:800;margin-top:2px}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--border)}
+table.t td.n,table.t th.n{text-align:right;white-space:nowrap}
+.timeline{display:flex;flex-direction:column;gap:0;margin-top:8px}
+.tl{display:flex;gap:10px;align-items:flex-start;padding:6px 0}
+.tl .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border);margin-top:4px;flex:0 0 14px}
+.tl.on .dot{background:var(--brand);border-color:var(--brand)}
+.tl.off{color:var(--muted)}
+.proof{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.proof img{width:72px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:var(--bg-2)}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.note{background:var(--mc-soft);border:1px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px}
+.hidden{display:none!important}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(520px,calc(100vw - 24px));width:100%;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.dlg-b{padding:16px;max-height:70vh;overflow:auto}
+.receipt{font-size:14px}
+.receipt .hd{text-align:center;margin-bottom:10px}
+footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media print{.demo-bar,header.shop,.cartbar,.tabs,.no-print,footer.ft{display:none!important}body{padding:0;background:#fff;color:#000}dialog{box-shadow:none;position:static;max-width:100%}}
+</style>
+</head>
+<body>
+<div class="demo-bar" role="note">
+  <div class="wrap">
+    <span class="msg" data-t="demo_banner">Ini demo. Order tidak diproses.</span>
+    <a id="waTop" href="#" target="_blank" rel="noopener" data-t="wa_short">WhatsApp kami</a>
+    <a id="backLanding" href="/#home-based-business" data-t="back">Kembali ke M-CORE</a>
+  </div>
+</div>
+
+<header class="shop">
+  <div class="wrap">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="31" fill="var(--brand)"/>
+      <g fill="#fff" opacity=".95">
+        <circle cx="32" cy="26" r="7"/><circle cx="25" cy="31" r="6"/><circle cx="39" cy="31" r="6"/><circle cx="28" cy="38" r="6"/><circle cx="36" cy="38" r="6"/>
+      </g>
+      <circle cx="32" cy="32" r="5" fill="var(--brand-2)"/>
+      <path d="M32 44c0 6-3 10-8 12M32 44c4 2 8 2 11 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </svg>
+    <div class="shop-name"><b>Kek &amp; Kuih Mawar Lestari (Demo)</b><span data-t="shop_sub">Kek, kuih &amp; frozen food buatan rumah</span></div>
+    <div class="tools">
+      <button class="icon-btn" id="langBtn" type="button" aria-label="Tukar bahasa / Switch language">EN</button>
+      <button class="icon-btn" id="themeBtn" type="button" aria-label="Tema gelap / terang / Dark or light theme"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app" tabindex="-1"></main>
+
+<div class="cartbar hidden" id="cartbar">
+  <div class="wrap">
+    <div class="sum"><span class="small muted" id="cartCount"></span><b id="cartTotal"></b></div>
+    <button class="btn btn-brand" id="cartGo" type="button" data-t="checkout">Teruskan</button>
+  </div>
+</div>
+
+<dialog id="dlg"><div class="dlg-h"><b id="dlgTitle"></b><button class="icon-btn no-print" type="button" id="dlgClose" aria-label="Tutup / Close">✕</button></div><div class="dlg-b" id="dlgBody"></div></dialog>
+
+<script>
+(function () {
+  'use strict';
+  /* ── Demo only: no network calls, no real orders, notifications, WhatsApp to customers or emails.
+     Data lives in this browser (localStorage) and resets automatically every day. ── */
+  var KEY = 'mlDemo.v1';
+  var WA_NUMBER = '60122073140';
+  var SRC_NAMES = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads' };
+  var DELIVERY_FEE = 8;
+
+  var T = {
+    ms: {
+      demo_banner: 'Ini demo. Order tidak diproses.', wa_short: 'WhatsApp kami', back: 'Kembali ke M-CORE',
+      shop_sub: 'Kek, kuih & frozen food buatan rumah',
+      v_menu: 'Menu', v_track: 'Semak order', v_owner: 'Lihat sebagai owner', v_customer: 'Lihat sebagai pelanggan',
+      menu_title: 'Pilih juadah anda', menu_lede: 'Tekan + untuk tambah. Pilih tarikh ambil atau hantar semasa checkout.',
+      cat_all: 'Semua', cat_cake: 'Kek', cat_kuih: 'Kuih', cat_frozen: 'Frozen food',
+      add: 'Tambah', items: function (n) { return n + ' item'; }, checkout: 'Teruskan',
+      co_title: 'Butiran order', name: 'Nama', phone: 'No. telefon', method: 'Cara terima', pickup: 'Ambil sendiri', delivery: 'Hantar',
+      date: 'Tarikh', address: 'Alamat penghantaran', notes: 'Nota (pilihan)', notes_ph: 'Cth: tulis "Selamat Hari Jadi Aina"',
+      pay_title: 'Bayaran', pay_info: 'Bank Contoh · 1234-5678-90 · Kek & Kuih Mawar Lestari (akaun demo, bukan akaun sebenar)',
+      proof: 'Bukti bayaran', proof_pick: 'Pilih gambar', proof_sample: 'Guna bukti contoh', proof_none: 'Belum ada bukti bayaran', proof_kept: 'Gambar disimpan dalam pelayar anda sahaja.',
+      summary: 'Ringkasan', subtotal: 'Jumlah kecil', fee: 'Caj penghantaran', total: 'Jumlah', place: 'Hantar order (demo)', back_menu: 'Kembali ke menu',
+      err_name: 'Sila isi nama.', err_phone: 'Sila isi no. telefon yang betul.', err_date: 'Sila pilih tarikh.', err_addr: 'Sila isi alamat.', err_cart: 'Troli masih kosong.',
+      thanks_title: 'Terima kasih! Order demo diterima.', thanks_lede: 'Dalam app sebenar, owner akan semak bukti bayaran dan kemas kini status order anda.',
+      order_no: 'No. order', track_btn: 'Semak status order', see_owner: 'Lihat order ini sebagai owner',
+      track_title: 'Semak status order', track_lede: 'Masukkan no. order (cth MLD-1042) atau no. telefon.', track_go: 'Semak', track_none: 'Tiada order dijumpai dalam demo ini.',
+      st_new: 'Baru · semak bayaran', st_paid: 'Bayaran disahkan', st_prep: 'Sedang disediakan', st_ready_p: 'Siap untuk diambil', st_ready_d: 'Dalam penghantaran', st_done: 'Selesai', st_cancel: 'Dibatalkan',
+      o_title: 'Papan owner', o_lede: 'Semua order dalam satu skrin. Tukar status, lihat pelanggan dan ringkasan jualan.',
+      o_orders: 'Order', o_customers: 'Pelanggan', o_sales: 'Jualan', f_all: 'Semua', f_active: 'Aktif', f_done: 'Selesai',
+      next_paid: 'Sahkan bayaran', next_prep: 'Mula sediakan', next_ready: 'Tandakan siap', next_done: 'Selesai', cancel: 'Batal', receipt: 'Resit', view_proof: 'Bukti bayaran',
+      for_date: 'Untuk', cust_orders: 'order', cust_spent: 'Jumlah belian', cust_last: 'Order terakhir',
+      s_today: 'Hari ini', s_week: 'Minggu ini', s_month: 'Bulan ini', s_orders: function (n) { return n + ' order'; }, s_sales: 'Jualan',
+      pl_title: 'Untung rugi bulan ini (contoh)', pl_sales: 'Jualan', pl_cogs: 'Kos bahan (anggaran)', pl_exp: 'Belanja lain', pl_profit: 'Untung bersih',
+      exp_pack: 'Bekas & packaging', exp_gas: 'Gas & elektrik', exp_fuel: 'Minyak motor (hantar)',
+      top_title: 'Produk paling laku bulan ini', qty: 'Kuantiti',
+      rc_title: 'Resit', rc_print: 'Cetak', rc_note: 'Dalam app sebenar, resit boleh dihantar kepada pelanggan.', rc_paid: 'Dibayar',
+      reset: 'Set semula demo', reset_q: 'Padam semua order demo dalam pelayar ini dan mula semula?',
+      wa_cta_title: 'Suka apa yang anda nampak?', wa_cta_lede: 'App ini boleh disediakan dengan nama, logo dan menu anda sendiri.', wa_cta: 'WhatsApp untuk tahu lebih lanjut',
+      wa_text: 'Saya dah cuba demo App Tempahan, nak tahu lebih lanjut', wa_from: function (n) { return ' (dari ' + n + ')'; },
+      foot: 'Demo App Tempahan Bisnes dari Rumah oleh M-CORE. Nama kedai, produk, pelanggan dan akaun bank adalah rekaan.',
+      demo_note: 'Order demo disimpan dalam pelayar anda sahaja dan diset semula setiap hari.'
+    },
+    en: {
+      demo_banner: 'This is a demo. Orders are not processed.', wa_short: 'WhatsApp us', back: 'Back to M-CORE',
+      shop_sub: 'Home-made cakes, kuih & frozen food',
+      v_menu: 'Menu', v_track: 'Check order', v_owner: 'View as owner', v_customer: 'View as customer',
+      menu_title: 'Choose your treats', menu_lede: 'Tap + to add. Pick a pickup or delivery date at checkout.',
+      cat_all: 'All', cat_cake: 'Cakes', cat_kuih: 'Kuih', cat_frozen: 'Frozen food',
+      add: 'Add', items: function (n) { return n + (n === 1 ? ' item' : ' items'); }, checkout: 'Continue',
+      co_title: 'Order details', name: 'Name', phone: 'Phone number', method: 'How to receive', pickup: 'Self pickup', delivery: 'Delivery',
+      date: 'Date', address: 'Delivery address', notes: 'Note (optional)', notes_ph: 'E.g. write "Happy Birthday Aina"',
+      pay_title: 'Payment', pay_info: 'Sample Bank · 1234-5678-90 · Kek & Kuih Mawar Lestari (demo account, not a real account)',
+      proof: 'Payment proof', proof_pick: 'Choose image', proof_sample: 'Use a sample proof', proof_none: 'No payment proof yet', proof_kept: 'The image stays in your browser only.',
+      summary: 'Summary', subtotal: 'Subtotal', fee: 'Delivery fee', total: 'Total', place: 'Place order (demo)', back_menu: 'Back to menu',
+      err_name: 'Please enter your name.', err_phone: 'Please enter a valid phone number.', err_date: 'Please choose a date.', err_addr: 'Please enter your address.', err_cart: 'Your cart is empty.',
+      thanks_title: 'Thank you! Demo order received.', thanks_lede: 'In the real app, the owner checks your payment proof and updates your order status.',
+      order_no: 'Order no.', track_btn: 'Check order status', see_owner: 'See this order as the owner',
+      track_title: 'Check order status', track_lede: 'Enter your order no. (e.g. MLD-1042) or phone number.', track_go: 'Check', track_none: 'No order found in this demo.',
+      st_new: 'New · checking payment', st_paid: 'Payment confirmed', st_prep: 'Being prepared', st_ready_p: 'Ready for pickup', st_ready_d: 'Out for delivery', st_done: 'Completed', st_cancel: 'Cancelled',
+      o_title: 'Owner board', o_lede: 'All orders on one screen. Change status, see customers and the sales summary.',
+      o_orders: 'Orders', o_customers: 'Customers', o_sales: 'Sales', f_all: 'All', f_active: 'Active', f_done: 'Completed',
+      next_paid: 'Confirm payment', next_prep: 'Start preparing', next_ready: 'Mark ready', next_done: 'Complete', cancel: 'Cancel', receipt: 'Receipt', view_proof: 'Payment proof',
+      for_date: 'For', cust_orders: 'orders', cust_spent: 'Total spent', cust_last: 'Last order',
+      s_today: 'Today', s_week: 'This week', s_month: 'This month', s_orders: function (n) { return n + (n === 1 ? ' order' : ' orders'); }, s_sales: 'Sales',
+      pl_title: 'Profit and loss this month (sample)', pl_sales: 'Sales', pl_cogs: 'Ingredient cost (estimate)', pl_exp: 'Other expenses', pl_profit: 'Net profit',
+      exp_pack: 'Boxes & packaging', exp_gas: 'Gas & electricity', exp_fuel: 'Motorbike fuel (delivery)',
+      top_title: 'Best sellers this month', qty: 'Qty',
+      rc_title: 'Receipt', rc_print: 'Print', rc_note: 'In the real app, receipts can be sent to customers.', rc_paid: 'Paid',
+      reset: 'Reset demo', reset_q: 'Delete all demo orders in this browser and start again?',
+      wa_cta_title: 'Like what you see?', wa_cta_lede: 'This app can be set up with your own name, logo and menu.', wa_cta: 'WhatsApp to find out more',
+      wa_text: "I've tried the Order App demo and would like to know more", wa_from: function (n) { return ' (from ' + n + ')'; },
+      foot: 'Home-Based Business Order App demo by M-CORE. The shop name, products, customers and bank account are fictional.',
+      demo_note: 'Demo orders are kept in your browser only and reset every day.'
+    }
+  };
+
+  var PRODUCTS = [
+    { id: 'p1', cat: 'cake', kind: 'batik', price: 45, cost: 18, ms: ['Kek Batik', 'Loyang 8 inci, 16 potong'], en: ['Batik Cake', '8-inch tray, 16 slices'], c: ['#5B3A29', '#3B2418', '#E9D7C3'] },
+    { id: 'p2', cat: 'cake', kind: 'layer', price: 60, cost: 24, ms: ['Kek Lapis Pandan', 'Sebatang, kira-kira 1 kg'], en: ['Pandan Layer Cake', 'One block, about 1 kg'], c: ['#5E9E4C', '#F2D38A', '#3F7A33'] },
+    { id: 'p3', cat: 'cake', kind: 'round', price: 55, cost: 22, ms: ['Kek Coklat Moist', 'Bulat 7 inci + tulisan'], en: ['Moist Chocolate Cake', '7-inch round + writing'], c: ['#4A2C21', '#8B5A3C', '#F5E6D3'] },
+    { id: 'p4', cat: 'cake', kind: 'tart', price: 30, cost: 12, ms: ['Tart Keju', 'Kotak 12 biji'], en: ['Cheese Tarts', 'Box of 12'], c: ['#E2B45C', '#F7E2A1', '#C98B2E'] },
+    { id: 'p5', cat: 'kuih', kind: 'serimuka', price: 15, cost: 6, ms: ['Kuih Seri Muka', '10 keping'], en: ['Seri Muka', '10 pieces'], c: ['#7DBF62', '#F4F1E6', '#5A9E47'] },
+    { id: 'p6', cat: 'kuih', kind: 'lapis', price: 12, cost: 5, ms: ['Kuih Lapis', '10 keping'], en: ['Kuih Lapis', '10 pieces'], c: ['#E46A8A', '#F6E7EC', '#C94C70'] },
+    { id: 'p7', cat: 'kuih', kind: 'donut', price: 12, cost: 4, ms: ['Donut Gebu', '6 biji, gula aising'], en: ['Fluffy Donuts', '6 pieces, icing sugar'], c: ['#D9A066', '#FFF6EA', '#B97D44'] },
+    { id: 'p8', cat: 'kuih', kind: 'pudding', price: 20, cost: 8, ms: ['Puding Roti', 'Bekas besar + kuah kastard'], en: ['Bread Pudding', 'Large tub + custard sauce'], c: ['#E8C07A', '#FFF1CF', '#C99A4C'] },
+    { id: 'p9', cat: 'frozen', kind: 'curry', price: 18, cost: 7, ms: ['Karipap Sejuk Beku', '20 biji, inti kentang'], en: ['Frozen Curry Puffs', '20 pieces, potato filling'], c: ['#E3B25F', '#BFE3F2', '#C08A3A'] },
+    { id: 'p10', cat: 'frozen', kind: 'popia', price: 16, cost: 6, ms: ['Popia Sejuk Beku', '20 batang, inti sayur'], en: ['Frozen Spring Rolls', '20 rolls, vegetable filling'], c: ['#EBCB8B', '#BFE3F2', '#C9A35D'] },
+    { id: 'p11', cat: 'frozen', kind: 'samosa', price: 18, cost: 7, ms: ['Samosa Sejuk Beku', '20 biji, inti daging'], en: ['Frozen Samosas', '20 pieces, beef filling'], c: ['#D9A24E', '#BFE3F2', '#B07E2C'] }
+  ];
+
+  /* ── self-drawn product illustrations (no external images) ── */
+  function art(p) {
+    var a = p.c[0], b = p.c[1], c = p.c[2], s = '';
+    var bg = '<rect width="160" height="120" fill="' + (p.cat === 'frozen' ? '#E7F3F8' : '#FBEFF2') + '"/><circle cx="135" cy="18" r="30" fill="' + b + '" opacity=".35"/><ellipse cx="80" cy="100" rx="58" ry="10" fill="#000" opacity=".08"/>';
+    switch (p.kind) {
+      case 'batik': s = '<rect x="30" y="40" width="100" height="52" rx="6" fill="' + a + '"/>' + [0,1,2,3].map(function (i) { return '<rect x="' + (36 + i * 24) + '" y="48" width="14" height="9" rx="2" fill="' + c + '" opacity=".85"/><rect x="' + (42 + i * 24) + '" y="66" width="12" height="8" rx="2" fill="' + c + '" opacity=".7"/>'; }).join('') + '<rect x="30" y="40" width="100" height="10" rx="5" fill="' + b + '"/>'; break;
+      case 'layer': s = [0,1,2,3,4,5].map(function (i) { return '<rect x="34" y="' + (38 + i * 9) + '" width="92" height="9" fill="' + (i % 2 ? b : a) + '"/>'; }).join('') + '<rect x="34" y="38" width="92" height="54" fill="none" stroke="' + c + '" stroke-width="2" rx="3"/>'; break;
+      case 'round': s = '<ellipse cx="80" cy="86" rx="48" ry="12" fill="' + b + '"/><rect x="32" y="52" width="96" height="34" fill="' + a + '"/><ellipse cx="80" cy="52" rx="48" ry="12" fill="' + b + '"/><path d="M40 56q8 10 16 0t16 0 16 0 16 0 16 0" stroke="' + c + '" stroke-width="3" fill="none"/><rect x="78" y="28" width="4" height="16" fill="#F5C542"/><circle cx="80" cy="26" r="3" fill="#F97316"/>'; break;
+      case 'tart': s = [[52,56],[80,56],[108,56],[66,80],[94,80]].map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="14" fill="' + a + '"/><circle cx="' + q[0] + '" cy="' + q[1] + '" r="9" fill="' + b + '"/><circle cx="' + (q[0] - 3) + '" cy="' + (q[1] - 3) + '" r="3" fill="' + c + '" opacity=".6"/>'; }).join(''); break;
+      case 'serimuka': s = [0,1,2].map(function (i) { var x = 30 + i * 36; return '<rect x="' + x + '" y="44" width="30" height="20" fill="' + a + '"/><rect x="' + x + '" y="64" width="30" height="24" fill="' + b + '"/><rect x="' + x + '" y="44" width="30" height="44" fill="none" stroke="' + c + '" stroke-width="1.5"/>'; }).join(''); break;
+      case 'lapis': s = [0,1,2].map(function (i) { var x = 32 + i * 34; return [0,1,2,3,4].map(function (j) { return '<rect x="' + x + '" y="' + (42 + j * 9) + '" width="28" height="9" fill="' + (j % 2 ? b : a) + '"/>'; }).join(''); }).join(''); break;
+      case 'donut': s = [[56,60],[104,60],[80,78]].map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="20" fill="' + a + '"/><circle cx="' + q[0] + '" cy="' + q[1] + '" r="7" fill="#FBEFF2"/><circle cx="' + q[0] + '" cy="' + q[1] + '" r="16" fill="none" stroke="' + b + '" stroke-width="4" stroke-dasharray="2 5"/>'; }).join(''); break;
+      case 'pudding': s = '<path d="M38 50h84l-8 40H46z" fill="#FFFFFF" opacity=".85" stroke="' + c + '" stroke-width="2"/><path d="M42 56h76l-6 30H48z" fill="' + a + '"/><path d="M44 58q12 8 24 0t24 0 24 0" fill="' + b + '"/>'; break;
+      default: s = '<rect x="30" y="36" width="100" height="58" rx="8" fill="' + b + '" stroke="#8FBFD4" stroke-width="2"/><rect x="30" y="36" width="100" height="14" rx="7" fill="#8FBFD4"/>' +
+        (p.kind === 'popia' ? [0,1,2,3].map(function (i) { return '<rect x="' + (40 + i * 21) + '" y="56" width="16" height="32" rx="7" fill="' + a + '" stroke="' + c + '"/>'; }).join('')
+         : p.kind === 'samosa' ? [0,1,2].map(function (i) { var x = 46 + i * 28; return '<path d="M' + x + ' 88l14-30 14 30z" fill="' + a + '" stroke="' + c + '" stroke-width="1.5"/>'; }).join('')
+         : [0,1,2].map(function (i) { var x = 54 + i * 26; return '<path d="M' + (x - 12) + ' 80a12 12 0 0 1 24 0z" fill="' + a + '" stroke="' + c + '" stroke-width="1.5"/><path d="M' + (x - 10) + ' 80q2-3 4 0t4 0 4 0 4 0 4 0" stroke="' + c + '" fill="none"/>'; }).join('')) +
+        '<text x="80" y="47" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="system-ui,sans-serif">FROZEN</text>';
+    }
+    return '<svg viewBox="0 0 160 120" role="img" aria-hidden="true">' + bg + s + '</svg>';
+  }
+
+  /* ── state ── */
+  var lang = (function () { try { var l = localStorage.getItem('mcore_lang'); return l === 'en' ? 'en' : 'ms'; } catch (e) { return 'ms'; } })();
+  var SRC = (function () {
+    try {
+      var q = new URLSearchParams(location.search), s = String(q.get('src') || q.get('utm_source') || '').toLowerCase();
+      if (SRC_NAMES[s]) { sessionStorage.setItem('mcore_src', s); return s; }
+      var k = sessionStorage.getItem('mcore_src') || ''; return SRC_NAMES[k] ? k : '';
+    } catch (e) { return ''; }
+  })();
+  var cart = {}; var cat = 'all'; var proof = null; var ownerTab = 'orders'; var ownerFilter = 'active';
+  function t(k) { var v = (T[lang] || T.ms)[k]; return v == null ? k : v; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function rm(n) { return 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dmy(s) { var p = String(s).split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function today() { return iso(new Date()); }
+  function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return iso(d); }
+  function pname(p) { return (p[lang] || p.ms)[0]; }
+  function pdesc(p) { return (p[lang] || p.ms)[1]; }
+  function prod(id) { for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i]; return null; }
+
+  function seed() {
+    var people = [['Aina Sofea', '012-345 6701'], ['Farah Hanim', '013-224 1188'], ['Kak Ros', '019-880 2231'], ['Nurul Izzah', '017-650 4412'], ['Hafiz Rahman', '011-2345 7789'], ['Mei Ling', '016-772 9031'], ['Siti Mariam', '014-903 2210']];
+    var specs = [
+      [0, -12, 'done', 'pickup', [['p1', 1], ['p6', 2]]], [1, -9, 'done', 'delivery', [['p3', 1]]], [2, -7, 'done', 'pickup', [['p9', 2], ['p10', 1]]],
+      [3, -5, 'done', 'delivery', [['p2', 1], ['p5', 1]]], [4, -3, 'done', 'pickup', [['p4', 2]]], [5, -2, 'done', 'pickup', [['p7', 3], ['p8', 1]]],
+      [6, -1, 'done', 'delivery', [['p11', 2], ['p9', 1]]], [0, 0, 'ready', 'pickup', [['p5', 2], ['p6', 1]]], [1, 0, 'prep', 'delivery', [['p1', 1], ['p4', 1]]],
+      [2, 1, 'paid', 'pickup', [['p3', 1]]], [3, 2, 'new', 'delivery', [['p10', 2], ['p11', 1]]], [4, 2, 'cancel', 'pickup', [['p7', 2]]]
+    ];
+    var orders = specs.map(function (s, i) {
+      var who = people[s[0]];
+      var items = s[4].map(function (x) { return { id: x[0], q: x[1], price: prod(x[0]).price }; });
+      var sub = items.reduce(function (a, x) { return a + x.q * x.price; }, 0);
+      var fee = s[3] === 'delivery' ? DELIVERY_FEE : 0;
+      return { no: 'MLD-' + (1030 + i), name: who[0], phone: who[1], method: s[3], date: addDays(s[1]), created: addDays(Math.min(s[1], 0) - 1),
+        address: s[3] === 'delivery' ? 'Taman Contoh, 08000 Bandar Demo' : '', notes: '', items: items, fee: fee, total: sub + fee, status: s[2], proof: 'sample', mine: false };
+    });
+    return { day: today(), seq: 1042, orders: orders };
+  }
+  var db;
+  function load() {
+    try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
+    if (!db || db.day !== today() || !Array.isArray(db.orders)) { db = seed(); save(); }
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (db) db.orders.forEach(function (o) { if (o.proof && o.proof !== 'sample') o.proof = 'sample'; }); try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e2) {} } }
+
+  function waHref() { return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(t('wa_text') + (SRC ? t('wa_from')(SRC_NAMES[SRC]) : '')); }
+  function sampleProof() {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160"><rect width="120" height="160" fill="#fff"/><rect width="120" height="26" fill="#0F766E"/><text x="60" y="17" font-size="9" text-anchor="middle" fill="#fff" font-family="sans-serif">BANK CONTOH</text><text x="60" y="48" font-size="8" text-anchor="middle" fill="#333" font-family="sans-serif">Pindahan berjaya</text><text x="60" y="70" font-size="13" font-weight="700" text-anchor="middle" fill="#111" font-family="sans-serif">DEMO</text><g fill="#ccc"><rect x="14" y="88" width="92" height="5"/><rect x="14" y="100" width="70" height="5"/><rect x="14" y="112" width="84" height="5"/><rect x="14" y="124" width="60" height="5"/></g><text x="60" y="150" font-size="7" text-anchor="middle" fill="#999" font-family="sans-serif">Contoh sahaja</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function proofSrc(o) { return !o.proof ? '' : (o.proof === 'sample' ? sampleProof() : o.proof); }
+
+  function stLabel(o) { return o.status === 'ready' ? t(o.method === 'delivery' ? 'st_ready_d' : 'st_ready_p') : t('st_' + o.status); }
+  function badge(o) { return '<span class="badge st-' + o.status + '">' + esc(stLabel(o)) + '</span>'; }
+  var FLOW = ['new', 'paid', 'prep', 'ready', 'done'];
+
+  /* ── routing ── */
+  function route() { var h = location.hash.replace(/^#\/?/, ''); return h.split('?')[0] || 'menu'; }
+  function go(r) { if (location.hash !== '#/' + r) location.hash = '#/' + r; else render(); }
+  window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
+
+  function tabsHtml(active) {
+    var owner = active === 'owner';
+    var b = function (r, k) { return '<button type="button" class="tab" data-go="' + r + '" aria-pressed="' + (active === r) + '">' + esc(t(k)) + '</button>'; };
+    return '<nav class="tabs" aria-label="Demo">' + (owner ? b('menu', 'v_customer') + b('owner', 'v_owner') : b('menu', 'v_menu') + b('track', 'v_track') + b('owner', 'v_owner')) + '</nav>';
+  }
+
+  function cartSum() { var n = 0, s = 0; Object.keys(cart).forEach(function (id) { n += cart[id]; s += cart[id] * prod(id).price; }); return { n: n, s: s }; }
+  function updateCartbar() {
+    var r = route(), cs = cartSum(), bar = document.getElementById('cartbar');
+    bar.classList.toggle('hidden', !(r === 'menu' && cs.n > 0));
+    document.getElementById('cartCount').textContent = t('items')(cs.n);
+    document.getElementById('cartTotal').textContent = rm(cs.s);
+  }
+
+  function viewMenu() {
+    var cats = ['all', 'cake', 'kuih', 'frozen'];
+    var list = PRODUCTS.filter(function (p) { return cat === 'all' || p.cat === cat; });
+    return tabsHtml('menu') +
+      '<h1>' + esc(t('menu_title')) + '</h1><p class="muted">' + esc(t('menu_lede')) + '</p>' +
+      '<div class="tabs" role="group" aria-label="' + esc(t('cat_all')) + '">' + cats.map(function (c) { return '<button type="button" class="tab" data-cat="' + c + '" aria-pressed="' + (cat === c) + '">' + esc(t('cat_' + c)) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid">' + list.map(function (p) {
+        var q = cart[p.id] || 0;
+        return '<article class="prod"><div class="pic">' + art(p) + '</div><div class="body"><div class="name">' + esc(pname(p)) + '</div><div class="desc">' + esc(pdesc(p)) + '</div><div class="price">' + rm(p.price) + '</div>' +
+          '<div class="qty"><button type="button" data-dec="' + p.id + '" aria-label="- ' + esc(pname(p)) + '"' + (q ? '' : ' disabled') + '>−</button><output aria-live="polite">' + q + '</output><button type="button" data-inc="' + p.id + '" aria-label="+ ' + esc(pname(p)) + '">+</button></div></div></article>';
+      }).join('') + '</div>' + ctaHtml();
+  }
+
+  function viewCheckout() {
+    var cs = cartSum();
+    if (!cs.n) return tabsHtml('menu') + '<div class="card empty">' + esc(t('err_cart')) + '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn btn-brand" data-go="menu" type="button">' + esc(t('back_menu')) + '</button></div></div>';
+    var minDate = addDays(1);
+    return tabsHtml('menu') + '<h1>' + esc(t('co_title')) + '</h1>' +
+      '<div class="two"><form class="card stack" id="coForm" novalidate>' +
+      '<label class="f">' + esc(t('name')) + '<input class="in" id="coName" autocomplete="name" required></label>' +
+      '<label class="f">' + esc(t('phone')) + '<input class="in" id="coPhone" type="tel" inputmode="tel" placeholder="+601X-XXXXXXX" autocomplete="tel" required></label>' +
+      '<div class="f"><span style="font-weight:600;font-size:14px">' + esc(t('method')) + '</span><div class="seg"><label><input type="radio" name="m" value="pickup" checked> ' + esc(t('pickup')) + '</label><label><input type="radio" name="m" value="delivery"> ' + esc(t('delivery')) + ' (+' + rm(DELIVERY_FEE) + ')</label></div></div>' +
+      '<label class="f">' + esc(t('date')) + '<input class="in" id="coDate" type="date" min="' + minDate + '" value="' + addDays(2) + '" required></label>' +
+      '<label class="f hidden" id="addrWrap">' + esc(t('address')) + '<textarea class="in" id="coAddr" autocomplete="street-address"></textarea></label>' +
+      '<label class="f">' + esc(t('notes')) + '<textarea class="in" id="coNotes" placeholder="' + esc(t('notes_ph')) + '"></textarea></label>' +
+      '<div class="stack"><b>' + esc(t('pay_title')) + '</b><div class="note">' + esc(t('pay_info')) + '</div>' +
+      '<div class="f"><span style="font-weight:600;font-size:14px">' + esc(t('proof')) + '</span><div class="proof" id="proofBox"></div>' +
+      '<div class="row"><label class="btn btn-ghost btn-sm" for="proofFile">' + esc(t('proof_pick')) + '</label><input id="proofFile" type="file" accept="image/*" class="hidden"><button type="button" class="btn btn-ghost btn-sm" id="proofSample">' + esc(t('proof_sample')) + '</button></div>' +
+      '<span class="small muted">' + esc(t('proof_kept')) + '</span></div></div>' +
+      '<p class="small" id="coErr" role="alert" style="color:var(--bad)"></p>' +
+      '<div class="row"><button class="btn btn-brand" type="submit">' + esc(t('place')) + '</button><button class="btn btn-ghost" type="button" data-go="menu">' + esc(t('back_menu')) + '</button></div>' +
+      '</form><aside class="card"><b>' + esc(t('summary')) + '</b><div class="lines" id="coSum" style="margin-top:10px"></div></aside></div>';
+  }
+  function renderCoSum() {
+    var el = document.getElementById('coSum'); if (!el) return;
+    var del = (document.querySelector('input[name="m"]:checked') || {}).value === 'delivery';
+    var cs = cartSum(), fee = del ? DELIVERY_FEE : 0;
+    el.innerHTML = Object.keys(cart).map(function (id) { var p = prod(id); return '<div class="line"><span>' + cart[id] + ' × ' + esc(pname(p)) + '</span><span>' + rm(cart[id] * p.price) + '</span></div>'; }).join('') +
+      '<div class="line muted"><span>' + esc(t('subtotal')) + '</span><span>' + rm(cs.s) + '</span></div>' +
+      (fee ? '<div class="line muted"><span>' + esc(t('fee')) + '</span><span>' + rm(fee) + '</span></div>' : '') +
+      '<div class="line total"><span>' + esc(t('total')) + '</span><span>' + rm(cs.s + fee) + '</span></div>';
+    var aw = document.getElementById('addrWrap'); if (aw) aw.classList.toggle('hidden', !del);
+    var pb = document.getElementById('proofBox');
+    if (pb) pb.innerHTML = proof ? '<img alt="' + esc(t('proof')) + '" src="' + (proof === 'sample' ? sampleProof() : proof) + '">' : '<span class="small muted">' + esc(t('proof_none')) + '</span>';
+  }
+  function placeOrder(e) {
+    e.preventDefault();
+    var name = document.getElementById('coName').value.trim(), phone = document.getElementById('coPhone').value.trim();
+    var date = document.getElementById('coDate').value, method = (document.querySelector('input[name="m"]:checked') || {}).value || 'pickup';
+    var addr = document.getElementById('coAddr').value.trim(), notes = document.getElementById('coNotes').value.trim(), err = document.getElementById('coErr');
+    if (!name) { err.textContent = t('err_name'); return; }
+    if (phone.replace(/\D/g, '').length < 9) { err.textContent = t('err_phone'); return; }
+    if (!date) { err.textContent = t('err_date'); return; }
+    if (method === 'delivery' && !addr) { err.textContent = t('err_addr'); return; }
+    var items = Object.keys(cart).map(function (id) { return { id: id, q: cart[id], price: prod(id).price }; });
+    var sub = items.reduce(function (a, x) { return a + x.q * x.price; }, 0), fee = method === 'delivery' ? DELIVERY_FEE : 0;
+    db.seq += 1;
+    var o = { no: 'MLD-' + db.seq, name: name.slice(0, 60), phone: phone.slice(0, 20), method: method, date: date, created: today(), address: addr.slice(0, 200), notes: notes.slice(0, 200), items: items, fee: fee, total: sub + fee, status: 'new', proof: proof, mine: true };
+    db.orders.push(o); save(); cart = {}; proof = null;
+    try { sessionStorage.setItem('mlDemo.last', o.no); } catch (x) {}
+    go('thanks');
+  }
+  function shrinkImage(file, cb) {
+    var r = new FileReader();
+    r.onload = function () { var img = new Image(); img.onload = function () { var s = Math.min(1, 360 / Math.max(img.width, img.height)); var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', .7)); }; img.onerror = function () { cb('sample'); }; img.src = r.result; };
+    r.readAsDataURL(file);
+  }
+
+  function lastOrder() { var no = ''; try { no = sessionStorage.getItem('mlDemo.last') || ''; } catch (e) {} return db.orders.filter(function (o) { return o.no === no; })[0]; }
+  function viewThanks() {
+    var o = lastOrder();
+    if (!o) return viewMenu();
+    return tabsHtml('menu') + '<div class="card stack" style="margin-top:16px"><h1 style="margin:0">' + esc(t('thanks_title')) + '</h1><p class="muted">' + esc(t('thanks_lede')) + '</p>' +
+      '<div class="line"><span>' + esc(t('order_no')) + '</span><b>' + esc(o.no) + '</b></div><div class="line"><span>' + esc(t('total')) + '</span><b>' + rm(o.total) + '</b></div>' + badge(o) +
+      '<div class="row"><button class="btn btn-brand" type="button" data-track="' + esc(o.no) + '">' + esc(t('track_btn')) + '</button><button class="btn btn-ghost" type="button" data-go="owner">' + esc(t('see_owner')) + '</button></div></div>' + ctaHtml();
+  }
+
+  var trackQ = '';
+  function viewTrack() {
+    var q = trackQ.trim().toLowerCase(), digits = q.replace(/\D/g, '');
+    var found = !q ? [] : db.orders.filter(function (o) { return o.no.toLowerCase() === q || (digits.length >= 6 && o.phone.replace(/\D/g, '').indexOf(digits) >= 0); });
+    return tabsHtml('track') + '<h1>' + esc(t('track_title')) + '</h1><p class="muted">' + esc(t('track_lede')) + '</p>' +
+      '<form class="row" id="trackForm" style="margin:12px 0"><input class="in" id="trackIn" style="flex:1 1 200px" value="' + esc(trackQ) + '" aria-label="' + esc(t('order_no')) + '"><button class="btn btn-brand" type="submit">' + esc(t('track_go')) + '</button></form>' +
+      (q && !found.length ? '<div class="card empty">' + esc(t('track_none')) + '</div>' : '') +
+      found.slice(-5).reverse().map(function (o) {
+        var idx = FLOW.indexOf(o.status);
+        return '<div class="card" style="margin-bottom:10px"><div class="line"><b>' + esc(o.no) + '</b>' + badge(o) + '</div><div class="small muted">' + esc(t('for_date')) + ' ' + dmy(o.date) + ' · ' + esc(t(o.method)) + ' · ' + rm(o.total) + '</div>' +
+          (o.status === 'cancel' ? '' : '<div class="timeline">' + FLOW.map(function (s, i) { var tmp = { status: s, method: o.method }; return '<div class="tl ' + (i <= idx ? 'on' : 'off') + '"><span class="dot"></span><span>' + esc(stLabel(tmp)) + '</span></div>'; }).join('') + '</div>') + '</div>';
+      }).join('') + ctaHtml();
+  }
+
+  function inRange(o, from) { return o.created >= from && o.status !== 'cancel' && o.status !== 'new'; }
+  function weekStart() { var d = new Date(); var day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return iso(d); }
+  function monthStart() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01'; }
+  function viewOwner() {
+    var h = tabsHtml('owner') + '<h1>' + esc(t('o_title')) + '</h1><p class="muted">' + esc(t('o_lede')) + '</p>' +
+      '<div class="tabs" role="group">' + ['orders', 'customers', 'sales'].map(function (k) { return '<button type="button" class="tab" data-otab="' + k + '" aria-pressed="' + (ownerTab === k) + '">' + esc(t('o_' + k)) + '</button>'; }).join('') + '</div>';
+    if (ownerTab === 'orders') h += ownerOrders();
+    else if (ownerTab === 'customers') h += ownerCustomers();
+    else h += ownerSales();
+    h += '<div class="row" style="margin-top:20px"><button type="button" class="btn btn-ghost btn-sm" id="resetDemo">' + esc(t('reset')) + '</button><span class="small muted">' + esc(t('demo_note')) + '</span></div>';
+    return h + ctaHtml();
+  }
+  function ownerOrders() {
+    var list = db.orders.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.no < b.no ? 1 : -1); });
+    if (ownerFilter === 'active') list = list.filter(function (o) { return o.status !== 'done' && o.status !== 'cancel'; });
+    if (ownerFilter === 'done') list = list.filter(function (o) { return o.status === 'done'; });
+    var nextKey = { new: 'next_paid', paid: 'next_prep', prep: 'next_ready', ready: 'next_done' };
+    return '<div class="tabs" role="group">' + ['active', 'done', 'all'].map(function (k) { return '<button type="button" class="tab" data-ofilter="' + k + '" aria-pressed="' + (ownerFilter === k) + '">' + esc(t('f_' + k)) + '</button>'; }).join('') + '</div>' +
+      (list.length ? '<div class="orders">' + list.map(function (o) {
+        var items = o.items.map(function (x) { return x.q + '× ' + pname(prod(x.id)); }).join(', ');
+        return '<article class="card order" data-order="' + esc(o.no) + '"><div><b>' + esc(o.no) + '</b> · ' + esc(o.name) + '<div class="meta">' + esc(t('for_date')) + ' ' + dmy(o.date) + ' · ' + esc(t(o.method)) + ' · ' + rm(o.total) + '</div><div class="meta">' + esc(items) + (o.notes ? ' · “' + esc(o.notes) + '”' : '') + '</div></div>' + badge(o) +
+          '<div class="acts">' + (nextKey[o.status] ? '<button type="button" class="btn btn-brand btn-sm" data-next="' + esc(o.no) + '">' + esc(t(nextKey[o.status])) + '</button>' : '') +
+          (o.proof ? '<button type="button" class="btn btn-ghost btn-sm" data-proof="' + esc(o.no) + '">' + esc(t('view_proof')) + '</button>' : '') +
+          (o.status !== 'new' && o.status !== 'cancel' ? '<button type="button" class="btn btn-ghost btn-sm" data-receipt="' + esc(o.no) + '">' + esc(t('receipt')) + '</button>' : '') +
+          (o.status !== 'done' && o.status !== 'cancel' ? '<button type="button" class="btn btn-ghost btn-sm" data-cancel="' + esc(o.no) + '">' + esc(t('cancel')) + '</button>' : '') + '</div></article>';
+      }).join('') + '</div>' : '<div class="card empty">—</div>');
+  }
+  function ownerCustomers() {
+    var m = {};
+    db.orders.forEach(function (o) { var k = o.phone.replace(/\D/g, ''); var c = m[k] || (m[k] = { name: o.name, phone: o.phone, n: 0, spent: 0, last: '' }); if (o.status !== 'cancel') { c.n += 1; c.spent += o.total; } if (o.date > c.last) c.last = o.date; });
+    var rows = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.spent - a.spent; });
+    return '<div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>' + esc(t('name')) + '</th><th class="n">' + esc(t('o_orders')) + '</th><th class="n">' + esc(t('cust_spent')) + '</th><th class="n">' + esc(t('cust_last')) + '</th></tr></thead><tbody>' +
+      rows.map(function (c) { return '<tr><td>' + esc(c.name) + '<div class="small muted">' + esc(c.phone) + '</div></td><td class="n">' + c.n + '</td><td class="n">' + rm(c.spent) + '</td><td class="n">' + dmy(c.last) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function ownerSales() {
+    function agg(from) { var l = db.orders.filter(function (o) { return inRange(o, from); }); return { n: l.length, s: l.reduce(function (a, o) { return a + o.total; }, 0), l: l }; }
+    var d = agg(today()), w = agg(weekStart()), m = agg(monthStart());
+    var cogs = m.l.reduce(function (a, o) { return a + o.items.reduce(function (b, x) { return b + x.q * prod(x.id).cost; }, 0); }, 0);
+    var exps = [[t('exp_pack'), 85], [t('exp_gas'), 60], [t('exp_fuel'), 40]];
+    var other = exps.reduce(function (a, e) { return a + e[1]; }, 0), profit = m.s - cogs - other;
+    var top = {}; m.l.forEach(function (o) { o.items.forEach(function (x) { top[x.id] = (top[x.id] || 0) + x.q; }); });
+    var topRows = Object.keys(top).sort(function (a, b) { return top[b] - top[a]; }).slice(0, 5);
+    var k = function (lbl, a) { return '<div class="kpi"><div class="k">' + esc(lbl) + '</div><div class="v">' + rm(a.s) + '</div><div class="small muted">' + esc(t('s_orders')(a.n)) + '</div></div>'; };
+    return '<div class="kpis">' + k(t('s_today'), d) + k(t('s_week'), w) + k(t('s_month'), m) + '</div>' +
+      '<div class="two" style="margin-top:12px"><div class="card"><b>' + esc(t('pl_title')) + '</b><div class="lines" style="margin-top:10px">' +
+      '<div class="line"><span>' + esc(t('pl_sales')) + '</span><span>' + rm(m.s) + '</span></div><div class="line muted"><span>− ' + esc(t('pl_cogs')) + '</span><span>' + rm(cogs) + '</span></div>' +
+      exps.map(function (e) { return '<div class="line muted"><span>− ' + esc(e[0]) + '</span><span>' + rm(e[1]) + '</span></div>'; }).join('') +
+      '<div class="line total"><span>' + esc(t('pl_profit')) + '</span><span style="color:' + (profit >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + rm(profit) + '</span></div></div></div>' +
+      '<div class="card"><b>' + esc(t('top_title')) + '</b><table class="t" style="margin-top:6px"><tbody>' + topRows.map(function (id) { return '<tr><td>' + esc(pname(prod(id))) + '</td><td class="n">' + top[id] + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+  }
+  function findOrder(no) { return db.orders.filter(function (o) { return o.no === no; })[0]; }
+  function openDlg(title, body) { document.getElementById('dlgTitle').textContent = title; document.getElementById('dlgBody').innerHTML = body; var d = document.getElementById('dlg'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+  function receiptHtml(o) {
+    return '<div class="receipt"><div class="hd"><b>Kek &amp; Kuih Mawar Lestari (Demo)</b><div class="small muted">' + esc(t('rc_title')) + ' · ' + esc(o.no) + '</div><div class="small muted">' + dmy(o.created) + '</div></div>' +
+      '<div class="small">' + esc(o.name) + ' · ' + esc(o.phone) + '</div><div class="small muted" style="margin-bottom:8px">' + esc(t('for_date')) + ' ' + dmy(o.date) + ' · ' + esc(t(o.method)) + '</div>' +
+      '<div class="lines">' + o.items.map(function (x) { return '<div class="line"><span>' + x.q + ' × ' + esc(pname(prod(x.id))) + '</span><span>' + rm(x.q * x.price) + '</span></div>'; }).join('') +
+      (o.fee ? '<div class="line muted"><span>' + esc(t('fee')) + '</span><span>' + rm(o.fee) + '</span></div>' : '') +
+      '<div class="line total"><span>' + esc(t('rc_paid')) + '</span><span>' + rm(o.total) + '</span></div></div>' +
+      '<p class="note" style="margin-top:12px">' + esc(t('rc_note')) + '</p><div class="row no-print" style="margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" onclick="window.print()">' + esc(t('rc_print')) + '</button></div></div>';
+  }
+
+  function ctaHtml() {
+    return '<section class="card stack" style="margin-top:24px"><b style="font-size:17px">' + esc(t('wa_cta_title')) + '</b><p class="muted">' + esc(t('wa_cta_lede')) + '</p><div class="row"><a class="btn btn-wa" target="_blank" rel="noopener" href="' + esc(waHref()) + '">' + esc(t('wa_cta')) + '</a></div></section>' +
+      '<footer class="ft">' + esc(t('foot')) + '</footer>';
+  }
+
+  function applyStatic() {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'ms';
+    document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
+    document.getElementById('langBtn').textContent = lang === 'en' ? 'BM' : 'EN';
+    document.getElementById('waTop').href = waHref();
+    var back = document.getElementById('backLanding'); back.href = '/' + (SRC ? '?src=' + SRC + '&for=rumah' : '?for=rumah') + '#home-based-business';
+  }
+  function render() {
+    load(); applyStatic();
+    var r = route(), html;
+    if (r === 'checkout') html = viewCheckout();
+    else if (r === 'thanks') html = viewThanks();
+    else if (r === 'track') html = viewTrack();
+    else if (r === 'owner') html = viewOwner();
+    else html = viewMenu();
+    document.getElementById('app').innerHTML = html;
+    if (r === 'checkout') renderCoSum();
+    updateCartbar();
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('button,[data-go]'); if (!el) return;
+    var d = el.dataset;
+    if (d.go) { go(d.go); return; }
+    if (d.cat) { cat = d.cat; render(); return; }
+    if (d.inc) { cart[d.inc] = Math.min(20, (cart[d.inc] || 0) + 1); render(); return; }
+    if (d.dec) { cart[d.dec] = Math.max(0, (cart[d.dec] || 0) - 1); if (!cart[d.dec]) delete cart[d.dec]; render(); return; }
+    if (d.track) { trackQ = d.track; go('track'); return; }
+    if (d.otab) { ownerTab = d.otab; render(); return; }
+    if (d.ofilter) { ownerFilter = d.ofilter; render(); return; }
+    if (d.next) { var o = findOrder(d.next); if (o) { var i = FLOW.indexOf(o.status); if (i >= 0 && i < FLOW.length - 1) { o.status = FLOW[i + 1]; if (o.created > today()) o.created = today(); save(); render(); } } return; }
+    if (d.cancel) { var oc = findOrder(d.cancel); if (oc) { oc.status = 'cancel'; save(); render(); } return; }
+    if (d.proof) { var op = findOrder(d.proof); if (op) openDlg(t('view_proof') + ' · ' + op.no, '<img alt="' + esc(t('proof')) + '" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" src="' + proofSrc(op) + '">'); return; }
+    if (d.receipt) { var or = findOrder(d.receipt); if (or) openDlg(t('rc_title') + ' · ' + or.no, receiptHtml(or)); return; }
+    if (el.id === 'proofSample') { proof = 'sample'; renderCoSum(); return; }
+    if (el.id === 'resetDemo') { if (window.confirm(t('reset_q'))) { try { localStorage.removeItem(KEY); } catch (x) {} render(); } return; }
+    if (el.id === 'cartGo') { go('checkout'); return; }
+    if (el.id === 'dlgClose') { document.getElementById('dlg').close(); return; }
+    if (el.id === 'langBtn') { lang = lang === 'en' ? 'ms' : 'en'; try { localStorage.setItem('mcore_lang', lang); } catch (x) {} render(); return; }
+    if (el.id === 'themeBtn') { var th = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', th); try { localStorage.setItem('mcore_theme', th); } catch (x) {} return; }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.name === 'm') renderCoSum();
+    if (e.target.id === 'proofFile' && e.target.files && e.target.files[0]) shrinkImage(e.target.files[0], function (u) { proof = u; renderCoSum(); });
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id === 'coForm') placeOrder(e);
+    if (e.target.id === 'trackForm') { e.preventDefault(); trackQ = document.getElementById('trackIn').value; render(); }
+  });
+  render();
+})();
+</script>
+</body>
+</html>

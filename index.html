@@ -1087,8 +1087,7 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
     <div class="hbb-steps"><article class="card reveal"><div class="n">1</div><h3 data-i18n="hbb_s1t"></h3><p data-i18n="hbb_s1d"></p></article><article class="card reveal"><div class="n">2</div><h3 data-i18n="hbb_s2t"></h3><p data-i18n="hbb_s2d"></p></article><article class="card reveal"><div class="n">3</div><h3 data-i18n="hbb_s3t"></h3><p data-i18n="hbb_s3d"></p></article><article class="card reveal"><div class="n">4</div><h3 data-i18n="hbb_s4t"></h3><p data-i18n="hbb_s4d"></p></article></div>
     <div class="btn-row hbb-cta reveal">
       <a class="btn btn-primary" data-wa-hbb href="https://wa.me/60122073140?text=Saya%20berminat%20dengan%20Pakej%20App%20Tempahan%20Bisnes%20dari%20Rumah" target="_blank" rel="noopener" data-i18n="hbb_cta">WhatsApp for a 15-minute demo</a>
-      <!-- Demo app button: set href and remove "hidden" when the demo shop is ready -->
-      <a class="btn btn-ghost" data-hbb-demo href="#" target="_blank" rel="noopener" hidden data-i18n="hbb_demo">Try the demo app</a>
+      <a class="btn btn-ghost" data-hbb-demo href="/demo/tempahan/" data-i18n="hbb_demo">Try the demo</a>
     </div>
   </section>
 
@@ -1208,6 +1207,8 @@ function syncWaLinks(lang) {
   document.querySelectorAll('a[data-wa-talk]').forEach(a => { a.href = WA_TALK; });
   const t = (I18N[lang] || I18N.ms).hbb_wa_text + waSrcSuffix(lang);
   document.querySelectorAll('a[data-wa-hbb]').forEach(a => { a.href = waLink(t); });
+  const demo = '/demo/tempahan/' + (TRAFFIC_SRC ? '?src=' + encodeURIComponent(TRAFFIC_SRC) : '');
+  document.querySelectorAll('a[data-hbb-demo]').forEach(a => { a.href = demo; a.hidden = false; });
 }
 
 const softwarePlans = [
@@ -1353,7 +1354,7 @@ const I18N = {
     hbb_s4t:'Share your link',
     hbb_s4d:'Put the order link in your bio and WhatsApp status.',
     hbb_cta:'WhatsApp for a 15-minute demo',
-    hbb_demo:'Try the demo app',
+    hbb_demo:'Try the demo',
     hbb_wa_text:'I’m interested in the Home-Based Business Order App Package',
     wa_src_from:' (from {p})',
     seg_q:'Which one sounds like you?',
@@ -1463,7 +1464,7 @@ const I18N = {
     hbb_s4t:'Kongsi link anda',
     hbb_s4d:'Letak link order di bio dan status WhatsApp.',
     hbb_cta:'WhatsApp untuk demo 15 minit',
-    hbb_demo:'Cuba app demo',
+    hbb_demo:'Cuba demo',
     hbb_wa_text:'Saya berminat dengan Pakej App Tempahan Bisnes dari Rumah',
     wa_src_from:' (dari {p})',
     seg_q:'Yang mana satu anda?',
