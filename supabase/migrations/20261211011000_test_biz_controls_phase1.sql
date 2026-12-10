@@ -96,7 +96,12 @@ begin
 
     -- E1 claims: staff cannot approve; owner cannot self-approve without a reason; override works once
     insert into public.expense_claims (tenant_id, ref_no, claimed_by, description, claim_date, total_amount, status) values (tid, 'TEST-EXP-1', s, 'test', current_date, 10, 'pending') returning id into cl;
-    if not pg_temp.fails(format($q$update public.expense_claims set status = 'approved' where id = %L$q$, cl), 'APPROVER_ROLE_REQUIRED|row-level') then raise exception 'ASSERT 19 staff approves'; end if;
+    begin
+      update public.expense_claims set status = 'approved' where id = cl;  -- RLS: 0 rows, or trigger error
+    exception when others then null; end;
+    perform pg_temp.act(null, null);
+    if exists (select 1 from public.expense_claims where id = cl and status = 'approved') then raise exception 'ASSERT 19 staff approves'; end if;
+    perform pg_temp.act(s, 'authenticated');
     r := public.sod_check('expense_claims', cl);
     if r->>'code' is distinct from 'APPROVER_ROLE_REQUIRED' then raise exception 'ASSERT 20 sod_check staff'; end if;
     perform pg_temp.act(o, 'authenticated');
