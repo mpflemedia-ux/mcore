@@ -413,6 +413,23 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: reduce) { .seg-door:hover { transform: none; } }
+/* Doors live inside the hero grid: full-width row under copy + preview on wide screens */
+.hero .seg-doors { grid-column: 1 / -1; padding: 0; }
+/* Phones: hero copy + CTA -> doors -> preview, doors compact (title + arrow) so both show in the first screen */
+@media (max-width: 720px) {
+  .hero-copy { order: 1; }
+  .hero .seg-doors { order: 2; }
+  .hero .mock { order: 3; }
+  .seg-q { margin-bottom: 8px; }
+  .seg-grid { gap: 8px; }
+  .seg-door {
+    flex-direction: row; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 16px; min-height: 52px;
+  }
+  .seg-door h3 { margin: 0; font-size: 0.98rem; }
+  .seg-door p, .seg-door .seg-go { display: none; }
+  .seg-door::after { content: "\2192" / ""; color: var(--cyan); font-weight: 700; font-size: 18px; flex: none; }
+}
 
 /* Pricing */
 .bill-toggle {
@@ -902,24 +919,23 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
         </div>
       </div>
     </aside>
-  </section>
-
-  <!-- SEGMENT DOORS: company/shop -> M-Core plans, home seller -> order app -->
-  <div class="seg-doors" role="group" aria-labelledby="segDoorsQ">
-    <p class="seg-q" id="segDoorsQ" data-i18n="seg_q">Which one sounds like you?</p>
-    <div class="seg-grid">
-      <a class="card seg-door" href="#pricing">
-        <h3 data-i18n="seg_a_t">I have a company or shop</h3>
-        <p data-i18n="seg_a_d">POS, stock, invoices, payroll and accounts in one system. Start on the Free plan.</p>
-        <span class="seg-go" data-i18n="seg_a_go">See plans &rarr;</span>
-      </a>
-      <a class="card seg-door" href="#home-based-business">
-        <h3 data-i18n="seg_b_t">I sell from home</h3>
-        <p data-i18n="seg_b_d">Your own order app. Customers order on their own, you see every order on one screen.</p>
-        <span class="seg-go" data-i18n="seg_b_go">See the order app &rarr;</span>
-      </a>
+    <!-- SEGMENT DOORS: company/shop -> M-Core plans, home seller -> order app -->
+    <div class="seg-doors" role="group" aria-labelledby="segDoorsQ">
+      <p class="seg-q" id="segDoorsQ" data-i18n="seg_q">Which one sounds like you?</p>
+      <div class="seg-grid">
+        <a class="card seg-door" href="#pricing">
+          <h3 data-i18n="seg_a_t">I have a company or shop</h3>
+          <p data-i18n="seg_a_d">POS, stock, invoices, payroll and accounts in one system. Start on the Free plan.</p>
+          <span class="seg-go" data-i18n="seg_a_go">See plans &rarr;</span>
+        </a>
+        <a class="card seg-door" href="#home-based-business">
+          <h3 data-i18n="seg_b_t">I sell from home</h3>
+          <p data-i18n="seg_b_d">Your own order app. Customers order on their own, you see every order on one screen.</p>
+          <span class="seg-go" data-i18n="seg_b_go">See the order app &rarr;</span>
+        </a>
+      </div>
     </div>
-  </div>
+  </section>
 
   <!-- PROOF -->
   <div class="proof reveal">
