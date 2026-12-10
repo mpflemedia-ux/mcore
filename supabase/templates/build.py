@@ -90,13 +90,13 @@ def build(exp_bm='1 jam', exp_en='1 hour'):
              'Sign in to M-CORE',
              f'Use the button above (“Log masuk”) to sign in. The link works once and expires in {exp_en}. If you did not request it, ignore this email.')),
       'recovery': (
-        'Set semula kata laluan M-CORE / Reset your password',
+        'Kod set semula kata laluan M-CORE / Your password reset code',
         page('Set semula kata laluan',
-             'Kami terima permintaan untuk set semula kata laluan akaun M-CORE anda. Klik butang di bawah untuk pilih kata laluan baru.',
-             button(U, 'Set semula kata laluan', 'Reset password'),
-             ['Anda terima emel ini kerana permintaan set semula kata laluan dibuat untuk alamat ini.', EXP_BM.format(exp=exp_bm), 'Jika bukan anda yang meminta, abaikan emel ini. Kata laluan anda kekal sama.'],
+             'Kami terima permintaan untuk set semula kata laluan akaun M-CORE anda. Masukkan kod di bawah pada skrin set semula kata laluan dalam M-CORE, kemudian pilih kata laluan baru.',
+             code_box('{{ .Token }}'),
+             ['Anda terima emel ini kerana permintaan set semula kata laluan dibuat untuk alamat ini.', 'Kod ini luput dalam ' + exp_bm + '. Jangan kongsi kod ini dengan sesiapa.', 'Jika bukan anda yang meminta, abaikan emel ini. Kata laluan anda kekal sama.'],
              'Reset your password',
-             f'Use the button above (“Set semula kata laluan”) to choose a new password. The link expires in {exp_en}. If you did not ask for this, ignore this email; your password stays the same.')),
+             f'Enter the code above on the M-CORE password reset screen, then choose a new password. The code expires in {exp_en}. Never share it. If you did not ask for this, ignore this email; your password stays the same.')),
       'email_change': (
         'Sahkan emel baru anda / Confirm your new email',
         page('Sahkan emel baru anda',

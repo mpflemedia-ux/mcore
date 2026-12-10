@@ -50,8 +50,8 @@ jobs:
             [ "$after" = "$RATE" ] || { echo "::error::read-back mismatch"; exit 1; }
           elif [ "$ACTION" = "apply-email-templates" ]; then
             D=supabase/templates
-            for k in confirmation invite magic_link recovery email_change; do grep -q '{{ .ConfirmationURL }}' "$D/$k.html" || { echo "::error::$k missing ConfirmationURL"; exit 1; }; done
-            grep -q '{{ .Token }}' "$D/reauthentication.html" || { echo "::error::reauthentication missing Token"; exit 1; }
+            for k in confirmation invite magic_link email_change; do grep -q '{{ .ConfirmationURL }}' "$D/$k.html" || { echo "::error::$k missing ConfirmationURL"; exit 1; }; done
+            for k in recovery reauthentication; do grep -q '{{ .Token }}' "$D/$k.html" || { echo "::error::$k missing Token"; exit 1; }; done
             body=$(jq -n --slurpfile s "$D/subjects.json" \
               --rawfile c "$D/confirmation.html" --rawfile i "$D/invite.html" --rawfile m "$D/magic_link.html" \
               --rawfile r "$D/recovery.html" --rawfile e "$D/email_change.html" --rawfile a "$D/reauthentication.html" \
