@@ -392,6 +392,28 @@ html[data-theme="light"] .theme-toggle .icon-moon { display: inline; }
 }
 .card p { color: var(--muted); font-size: 14px; }
 
+/* Segment doors (under hero) */
+.seg-doors { padding: 4px 0 32px; }
+.seg-q {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 12px;
+}
+.seg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 640px) { .seg-grid { grid-template-columns: 1fr; } }
+.seg-door {
+  display: flex; flex-direction: column; gap: 2px; min-height: 44px;
+  color: var(--text); text-decoration: none;
+  transition: border-color .15s, transform .15s;
+}
+.seg-door:hover { border-color: var(--border-hi); transform: translateY(-1px); }
+.seg-door:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.seg-door p { flex: 1; }
+.seg-door .seg-go {
+  margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--cyan);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) { .seg-door:hover { transform: none; } }
+
 /* Pricing */
 .bill-toggle {
   display: inline-flex; padding: 3px; border-radius: 10px;
@@ -882,6 +904,23 @@ html[data-theme="light"] .ref-err, html[data-theme="light"] .ref-msg.err { color
     </aside>
   </section>
 
+  <!-- SEGMENT DOORS: company/shop -> M-Core plans, home seller -> order app -->
+  <div class="seg-doors" role="group" aria-labelledby="segDoorsQ">
+    <p class="seg-q" id="segDoorsQ" data-i18n="seg_q">Which one sounds like you?</p>
+    <div class="seg-grid">
+      <a class="card seg-door" href="#pricing">
+        <h3 data-i18n="seg_a_t">I have a company or shop</h3>
+        <p data-i18n="seg_a_d">POS, stock, invoices, payroll and accounts in one system. Start on the Free plan.</p>
+        <span class="seg-go" data-i18n="seg_a_go">See plans &rarr;</span>
+      </a>
+      <a class="card seg-door" href="#home-based-business">
+        <h3 data-i18n="seg_b_t">I sell from home</h3>
+        <p data-i18n="seg_b_d">Your own order app. Customers order on their own, you see every order on one screen.</p>
+        <span class="seg-go" data-i18n="seg_b_go">See the order app &rarr;</span>
+      </a>
+    </div>
+  </div>
+
   <!-- PROOF -->
   <div class="proof reveal">
     <div><b data-i18n="proof_1_v">One workspace</b><span data-i18n="proof_1_l">Sales · stock · payroll · ledger</span></div>
@@ -1082,12 +1121,31 @@ document.documentElement.classList.add('js');
 // Platform contact — single source of truth for this page (keep in step with PLATFORM_WHATSAPP in app/index.html).
 const PLATFORM_WHATSAPP = '60122073140';
 const PLATFORM_PHONE_DISPLAY = '+60 12-207 3140';
-const WA_TALK = 'https://wa.me/' + PLATFORM_WHATSAPP + '?text=Saya%20berminat%20hendak%20tahu%20lebih%20lanjut%20tentang%20M-Core';
-document.querySelectorAll('a[data-wa-talk]').forEach(a => { a.href = WA_TALK; });
-// Home-based business order app CTA: prefilled text follows the page language
-function syncHbbWa(lang) {
-  const t = (I18N[lang] || I18N.ms).hbb_wa_text;
-  document.querySelectorAll('a[data-wa-hbb]').forEach(a => { a.href = 'https://wa.me/' + PLATFORM_WHATSAPP + '?text=' + encodeURIComponent(t); });
+const WA_TALK_TEXT = 'Saya berminat hendak tahu lebih lanjut tentang M-Core';
+// Traffic source from bio links (?src=tiktok|instagram|facebook|threads) -> appended to WhatsApp prefill, e.g. " (dari TikTok)".
+// Whitelist only; kept for this tab so in-page navigation does not lose it.
+const WA_SRC_NAMES = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads' };
+const TRAFFIC_SRC = (function () {
+  try {
+    const q = new URLSearchParams(location.search);
+    const s = String(q.get('src') || q.get('utm_source') || '').toLowerCase();
+    if (WA_SRC_NAMES[s]) { sessionStorage.setItem('mcore_src', s); return s; }
+    const kept = sessionStorage.getItem('mcore_src') || '';
+    return WA_SRC_NAMES[kept] ? kept : '';
+  } catch (e) { return ''; }
+})();
+function waLink(text) { return 'https://wa.me/' + PLATFORM_WHATSAPP + '?text=' + encodeURIComponent(text); }
+function waSrcSuffix(lang) {
+  if (!TRAFFIC_SRC) return '';
+  return (I18N[lang] || I18N.ms).wa_src_from.replace('{p}', WA_SRC_NAMES[TRAFFIC_SRC]);
+}
+let WA_TALK = waLink(WA_TALK_TEXT);
+// All WhatsApp links: talk text is BM (owner reads it), order-app text follows the page language.
+function syncWaLinks(lang) {
+  WA_TALK = waLink(WA_TALK_TEXT + waSrcSuffix('ms'));
+  document.querySelectorAll('a[data-wa-talk]').forEach(a => { a.href = WA_TALK; });
+  const t = (I18N[lang] || I18N.ms).hbb_wa_text + waSrcSuffix(lang);
+  document.querySelectorAll('a[data-wa-hbb]').forEach(a => { a.href = waLink(t); });
 }
 
 const modules = [
@@ -1247,7 +1305,15 @@ const I18N = {
     hbb_s4d:'Put the order link in your bio and WhatsApp status.',
     hbb_cta:'WhatsApp for a 15-minute demo',
     hbb_demo:'Try the demo app',
-    hbb_wa_text:'I’m interested in the Home-Based Business Order App Package'
+    hbb_wa_text:'I’m interested in the Home-Based Business Order App Package',
+    wa_src_from:' (from {p})',
+    seg_q:'Which one sounds like you?',
+    seg_a_t:'I have a company or shop',
+    seg_a_d:'POS, stock, invoices, payroll and accounts in one system. Start on the Free plan.',
+    seg_a_go:'See plans &rarr;',
+    seg_b_t:'I sell from home',
+    seg_b_d:'Your own order app. Customers order on their own, you see every order on one screen.',
+    seg_b_go:'See the order app &rarr;'
   },
   ms: {
     nav_modules:'Modul', nav_pricing:'Harga', nav_services:'Perkhidmatan', nav_referral:'Program Referral', cta_mini:'Log masuk klien', cta_mini_short:'Log masuk', nav_menu_open:'Buka menu', nav_menu_close:'Tutup menu', nav_theme_aria:'Tukar mod siang / gelap', nav_lang_aria:'Tukar bahasa',
@@ -1353,7 +1419,15 @@ const I18N = {
     hbb_s4d:'Letak link order di bio dan status WhatsApp.',
     hbb_cta:'WhatsApp untuk demo 15 minit',
     hbb_demo:'Cuba app demo',
-    hbb_wa_text:'Saya berminat dengan Pakej App Tempahan Bisnes dari Rumah'
+    hbb_wa_text:'Saya berminat dengan Pakej App Tempahan Bisnes dari Rumah',
+    wa_src_from:' (dari {p})',
+    seg_q:'Yang mana satu anda?',
+    seg_a_t:'Saya ada syarikat atau kedai',
+    seg_a_d:'POS, stok, invois, gaji dan akaun dalam satu sistem. Mula dengan pelan Percuma.',
+    seg_a_go:'Lihat pelan &rarr;',
+    seg_b_t:'Saya berniaga dari rumah',
+    seg_b_d:'App tempahan anda sendiri. Pelanggan order sendiri, anda nampak semua order dalam satu skrin.',
+    seg_b_go:'Lihat app tempahan &rarr;'
   }
 };
 
@@ -1475,10 +1549,10 @@ function applyLang(lang) {
     const text = I18N[lang][el.dataset.i18n];
     if (text !== undefined) el.innerHTML = text;
   });
+  syncWaLinks(lang);
   renderModules();
   setBilling(billing);
   renderSvcPriceGrid();
-  syncHbbWa(lang);
   const btn = document.getElementById('langToggleBtn');
   if (btn) btn.textContent = lang === 'en' ? 'EN | BM' : 'BM | EN';
   const thb = document.getElementById('themeToggleBtn');
@@ -1731,8 +1805,14 @@ function boot() {
       if (nav) nav.classList.toggle('scrolled', window.scrollY > 12);
       if (scrollFab) scrollFab.classList.toggle('show', window.scrollY > 280);
     }, { passive: true });
-    if (location.hash) {
-      const el = document.querySelector(location.hash);
+    // ?for=rumah (bio link for home sellers) opens straight at the order-app section; an explicit #hash wins.
+    let jumpSel = location.hash;
+    if (!jumpSel) {
+      try { if (String(new URLSearchParams(location.search).get('for') || '').toLowerCase() === 'rumah') jumpSel = '#home-based-business'; } catch (e) {}
+    }
+    if (jumpSel) {
+      let el = null;
+      try { el = document.querySelector(jumpSel); } catch (e) {}
       if (el) {
         el.querySelectorAll('.reveal').forEach(r => r.classList.add('in'));
         setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
