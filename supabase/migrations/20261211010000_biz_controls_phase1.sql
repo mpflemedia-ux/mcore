@@ -253,7 +253,7 @@ begin
   if not (new.status = any (v_done)) or v_was then return new; end if;
   if tg_table_name = 'payment_vouchers' and new.status <> 'approved' and tg_op = 'UPDATE' then return new; end if;
   -- a PV created from an approved PVD batch line carries the batch's approval
-  if tg_table_name = 'payment_vouchers' and tg_op = 'INSERT' and new.batch_id is not null then return new; end if;
+  if tg_table_name = 'payment_vouchers' and tg_op = 'INSERT' and (to_jsonb(new)->>'batch_id') is not null then return new; end if;
   if not public._sod_approver_role() then
     raise exception 'Only owner, admin, manager or finance can approve. APPROVER_ROLE_REQUIRED' using errcode = '42501';
   end if;
