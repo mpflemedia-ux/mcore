@@ -208,14 +208,13 @@ create or replace function public._sod_is_self(p_table text, p_row jsonb)
 returns boolean language plpgsql stable security definer set search_path = public as $$
 declare me uuid := auth.uid(); v_name text; v_mail text;
 begin
-  if p_table = 'expense_claims' then return coalesce(nullif(p_row->>'claimed_by', '')::uuid, me) = me; end if;
-  if p_table = 'cash_advances' then return nullif(p_row->>'requested_by', '')::uuid = me; end if;
+  if p_table = 'expense_claims' then return coalesce(coalesce(nullif(p_row->>'claimed_by', '')::uuid, me) = me, false); end if;
+  if p_table = 'cash_advances' then return coalesce(nullif(p_row->>'requested_by', '')::uuid = me, false); end if;
   if p_table = 'payment_vouchers' then
     select lower(trim(coalesce(full_name, ''))) into v_name from public.user_profiles where id = me;
     v_mail := lower(trim(coalesce(auth.jwt()->>'email', '')));
-    return nullif(p_row->>'created_by', '')::uuid = me
-        or (nullif(lower(trim(p_row->>'prepared_by')), '') is not null
-            and lower(trim(p_row->>'prepared_by')) in (nullif(v_name, ''), nullif(v_mail, ''), nullif(lower(trim(coalesce(p_row->>'approved_by', ''))), '')));
+    return coalesce(nullif(p_row->>'created_by', '')::uuid = me, false)
+        or coalesce(nullif(lower(trim(p_row->>'prepared_by')), '') in (nullif(v_name, ''), nullif(v_mail, ''), nullif(lower(trim(coalesce(p_row->>'approved_by', ''))), '')), false);
   end if;
   return false;
 end $$;
