@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ms" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Halaman tak dijumpai · M-CORE</title>
+<script>
+(function () {
+  // Laluan pendek tak sensitif huruf: /TT, /Rumah/, /APP, /Demo/Tempahan -> versi huruf kecil (query + hash kekal)
+  var KNOWN = ['/tt', '/rumah', '/demo/tempahan', '/app'];
+  var p = location.pathname.replace(/\/+$/, '');
+  var low = p.toLowerCase();
+  if (p !== low && KNOWN.indexOf(low) !== -1) {
+    location.replace(low + '/' + location.search + location.hash);
+    return;
+  }
+  try {
+    var t = localStorage.getItem('mcore_theme');
+    if (t !== 'light' && t !== 'dark') {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #1E2226; --panel: #262A2F; --border: rgba(231, 233, 235, 0.10); --border-hi: rgba(34, 211, 238, 0.38);
+  --text: #E7E9EB; --muted: #9AA0A6; --cyan: #22D3EE; --ink: #1A1D21; --r: 14px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+}
+html[data-theme="light"] {
+  --bg: #E2E5E8; --panel: #F0F2F4; --border: rgba(36, 36, 36, 0.10); --border-hi: rgba(13, 148, 136, 0.42);
+  --text: #242424; --muted: #5C636A; --cyan: #0D9488; --ink: #E7E9EB;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font);
+  display: flex; flex-direction: column; -webkit-font-smoothing: antialiased;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; max-width: 1080px; width: 100%; margin: 0 auto; }
+.logo { display: inline-flex; align-items: center; min-height: 44px; }
+.logo img { height: 32px; width: auto; max-width: 48vw; display: block; }
+.lang { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.lang button {
+  min-width: 44px; height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--muted);
+  font: 700 13px var(--font); cursor: pointer;
+}
+.lang button[aria-pressed="true"] { background: var(--panel); color: var(--cyan); }
+main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 20px 48px; }
+.card {
+  width: 100%; max-width: 520px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r);
+  padding: 32px 24px; text-align: center;
+}
+.code { font-weight: 800; font-size: 56px; letter-spacing: -0.04em; color: var(--cyan); line-height: 1; }
+h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin: 14px 0 8px; }
+p.lead { color: var(--muted); font-size: 15px; line-height: 1.55; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 24px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 20px; border-radius: 10px;
+  font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap; flex: 1 1 auto;
+  transition: filter .15s, border-color .15s;
+}
+.btn:focus-visible, .alt:focus-visible, .lang button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.btn-primary { background: var(--cyan); color: var(--ink); }
+html[data-theme="light"] .btn-primary { background: color-mix(in srgb, var(--cyan) 70%, var(--text)); }
+.btn-primary:hover { filter: brightness(1.06); }
+.btn-ghost { border: 1px solid var(--border); color: var(--text); }
+.btn-ghost:hover { border-color: var(--border-hi); color: var(--cyan); }
+.alt {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 14px; color: var(--cyan);
+  font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="/" aria-label="M-CORE"><img src="/assets/m-core-lockup.png" alt="M-CORE" width="142" height="32" decoding="async"></a>
+  <div class="lang" role="group" aria-label="Bahasa / Language">
+    <button type="button" data-lang="ms" aria-pressed="true">BM</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+</header>
+<main>
+  <div class="card">
+    <div class="code" aria-hidden="true">404</div>
+    <h1 data-t="title">Halaman tak dijumpai</h1>
+    <p class="lead" data-t="lead">Alamat yang anda buka tiada atau sudah berubah. Semak ejaan, atau terus ke laman utama.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" id="go-home" href="/" data-t="home">Ke laman utama</a>
+      <a class="btn btn-ghost" id="go-wa" href="https://wa.me/60122073140" target="_blank" rel="noopener" data-t="wa">WhatsApp kami</a>
+    </div>
+    <a class="alt" href="/rumah/" data-t="rumah">Saya berniaga dari rumah</a>
+  </div>
+</main>
+<script>
+(function () {
+  var T = {
+    ms: {
+      doc: 'Halaman tak dijumpai · M-CORE',
+      title: 'Halaman tak dijumpai',
+      lead: 'Alamat yang anda buka tiada atau sudah berubah. Semak ejaan, atau terus ke laman utama.',
+      home: 'Ke laman utama', wa: 'WhatsApp kami', rumah: 'Saya berniaga dari rumah',
+      waText: 'Saya cuba buka mpflemedia.my tapi halaman tak dijumpai'
+    },
+    en: {
+      doc: 'Page not found · M-CORE',
+      title: 'Page not found',
+      lead: 'The address you opened does not exist or has changed. Check the spelling, or go to the homepage.',
+      home: 'Go to homepage', wa: 'WhatsApp us', rumah: 'I run a business from home',
+      waText: 'I tried to open mpflemedia.my but the page was not found'
+    }
+  };
+  var SRC = ['tiktok', 'instagram', 'facebook', 'threads'];
+  var q = new URLSearchParams(location.search);
+  var src = String(q.get('src') || q.get('utm_source') || '').toLowerCase();
+  if (SRC.indexOf(src) !== -1) {
+    document.getElementById('go-home').href = '/?src=' + src;
+    document.querySelector('.alt').href = '/rumah/?src=' + src;
+  }
+  function pick() {
+    try { var s = localStorage.getItem('mcore_lang'); if (s === 'ms' || s === 'en') return s; } catch (e) {}
+    var n = String((navigator.languages && navigator.languages[0]) || navigator.language || '').toLowerCase();
+    return n.indexOf('en') === 0 ? 'en' : 'ms';
+  }
+  function apply(lang) {
+    var d = T[lang];
+    document.documentElement.lang = lang;
+    document.title = d.doc;
+    document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = d[el.getAttribute('data-t')]; });
+    document.getElementById('go-wa').href = 'https://wa.me/60122073140?text=' + encodeURIComponent(d.waText);
+    document.querySelectorAll('.lang button').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
+    });
+  }
+  document.querySelectorAll('.lang button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var l = b.getAttribute('data-lang');
+      try { localStorage.setItem('mcore_lang', l); } catch (e) {}
+      apply(l);
+    });
+  });
+  apply(pick());
+})();
+</script>
+</body>
+</html>
