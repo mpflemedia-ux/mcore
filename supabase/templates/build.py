@@ -6,7 +6,7 @@ Email-safe: table layout, inline CSS, one image (logo, public URL), bulletproof 
 import json, os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LOGO = 'https://mpflemedia.my/email/mcore-logo.png'
+LOGO = 'https://mpflemedia.my/email/mcore-logo.png?v=2'
 NAVY, TEAL, TEAL_DARK, TEAL_LIGHT = '#0F172A', '#0E7490', '#0C6178', '#E6FAFD'
 TEXT, TEXT2, TEXT3, BORDER, BG = '#0F172A', '#475569', '#94A3B8', '#D0D5DB', '#F0F2F4'
 FONT = "Arial, Helvetica, sans-serif"
