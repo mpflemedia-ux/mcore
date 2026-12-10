@@ -326,11 +326,7 @@
       var e2 = (await sb.from('supplier_bills').update({ paid_amt: np, status: np >= Number(bill.total || 0) - 0.005 ? 'paid' : 'partial' }).eq('id', bill.id).eq('tenant_id', T)).error;
       if (e2) toast((isBm ? 'Amaran: baki bil tidak dikemaskini — ' : 'Warning: bill balance not updated — ') + e2.message, 'error');
     }
-    try {
-      await sb.from('payments').insert({ tenant_id: T, ref_no: v.ref_no, payment_date: payDate, amount: Number(v.amount || 0), payment_type: 'payment',
-        payment_method: v.payment_method || null, customer_name: v.payee_name,
-        notes: 'Payment Voucher ' + (v.ref_no || '') + (v.description ? ' — ' + v.description : '') + (opts.ref ? ' · ' + opts.ref : '') });
-    } catch (e) { console.warn('PV payments insert', e); }
+    /* no `payments` row: that table holds customer receipts only (business-logic audit S3) */
     var jr = null;
     try {
       jr = await X.journalRule(v);

@@ -4079,6 +4079,20 @@ function _errMsg(err) {
     'PGRST205': ['This feature isn\'t set up for your company yet.', 'Ciri ini belum disediakan untuk syarikat anda.'],
     '57014': ['The request took too long. Please try again.', 'Permintaan mengambil masa terlalu lama. Sila cuba lagi.']
   }
+  // Business controls (DB triggers) — specific, actionable wording first
+  const lk = raw.match(/Books locked through (\d{4}-\d{2}-\d{2})/)
+  if (lk) { const d = (typeof formatDate === 'function') ? formatDate(lk[1]) : lk[1]
+    return bm ? ('Buku dikunci hingga ' + d + '. Rekod bertarikh pada/sebelum tarikh ini tak boleh ditambah, diubah atau dipadam. Guna jurnal pembetulan dalam tempoh terbuka.')
+              : ('Books locked through ' + d + '. Records dated on or before this date cannot be added, changed or deleted. Post a correcting entry in an open period.') }
+  const B = {
+    SOD_SELF_APPROVE: ['Another person must approve this — you prepared or requested it.', 'Perlu pelulus lain — anda yang sediakan atau mohon rekod ini.'],
+    APPROVER_ROLE_REQUIRED: ['Only owner, admin, manager or finance can approve.', 'Hanya owner, admin, pengurus atau kewangan boleh meluluskan.'],
+    LEAVE_APPROVER_ONLY: ['Only HR, owner or admin can approve, reject or change a decided leave.', 'Hanya HR, owner atau admin boleh lulus, tolak atau ubah cuti yang telah diputuskan.'],
+    PV_NOT_APPROVED: ['Approve the voucher before paying.', 'Luluskan baucar sebelum bayar.'],
+    BILL_EDIT_DENIED: ['Only owner, admin or purchasing can edit or delete a supplier bill.', 'Hanya owner, admin atau pembelian boleh ubah atau padam bil pembekal.'],
+    BILL_HAS_PAYMENTS: ['This bill has payments. Void the payments first.', 'Bil ini ada bayaran. Batalkan bayaran dahulu.']
+  }
+  for (const k in B) if (raw.indexOf(k) >= 0) return B[k][bm ? 1 : 0]
   let m = M[code]
   if (!m && /row-level security|permission denied/i.test(raw)) m = M['42501']
   if (!m && /JWT|jwt expired|not authenticated/i.test(raw)) m = M['PGRST301']
@@ -20501,6 +20515,13 @@ async function _jnlSave(id) {
 
   const jnlDate = document.getElementById('jf-date').value
   if(!assertNotPeriodLocked(jnlDate)) return
+  // A posted journal is changed only by owner/admin (DB: journal_lines update/delete = owner/admin). Others post a reversal.
+  if(id && !isTenantAdmin()) {
+    errEl.textContent = APP.language==='bm'
+      ? 'Hanya owner atau admin boleh ubah jurnal yang telah direkod. Guna Reversal untuk membetulkannya.'
+      : 'Only owner or admin can change a posted journal. Use Reverse to correct it.'
+    errEl.style.display='block'; return
+  }
 
   btn.disabled=true; btn.innerHTML='<div class="spinner"></div>'
 
@@ -20519,7 +20540,11 @@ async function _jnlSave(id) {
     // Keep the old lines so they can be put back if the new lines fail.
     const {data: prev} = await sb.from('journal_lines').select('account_id,line_no,debit_amt,credit_amt').eq('entry_id', id).eq('tenant_id', APP.tenant.id)
     oldLines = prev || []
-    await sb.from('journal_lines').delete().eq('entry_id', id).eq('tenant_id', APP.tenant.id)
+    const del = await sb.from('journal_lines').delete().eq('entry_id', id).eq('tenant_id', APP.tenant.id).select('id')
+    if(del.error || (del.data||[]).length !== oldLines.length) {
+      btn.disabled=false; btn.innerHTML='<i class="ti ti-check"></i> Save'
+      errEl.textContent = del.error ? _errMsg(del.error) : _errMsg({ code:'42501' }); errEl.style.display='block'; return
+    }
   } else {
     entryPayload.entry_type = 'manual'
     entryPayload.created_by = APP.user.id
@@ -25527,7 +25552,7 @@ async function _stockLoadData(t) {
   if(!wrap) return
   t = t || window._stockListT || {}
   const f = window._stockDateFilter || {}
-  let q = sb.from('stock_movements').select('id,type,qty,note,created_at,products(name_en,name_bm)')
+  let q = sb.from('stock_movements').select('id,movement_type,qty_in,qty_out,notes,ref_no,created_at,products(name_en,name_bm)')
     .eq('tenant_id', APP.tenant.id).order('created_at',{ascending:false}).limit(500)
   // Filter by created_at date portion
   if(f.from) q = q.gte('created_at', f.from + 'T00:00:00')
@@ -25535,7 +25560,9 @@ async function _stockLoadData(t) {
   const {data, error} = await q
   if(error) { wrap.innerHTML = `<div class="empty-state" style="padding:40px"><p style="color:var(--danger)">Error: ${error.message}</p></div>`; return }
   if(!data || data.length===0) { wrap.innerHTML = `<div class="empty-state" style="padding:40px"><p>${t.noData}</p></div>`; return }
-  window._stockListCache = data
+  // Real columns → the shape the list renders (in = any qty_in, else out)
+  window._stockListCache = data.map(m => Object.assign({}, m, { type: Number(m.qty_in||0) > 0 ? 'in' : 'out',
+    qty: Number(m.qty_in||0) > 0 ? Number(m.qty_in) : Number(m.qty_out||0), note: m.notes || m.ref_no || '' }))
   window._stockListT = t
   if(!window._stockTypeFilter) window._stockTypeFilter = 'all'
   _stockRenderFilters()
@@ -26236,7 +26263,7 @@ async function _invSave(id) {
       for(const it of validItems) {
         if(!it.product_id) continue
         try {
-          await _stockAdjust(it.product_id, -Number(it.qty||0), 'out', 'INV '+(payload.ref_no||invId))
+          await _stockAdjust(it.product_id, -Number(it.qty||0), 'out', 'INV '+(payload.ref_no||invId), { refType:'invoice', refId: invId, refNo: payload.ref_no||null })
         } catch(e) { console.warn('INV stock adjust', e) }
       }
     } else {
@@ -28744,12 +28771,8 @@ async function _grnSave(poId) {
     const newQtyReceived = already + receiveNow
     await sb.from('purchase_order_items').update({qty_received: newQtyReceived}).eq('id', it.po_item_id)
     if(it.product_id && receiveNow > 0) {
-      const {data: p} = await sb.from('products').select('stock_qty').eq('id',it.product_id).eq('tenant_id',APP.tenant.id).single()
-      const newStock = Number(p?.stock_qty||0) + receiveNow
-      await sb.from('products').update({stock_qty:newStock}).eq('id',it.product_id).eq('tenant_id',APP.tenant.id)
-      try {
-        await sb.from('stock_movements').insert({tenant_id:APP.tenant.id, product_id: it.product_id, type:'in', qty: receiveNow, note: 'GRN '+grnNo})
-      } catch(e) { console.warn('stock_movements GRN', e) }
+      const sa = await _stockAdjust(it.product_id, receiveNow, 'in', 'GRN '+grnNo, { refType:'grn', refId: grn.id, refNo: grnNo, unitCost: Number(it.unit_cost||0) || null })
+      if(!sa.ok) console.warn('GRN stock', sa.error)
     }
   }
 
@@ -30144,19 +30167,8 @@ async function _pvMarkPaid(id) {
     if(e2) { console.warn('PV bill reflect', e2); showToast((isBm?'Amaran: baki bil tidak dikemaskini — ':'Warning: bill balance not updated — ')+e2.message,'error') }
   }
 
-  // 3) Optional outflow payment row (cashbook-ish)
-  try {
-    await sb.from('payments').insert({
-      tenant_id: APP.tenant.id,
-      ref_no: v.ref_no,
-      payment_date: voucherDate,
-      amount: Number(v.amount||0),
-      payment_type: 'payment',
-      payment_method: v.payment_method || null,
-      customer_name: v.payee_name,
-      notes: 'Payment Voucher ' + (v.ref_no||'') + (v.description ? ' — '+v.description : '')
-    })
-  } catch(e) { console.warn('PV payments insert', e) }
+  // 3) (removed) A paid PV no longer writes a row into `payments` — that table holds customer receipts only.
+
 
   // 4) Journal — Dr Accounts Payable (voucher linked to a supplier bill) or
   // the General Expense fallback (ad-hoc payee, no bill), Cr Cash. Uses the
@@ -30878,16 +30890,10 @@ async function _woUpdateStatus(id, status) {
   if(status === 'completed' && !wo.stock_applied) {
     if(wo.bom_snapshot && wo.bom_snapshot.length) {
       for(const comp of wo.bom_snapshot) {
-        const {data: compProd} = await sb.from('products').select('stock_qty').eq('id',comp.component_id).eq('tenant_id',APP.tenant.id).single()
-        const newStock = Number(compProd?.stock_qty||0) - Number(comp.qty_needed)
-        await sb.from('products').update({stock_qty:newStock}).eq('id',comp.component_id).eq('tenant_id',APP.tenant.id)
-        await sb.from('stock_movements').insert({tenant_id:APP.tenant.id, product_id: comp.component_id, type:'out', qty: comp.qty_needed, note: 'WO consumption - '+id})
+        await _stockAdjust(comp.component_id, -Number(comp.qty_needed), 'out', 'WO consumption - '+id, { refType:'work_order', refId: id })
       }
     }
-    const {data: finishedProd} = await sb.from('products').select('stock_qty').eq('id',wo.product_id).eq('tenant_id',APP.tenant.id).single()
-    const newFinishedStock = Number(finishedProd?.stock_qty||0) + Number(wo.qty_to_produce)
-    await sb.from('products').update({stock_qty:newFinishedStock}).eq('id',wo.product_id).eq('tenant_id',APP.tenant.id)
-    await sb.from('stock_movements').insert({tenant_id:APP.tenant.id, product_id: wo.product_id, type:'in', qty: wo.qty_to_produce, note: 'WO production - '+id})
+    await _stockAdjust(wo.product_id, Number(wo.qty_to_produce), 'in', 'WO production - '+id, { refType:'work_order', refId: id })
     await sb.from('work_orders').update({stock_applied:true}).eq('id',id).eq('tenant_id',APP.tenant.id)
   } else if(oldStatus === 'completed' && status !== 'completed') {
     // Deliberately do NOT auto-reverse stock — too risky for MVP; admin handles manual adjustment.
@@ -37826,21 +37832,26 @@ let _posEndShiftTarget = null
 // ─── Stock helpers (POS / Invoice / GRN) ─────────────────────────────────────
 // qtyDelta: positive = increase stock (in), negative = decrease (out)
 // Never silently go negative without user warning (allow if confirmed earlier).
-async function _stockAdjust(productId, qtyDelta, type, note) {
+async function _stockAdjust(productId, qtyDelta, type, note, ref) {
   if(!productId || !qtyDelta) return { ok:true, newStock:null }
+  ref = ref || {}
+  // One DB transaction: stock_qty + stock_movements row (stock_move RPC). Fallback only if the RPC is not installed.
+  const rpc = await sb.rpc('stock_move', { p_product_id: productId, p_delta: Number(qtyDelta), p_type: type || null,
+    p_ref_type: ref.refType || null, p_ref_id: ref.refId || null, p_ref_no: ref.refNo || note || null, p_notes: note || null, p_unit_cost: ref.unitCost ?? null })
+  if(!rpc.error) return { ok:true, newStock: rpc.data && rpc.data.new_stock }
+  if(!/PGRST202|42883|stock_move/i.test(String(rpc.error.code||'')+' '+String(rpc.error.message||''))) return { ok:false, error: rpc.error.message }
   const {data: p, error} = await sb.from('products').select('id,stock_qty,name_en,name_bm').eq('id',productId).eq('tenant_id',APP.tenant.id).single()
   if(error || !p) return { ok:false, error: error?.message || 'product not found' }
   const newStock = Number(p.stock_qty||0) + Number(qtyDelta)
   await sb.from('products').update({ stock_qty: newStock }).eq('id', productId).eq('tenant_id', APP.tenant.id)
-  try {
-    await sb.from('stock_movements').insert({
-      tenant_id: APP.tenant.id,
-      product_id: productId,
-      type: type || (qtyDelta >= 0 ? 'in' : 'out'),
-      qty: Math.abs(Number(qtyDelta)),
-      note: note || null
-    })
-  } catch(e) { console.warn('stock_movements insert', e) }
+  const mv = await sb.from('stock_movements').insert({
+    tenant_id: APP.tenant.id, product_id: productId,
+    movement_type: type || (qtyDelta >= 0 ? 'in' : 'out'),
+    qty_in: Math.max(0, Number(qtyDelta)), qty_out: Math.max(0, -Number(qtyDelta)), qty_balance: newStock,
+    ref_type: ref.refType || null, ref_id: ref.refId || null, ref_no: ref.refNo || null,
+    notes: note || null, created_by: APP.user.id
+  })
+  if(mv.error) console.warn('stock_movements insert', mv.error.message)
   return { ok:true, newStock, name: prodName(p) }
 }
 
@@ -38048,7 +38059,7 @@ async function _posConfirmVoid() {
       if(refundItemsErr) throw refundItemsErr
       for(const it of items) {
         if(!it.product_id) continue
-        try { await _stockAdjust(it.product_id, Number(it.qty||0), 'in', 'POS Void '+original.receipt_no) }
+        try { await _stockAdjust(it.product_id, Number(it.qty||0), 'in', 'POS Void '+original.receipt_no, { refType:'pos_void', refId: original.id, refNo: original.receipt_no||null }) }
         catch(e) { console.warn('POS void stock adjust', e) }
       }
     }
@@ -39343,7 +39354,7 @@ async function _posCheckout() {
   for(const c of _posCart) {
     if(!c.product_id) continue
     try {
-      await _stockAdjust(c.product_id, -Number(c.qty||0), 'out', 'POS '+(txnRow.receipt_no||trans.id))
+      await _stockAdjust(c.product_id, -Number(c.qty||0), 'out', 'POS '+(txnRow.receipt_no||trans.id), { refType:'pos', refId: trans.id, refNo: txnRow.receipt_no||null })
     } catch(e) { console.warn('POS stock adjust', e) }
   }
 
@@ -39357,6 +39368,8 @@ async function _posCheckout() {
       amount: total, cogsAmount: cogs,
       sourceTable: 'pos_transactions', sourceId: trans.id,
       paymentMethod: method,
+      // SST inside the receipt total → SST Payable (same split as invoices)
+      taxRate: (Number(txnRow.tax_total||0) > 0 && total > Number(txnRow.tax_total)) ? Number(txnRow.tax_total) / (total - Number(txnRow.tax_total)) : 0,
     })
   } catch(e) {
     console.error('POS sale journal post failed:', e)
@@ -41575,7 +41588,7 @@ if('serviceWorker' in navigator){
 <script src="./sd-mobile-view.js?v=4"></script>
 <script src="./payslip-accum-outstanding.js?v=1"></script>
 <script src="./payslip-cards.js?v=6"></script>
-<script src="./pv-core.js?v=5"></script>
+<script src="./pv-core.js?v=6"></script>
 <script src="./pv-cards.js?v=8"></script>
 <script src="./pv-single.js?v=8"></script>
 <script src="./pv-signatures.js?v=8"></script>
@@ -41695,9 +41708,9 @@ if('serviceWorker' in navigator){
 <script src="./pay-vlist.js?v=1"></script>
 <script src="./pay-claim.js?v=3"></script>
 <script src="./pay-rcpt.js?v=2"></script>
-<script src="./pay-zip.js?v=1"></script>
+<script src="./pay-zip.js?v=2"></script>
 <script src="./pay-rep.js?v=2"></script>
-<script src="./pay-pack.js?v=1"></script>
+<script src="./pay-pack.js?v=2"></script>
 <script src="./booking-pay-i18n.js?v=3"></script>
 <script src="./booking-pay-inv-i18n.js?v=1"></script>
 <script src="./booking-pay-api.js?v=3"></script>
@@ -41737,5 +41750,6 @@ if('serviceWorker' in navigator){
 <script src="./svc-commission.js?v=10"></script>
 <script src="./svc-comm-pv.js?v=2"></script>
 <script src="./signup-funnel.js?v=1"></script>
+<script src="./biz-controls.js?v=1"></script>
 </body>
 </html>
