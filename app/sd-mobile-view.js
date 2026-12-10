@@ -63,8 +63,12 @@
       '@media print{' +
         '.sdm-sum,.sdm-sigs,#sd-pdoc{display:none!important}' +
         '#sdm-print{display:block!important;break-inside:auto!important;page-break-inside:auto!important;' +
-          'color:var(--text);font-family:var(--font);font-size:11px;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
-        '#sdm-print .sdm-p-head{border-bottom:2px solid var(--primary);padding:0 0 6px;margin:0 0 10px}' +
+          /* fixed paper colours like .pdoc (app theme never leaks into print); accent = the document's --pdoc-accent */
+          '--text:#0F172A;--text-2:#475569;--text-3:#64748B;--border:#E2E8F0;--border-2:#CBD5E1;--primary:var(--sdm-acc,#0E7490);--pdoc-accent:var(--sdm-acc,#0E7490);' +
+          'background:#fff;color:var(--text);font-family:var(--font);font-size:11px;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '#sdm-print .sdm-p-head{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--primary);padding:0 0 6px;margin:0 0 10px}' +
+        '#sdm-print .sdm-p-head img,#sdm-print .sdm-p-head .pdoc-logo-fallback{width:40px;height:40px;object-fit:contain;flex-shrink:0}' +
+        '#sdm-print .sdm-p-hd{min-width:0}' +
         '#sdm-print .sdm-p-co{font-size:14px;font-weight:700;color:var(--text)}' +
         '#sdm-print .sdm-p-title{font-size:12px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:.03em}' +
         '#sdm-print .sdm-p-meta{font-size:10px;color:var(--text-2)}' +
@@ -211,13 +215,19 @@
     var vis = rows().filter(function (r) { return r.visible; }), s = summary();
     var co = String((pdoc.querySelector('.pdoc-company-name') || {}).textContent || ((window.APP && APP.tenant && APP.tenant.name) || '')).trim();
     var title = String((pdoc.querySelector('.pdoc-title-bar') || {}).textContent || L('Salary Disbursement', 'Penyaluran Gaji')).trim();
+    /* Logo: same source as invoice / payslip print (_pdocLogoHtml -> tenants.logo_url, else initial) taken from the hidden .pdoc header */
+    var lg = pdoc.querySelector('.pdoc-logo-row img, .pdoc-logo-row .pdoc-logo-fallback'), logo = '';
+    if (lg && lg.tagName === 'IMG' && lg.getAttribute('src')) logo = '<img src="' + esc(lg.getAttribute('src')) + '" alt="">';
+    else if (lg) logo = '<div class="pdoc-logo-fallback">' + esc(String(lg.textContent || '').trim()) + '</div>';
+    var acc = ''; try { acc = String(getComputedStyle(pdoc).getPropertyValue('--pdoc-accent') || '').trim(); } catch (e) {}
+    if (/^#[0-9a-f]{3,8}$|^rgb/i.test(acc)) el.style.setProperty('--sdm-acc', acc);
     var sgrid = ''; try { if (window._sdSig && typeof _sdSig.printHtml === 'function') sgrid = _sdSig.printHtml(); } catch (e) { sgrid = ''; }
     var sigs = sgrid ? '' : SIGS.map(function (k) { var t = $('sig-input-' + k[0]); return t && String(t.value || '').trim() ? L(k[1], k[2]) + ': ' + String(t.value).trim() : ''; })
       .filter(Boolean).join(' \u00b7 ');
     var d = new Date(), ymd = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    setHtml(el, '<div class="sdm-p-head">' + (co ? '<div class="sdm-p-co">' + esc(co) + '</div>' : '') +
+    setHtml(el, '<div class="sdm-p-head">' + logo + '<div class="sdm-p-hd">' + (co ? '<div class="sdm-p-co">' + esc(co) + '</div>' : '') +
       '<div class="sdm-p-title">' + esc(title) + '</div>' +
-      '<div class="sdm-p-meta">' + esc(s.count + ' ' + L('employee(s)', 'pekerja') + ' \u00b7 ' + L('Generated', 'Dijana') + ': ' + ymd) + '</div></div>' +
+      '<div class="sdm-p-meta">' + esc(s.count + ' ' + L('employee(s)', 'pekerja') + ' \u00b7 ' + L('Generated', 'Dijana') + ': ' + ymd) + '</div></div></div>' +
       vis.map(printCard).join('') +
       '<div class="sdm-p-total"><span>' + esc(L('Total Net Pay', 'Jumlah Gaji Bersih')) + '</span><span>' + esc(s.net) + '</span></div>' +
       (sgrid || (sigs ? '<div class="sdm-p-sigs">' + esc(sigs) + '</div>' : '')));
