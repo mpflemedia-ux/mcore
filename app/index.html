@@ -5827,7 +5827,7 @@ async function changeMyPassword() {
     const { error: reAuthErr } = await sb.auth.signInWithPassword({ email, password: cur })
     if (reAuthErr) { showToast(t.pwWrong || 'Current password is incorrect', 'error'); return }
     const { error } = await sb.auth.updateUser({ password: pwd })
-    if (error) { showToast(error.message || t.pwFail || 'Failed to change password', 'error'); return }
+    if (error) { showToast(error.message ? _authErrMsg(error.message, APP.language === 'bm') : (t.pwFail || 'Failed to change password'), 'error'); return }
     ;['acct-pw-current','acct-pw-new','acct-pw-confirm'].forEach(id => { const el = document.getElementById(id); if (el) el.value = '' })
     showToast(t.pwUpdated || 'Password updated', 'success')
   } finally {
@@ -6352,6 +6352,7 @@ function _authErrMsg(msg, isBm) {
     [/already registered|already been registered|user already exists/i, 'Emel ini sudah berdaftar. Sila Log Masuk atau tetapkan semula kata laluan.', 'This email is already registered. Please sign in or reset your password.'],
     [/rate limit|too many|security purposes/i, 'Terlalu banyak cubaan. Cuba lagi dalam beberapa minit.', 'Too many attempts. Please try again in a few minutes.'],
     [/valid email|invalid email|email address .* invalid|unable to validate email/i, 'Format emel tidak sah. Contoh: nama@email.com', 'Invalid email format. Example: name@email.com'],
+    [/known to be weak|easy to guess|pwned|leaked|breach/i, 'Kata laluan ini pernah bocor di internet. Sila guna kata laluan lain.', 'This password has appeared in a data leak online. Please use a different password.'],
     [/password should|weak password|password is too/i, 'Kata laluan terlalu lemah. Guna sekurang-kurangnya 8 aksara dengan huruf dan nombor.', 'Password is too weak. Use at least 8 characters with letters and numbers.'],
     [/expired|invalid.*(otp|token)|token has expired|otp/i, 'Kod tidak sah atau sudah luput. Minta kod baharu.', 'The code is invalid or has expired. Request a new code.'],
     [/same.*password|different from the old/i, 'Kata laluan baharu mesti berbeza daripada kata laluan lama.', 'The new password must be different from the old one.'],
