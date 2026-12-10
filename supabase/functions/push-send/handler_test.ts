@@ -6,7 +6,7 @@ type Row = Record<string, any>;
 const T = 'ten-1', U = 'usr-1', PA = 'pa-1', TP = 'ten-pa';
 function world(over: Row = {}) {
   const W: Row = { n: [], log: [], subs: [{ id: 's1', tenant_id: T, user_id: U, endpoint: 'e1', lang: 'bm', fail_count: 0 }], prof: { [U]: { id: U, tenant_id: T, role: 'staff' }, [PA]: { id: PA, tenant_id: TP, role: 'platform_admin' } },
-    settings: {}, ts: {}, tg: {}, sr: {}, events: [], pushed: [], tgSent: [], codes: [], read: [], inserted: [], unread: 3, had: {}, ...over };
+    settings: {}, ts: {}, tg: {}, sr: {}, events: [], pushed: [], tgSent: [], codes: [], read: [], inserted: [], unread: 3, had: {}, marked: [], ...over };
   const SLA_ACTIVE = ['submitted', 'triaged', 'in_progress', 'revision'];
   const db: Repo = {
     notifications: async (ids) => W.n.filter((x: Row) => ids.includes(x.id)),
@@ -22,7 +22,8 @@ function world(over: Row = {}) {
     userSubs: async (u) => W.subs.filter((s: Row) => s.user_id === u && !s.deleted_at),
     hadSub: async (t, u) => !!W.had[u] || W.subs.some((s: Row) => s.user_id === u),
     touchSub: async (id, p) => { Object.assign(W.subs.find((s: Row) => s.id === id), p); },
-    telegramChat: async (t, u) => W.tg[u] || null,
+    telegramChat: async (t, u) => W.tg[t + ':' + u] || W.tg[u] || null,
+    markTelegram: async (id) => { W.marked.push(id); const n = W.n.find((x: Row) => x.id === id); if (n && !n.telegram_sent_at) n.telegram_sent_at = W.now.toISOString(); },
     recentPushed: async (u, since, ex) => W.log.filter((l: Row) => l.user_id === u && l.channel === 'push' && ['sent', 'grouped'].includes(l.status) && l.notification_id && l.notification_id !== ex && l.created_at >= since).map((l: Row) => W.n.find((x: Row) => x.id === l.notification_id)).filter(Boolean),
     sr: async (id) => W.sr[id] || null,
     pendingSlaNotifications: async () => W.n.filter((x: Row) => String(x.group_key || '').startsWith('sla:') && !x.read_at),
@@ -86,7 +87,7 @@ Deno.test('410 -> soft delete + Telegram fallback; no_sub without opt-in stays q
   assertEquals(await processOne(N('f'), d), 'sent:gone'); assert(W.subs[0].deleted_at); assertEquals(W.tgSent.length, 1); assertEquals(W.log[0].channel, 'telegram');
   ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' } })); assertEquals(await processOne(N('g'), d), 'skipped:no_sub'); assertEquals(W.tgSent.length, 0);
   ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' }, had: { [U]: 1 } })); assertEquals(await processOne(N('h'), d), 'sent:no_sub');
-  ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' }, had: { [U]: 1 }, settings: { [U]: { m: { sd: { t: 1 } } } } })); assertEquals(await processOne(N('i'), d), 'skipped:no_sub:telegram_on');
+  ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' }, had: { [U]: 1 }, settings: { [U]: { m: { sd: { t: 1 } } } } })); assertEquals(await processOne(N('i'), d), 'sent:no_sub:tg_sent'); assertEquals(W.tgSent.length, 1);
   ({ W, d } = world({ codes: [500] })); assertEquals(await processOne(N('j'), d), 'failed:push_failed'); assertEquals(W.subs[0].fail_count, 1);
 });
 Deno.test('urgent (prio 2) never grouped, never counted or replaced by a later summary', async () => {
@@ -212,4 +213,38 @@ Deno.test('platform.* to platform_admin: pushed to subs in any tenant (one per d
   w = world({ subs: [], prof });
   assertEquals(await processOne({ ...sig, id: 'ps5' }, w.d), 'skipped:no_sub');
   assertEquals(w.W.pushed.length, 0);
+});
+
+Deno.test('Telegram ON: client-stamped row is not resent; server-created row is sent once and stamped', async () => {
+  const tgOn = { [U]: { m: { sd: { t: 1 } } } };
+  /* 1. row the browser already sent (NT.notify stamped telegram_sent_at) -> push only, no Telegram */
+  let { W, d } = world({ tg: { [U]: 'chat9' }, settings: tgOn });
+  const a = N('t1', { telegram_sent_at: '2026-10-22T05:59:01Z' }); W.n.push(a);
+  assertEquals(await processOne(a, d), 'sent:tg_client'); assertEquals(W.tgSent.length, 0); assertEquals(W.pushed.length, 1);
+  /* 2. server-created row (trigger/RPC) -> Telegram once + push, row stamped; a replay (webhook + tick flush) is a dup */
+  ({ W, d } = world({ tg: { [U]: 'chat9' }, settings: tgOn }));
+  const b = N('t2'); W.n.push(b);
+  assertEquals(await processOne(b, d), 'sent:tg_sent'); assertEquals(W.tgSent, ['chat9|M-Core · SR-202610-0025: Delivered\nOffer letter']); assertEquals(W.marked, ['t2']); assertEquals(W.pushed.length, 1);
+  assertEquals(await processOne(b, d), 'dup'); assertEquals(await flush(d), {}); assertEquals(W.tgSent.length, 1);
+  /* 3. no push subscription, server row -> Telegram still goes out once */
+  ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' }, settings: tgOn }));
+  assertEquals(await processOne(N('t3'), d), 'sent:no_sub:tg_sent'); assertEquals(W.tgSent.length, 1); assertEquals(W.log[0].channel, 'telegram');
+  /* 4. push channel off, Telegram on -> Telegram only */
+  ({ W, d } = world({ tg: { [U]: 'chat9' }, settings: { [U]: { m: { sd: { t: 1, p: 0 } } } } }));
+  assertEquals(await processOne(N('t4'), d), 'sent:channel_off:tg_sent'); assertEquals(W.pushed.length, 0); assertEquals(W.tgSent.length, 1);
+  /* 5. Telegram on but not linked -> push unchanged, no stamp */
+  ({ W, d } = world({ settings: tgOn }));
+  assertEquals(await processOne(N('t5'), d), 'sent:tg_nolink'); assertEquals(W.marked.length, 0);
+  /* 6. platform admin, alert row in another tenant: chat looked up in the PA's own tenant */
+  ({ W, d } = world({ subs: [], tg: { [TP + ':' + PA]: 'chatPA' }, settings: { [PA]: { m: { assigned: { t: 1 } } } } })); /* platform.* classifies as 'assigned' */
+  const r6 = await processOne(N('t6', { user_id: PA, tenant_id: T, type: 'platform.signup', category: 'platform', title: 'Pendaftaran baharu' }), d);
+  assertEquals(r6, 'sent:no_sub:tg_sent'); assertEquals(W.tgSent[0], 'chatPA|M-Core · Pendaftaran baharu\nOffer letter');
+});
+Deno.test('Telegram OFF unchanged; quiet hours block Telegram too', async () => {
+  let { W, d } = world({ tg: { [U]: 'chat9' } });
+  assertEquals(await processOne(N('o1'), d), 'sent'); assertEquals(W.tgSent.length, 0); assertEquals(W.marked.length, 0);
+  ({ W, d } = world({ subs: [], tg: { [U]: 'chat9' } })); assertEquals(await processOne(N('o2'), d), 'skipped:no_sub'); assertEquals(W.tgSent.length, 0);
+  ({ W, d } = world({ tg: { [U]: 'chat9' }, settings: { [U]: { m: { sd: { t: 1 } }, q: { on: 1, from: '22:00', to: '07:00', days: [1, 2, 3, 4, 5, 6, 7], hi: 1 } } } }));
+  W.now = new Date('2026-10-22T15:30:00Z'); // 23:30 MYT
+  assertEquals(await processOne(N('q1'), d), 'skipped:quiet'); assertEquals(W.tgSent.length, 0); assertEquals(W.pushed.length, 0);
 });

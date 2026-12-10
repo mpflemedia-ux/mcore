@@ -62,10 +62,16 @@
         var when = M.L('Due ', 'Due ') + String(k.due_date).slice(8, 10) + '/' + String(k.due_date).slice(5, 7) + (k.due_time ? ' ' + M.hm(k.due_time) : '');
         var o = { title: M.L('Reminder: ', 'Peringatan: ') + String(k.title || 'Task').slice(0, 180), body: when, type: 'assigned.reminder', ref_table: 'project_tasks', ref_id: String(k.id), link: { page: 'projects', params: { id: k.project_id }, icon: 'ti-bell-ringing' }, group_key: 'pjrem:' + k.id + ':' + iso };
         var rows = users.map(function (u) { return { tenant_id: tid, user_id: u, actor_id: APP.user.id, title: o.title, body: o.body, category: 'assigned', kind: 'for_you', type: o.type, priority: 1, link: o.link, ref_table: o.ref_table, ref_id: o.ref_id, group_key: o.group_key }; });
-        return sb.from('notifications').insert(rows).then(function (x) {
-          if (x.error) return 0;
-          try { if (NT.tgFan) NT.tgFan(tid, users, 'assigned', o); } catch (e) {}
-          return rows.length;
+        /* Telegram decided before insert + rows stamped, so push-send does not send it a second time */
+        var pick = NT.tgPick ? NT.tgPick(tid, users.map(String), 'assigned', o) : Promise.resolve([]);
+        return pick.then(function (tgIds) {
+          var at = new Date().toISOString();
+          rows.forEach(function (rw) { if (tgIds.indexOf(String(rw.user_id)) >= 0) rw.telegram_sent_at = at; });
+          return sb.from('notifications').insert(rows).then(function (x) {
+            if (x.error) return 0;
+            try { if (NT.tgSend) NT.tgSend(tgIds, o); } catch (e) {}
+            return rows.length;
+          });
         });
       });
     });
