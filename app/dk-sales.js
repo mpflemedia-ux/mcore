@@ -81,7 +81,7 @@
     m.party = { name: d.c.name || '-', lines: custLines(d.c) };
     m.cols = [L('Invoice', 'Invois'), L('Total', 'Jumlah'), L('Paid', 'Dibayar'), L('Balance', 'Baki')];
     m.rows = x.rows.map(function (r) { return [(r.i.ref_no || '-') + ' · ' + fd(r.i.issue_date) + (r.i.due_date ? ' · ' + L('due ', 'tamat ') + fd(r.i.due_date) : ''), money(r.i.total), money(r.i.paid_amt), money(r.bal)]; });
-    m.tots = [{ k: L('Current', 'Semasa'), v: money(x.ag.current) }, { k: L('1–30 days', '1–30 hari'), v: money(x.ag.d30) }, { k: L('31–60 days', '31–60 hari'), v: money(x.ag.d60) }, { k: L('61–90 days', '61–90 hari'), v: money(x.ag.d90) }, { k: L('>90 days', '>90 hari'), v: money(x.ag.d90p) }, { k: L('Total Outstanding', 'Jumlah Hutang'), v: money(x.out), g: true }];
+    m.tots = [{ k: L('Current', 'Semasa'), v: money(x.ag.current) }, { k: L('1–30 days', '1–30 hari'), v: money(x.ag.d30) }, { k: L('31–60 days', '31–60 hari'), v: money(x.ag.d60) }, { k: L('61–90 days', '61–90 hari'), v: money(x.ag.d90) }, { k: L('>90 days', '>90 hari'), v: money(x.ag.d90p) }, { k: L('Total Outstanding', 'Jumlah Tertunggak'), v: money(x.out), g: true }];
     var pl = d.pays.filter(function (p) { return p.status !== 'void' && p.status !== 'voided'; }).slice(-30).map(function (p) { return fd(p.payment_date) + ' · ' + (p.ref_no || '-') + ' · ' + method(p.payment_method) + ' · ' + money(p.amount); });
     if (pl.length) m.notes.push({ k: L('Payment History', 'Sejarah Bayaran'), v: pl.join('\n') });
     m.foot = (d.tn.name || '') + ' · ' + L('Computer-generated statement.', 'Penyata janaan komputer.');

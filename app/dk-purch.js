@@ -112,7 +112,7 @@
     m.party = { name: d.s.name || '-', lines: supLines(d.s) };
     m.cols = [L('Bill', 'Bil'), L('Total', 'Jumlah'), L('Paid', 'Dibayar'), L('Balance', 'Baki')];
     m.rows = rows;
-    m.tots = [{ k: L('Current', 'Semasa'), v: money(ag.c) }, { k: L('1–30 days', '1–30 hari'), v: money(ag.a) }, { k: L('31–60 days', '31–60 hari'), v: money(ag.b) }, { k: L('61–90 days', '61–90 hari'), v: money(ag.e) }, { k: L('>90 days', '>90 hari'), v: money(ag.f) }, { k: L('Total Outstanding', 'Jumlah Hutang'), v: money(out), g: true }];
+    m.tots = [{ k: L('Current', 'Semasa'), v: money(ag.c) }, { k: L('1–30 days', '1–30 hari'), v: money(ag.a) }, { k: L('31–60 days', '31–60 hari'), v: money(ag.b) }, { k: L('61–90 days', '61–90 hari'), v: money(ag.e) }, { k: L('>90 days', '>90 hari'), v: money(ag.f) }, { k: L('Total Outstanding', 'Jumlah Belum Bayar'), v: money(out), g: true }];
     m.foot = (d.tn.name || '') + ' · ' + L('Computer-generated statement.', 'Penyata janaan komputer.');
     m.file = 'Supplier_SOA_' + slug(d.s.name) + '_' + ymd();
     return m;

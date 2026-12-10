@@ -116,12 +116,12 @@
     DK.list({ key: 'pv', sel: '#pv-list-wrap', fns: ['renderPVList', '_pvRenderListTable'], title: 0, sub: 2, party: -1, date: 1, amount: 4, status: 5, table: 'payment_vouchers', emptyText: L('No payment vouchers yet.', 'Belum ada baucar bayaran.') });
     DK.list({ key: 'pvd', sel: '#pvd-list-wrap', fns: ['renderPVDList'], title: 0, sub: 2, party: -1, date: 1, amount: 4, status: 5, emptyText: L('No disbursement batches yet.', 'Belum ada kelompok pembayaran.') });
     DK.list({ key: 'ar', sel: '#ar-aging-body', doc: 'inv', fns: ['renderArAgingReport', '_arAgingApply'], title: 0, sub: 1, party: -1, date: 2, amount: 5, status: -1, table: 'invoices', skip: total,
-      emptyText: L('No outstanding customer balances.', 'Tiada baki hutang pelanggan.'),
+      emptyText: L('No outstanding customer balances.', 'Tiada baki tertunggak pelanggan.'),
       bulkActions: [
         { label: L('WhatsApp reminders', 'Peringatan WhatsApp'), icon: 'ti-brand-whatsapp', cls: 'btn-outline dk-wa', run: function (ids) { return waRemind(ids); } },
         { label: L('Email reminders', 'Peringatan e-mel'), icon: 'ti-mail', cls: 'btn-outline', run: function (ids) { return mailRemind(ids); } }] });
     DK.list({ key: 'ap', sel: '#ap-aging-body', fns: ['renderApAgingReport', '_apAgingApply'], title: 0, sub: 1, party: -1, date: 2, amount: 5, status: -1, table: 'supplier_bills', skip: total, bulk: false,
-      emptyText: L('No outstanding supplier balances.', 'Tiada baki hutang pembekal.') });
+      emptyText: L('No outstanding supplier balances.', 'Tiada baki belum bayar kepada pembekal.') });
     DK.list({ key: 'sst', sel: '#sst-out', fns: ['_sstRun'], title: 0, sub: 2, party: -1, date: 1, amount: 6, status: -1, bulk: false,
       emptyText: L('No invoices in this period.', 'Tiada invois dalam tempoh ini.') });
     DK.list({ key: 'rc', sel: '#rc-result', fns: ['_repCustomGenerate'], bulk: false,

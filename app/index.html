@@ -3343,10 +3343,10 @@ async function loadNotifications() {
     const today = new Date().toISOString().slice(0,10)
     const [{data: overdue}, {data: products}, {data: leaves}] = await Promise.all([
       prefs.overdue ? sb.from('invoices').select('id,ref_no,customer_name,total,paid_amt,due_date'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)').lt('due_date', today).limit(15) : Promise.resolve({data:[]}),
-      prefs.low_stock ? sb.from('products').select('id,name_en,name_bm,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null).limit(200) : Promise.resolve({data:[]}),
+      prefs.low_stock ? sb.from('products').select('id,name_en,name_bm,stock_qty,reorder_point,product_type').eq('tenant_id',APP.tenant.id).is('deleted_at',null).limit(200) : Promise.resolve({data:[]}),
       prefs.leave ? sb.from('leave_requests').select('id,employee_id,start_date,status,leave_type').eq('tenant_id',APP.tenant.id).eq('status','pending').limit(10) : Promise.resolve({data:[]}),
     ])
-    const low = (products||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5)).slice(0,10)
+    const low = (products||[]).filter(isLowStock).slice(0,10)
     const items = []
     const dismissed = new Set(prefs.dismissed || [])
     ;(overdue||[]).forEach(inv => {
@@ -3834,6 +3834,10 @@ function openPage(page, params={}) {
   },150)
 }
 
+/** Stock is tracked only for physical products; services (product_type='service') never count as stock. */
+function isStockTracked(p) { return !!p && String(p.product_type || 'product') !== 'service' }
+/** Low stock = tracked product with stock_qty <= reorder_point (default 5). */
+function isLowStock(p) { return isStockTracked(p) && Number(p.stock_qty) <= Number(p.reorder_point ?? 5) }
 function formatRM(a) { return 'RM '+Number(a||0).toLocaleString('ms-MY',{minimumFractionDigits:2,maximumFractionDigits:2}) }
 
 // ── Printable letterhead documents: shared helpers ──────────────────────
@@ -4702,14 +4706,14 @@ async function aiChatGetContext() {
       const totalInv = inv.reduce((s,i)=>s+Number(i.total||0),0)
       const totalPaid = inv.reduce((s,i)=>s+Number(i.paid_amt||0),0)
       const unpaidCount = inv.filter(i=>i.status!=='paid').length
-      parts.push(`This month (${from} to ${to}): ${inv.length} invoices, total invoiced RM${totalInv.toFixed(2)}, total collected RM${totalPaid.toFixed(2)}, ${unpaidCount} unpaid/partially paid invoices.`)
+      parts.push(`This month (${from} to ${to}): ${inv.length} invoices, total invoiced RM${totalInv.toFixed(2)}, total payments received RM${totalPaid.toFixed(2)}, ${unpaidCount} unpaid/partially paid invoices.`)
     }
     const {count: custCount} = await sb.from('customers').select('id',{count:'exact',head:true})
       .eq('tenant_id', tenantId).is('deleted_at', null)
     if(custCount!=null) parts.push(`Total active customers: ${custCount}.`)
-    const {data: prods} = await sb.from('products').select('name_en,stock_qty,reorder_point').eq('tenant_id', tenantId).is('deleted_at', null).limit(200)
+    const {data: prods} = await sb.from('products').select('name_en,stock_qty,reorder_point,product_type').eq('tenant_id', tenantId).is('deleted_at', null).limit(200)
     if(prods) {
-      const low = prods.filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+      const low = prods.filter(isLowStock)
       parts.push(`Low stock items: ${low.length}. ${low.slice(0,5).map(p=>`${p.name_en} (${p.stock_qty})`).join(', ')}`)
     }
   } catch(e) {
@@ -5325,7 +5329,7 @@ const _BOOT_QUOTES = [
   {en:'Close the day. Open the next with a plan.', bm:'Tutup hari. Buka esok dengan rancangan.', tag:'Routine'},
   {en:'Price is a story. Margin is the truth.', bm:'Harga cerita. Margin kebenaran.', tag:'Margin'},
   {en:'Customers stay where follow-up is easy.', bm:'Pelanggan kekal bila susulan mudah.', tag:'Service'},
-  {en:'Debt quiet is not debt gone.', bm:'Hutang senyap bukan hutang hilang.', tag:'AR'},
+  {en:"A quiet invoice isn't a paid invoice.", bm:'Invois senyap bukan invois selesai.', tag:'AR'},
   {en:'Protect payroll like you protect reputation.', bm:'Jaga gaji seperti jaga nama.', tag:'People'},
   {en:'Decide with data you trust.', bm:'Putus dengan data yang dipercayai.', tag:'Decisions'},
   {en:'Less tools. More done.', bm:'Kurang alat. Lebih siap.', tag:'Focus'},
@@ -6771,7 +6775,7 @@ function renderDashboard() {
     <div class="db-hero-row" id="db-sec-trend">
       <div class="db-card db-card-glow">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-          <div class="db-card-title"><i class="ti ti-chart-area-line"></i> ${isBm?'Trend Jualan & Kutipan':'Sales & Collections Trend'}</div>
+          <div class="db-card-title"><i class="ti ti-chart-area-line"></i> ${isBm?'Trend jualan & bayaran':'Sales & payments trend'}</div>
           <div class="db-toggle-group" id="db-period-toggle">
             <div class="db-toggle" data-p="daily" onclick="_dbSetPeriod('daily')">${isBm?'Harian':'Daily'}</div>
             <div class="db-toggle active" data-p="weekly" onclick="_dbSetPeriod('weekly')">${isBm?'Mingguan':'Weekly'}</div>
@@ -6827,7 +6831,7 @@ function renderDashboard() {
         <div class="db-ai-insight" id="db-ai-pnl"><span class="db-ai-tag">AI</span> …</div>
       </div>
       <div class="db-card" id="db-sec-customers">
-        <div class="db-card-title" style="margin-bottom:12px"><i class="ti ti-users-group"></i> ${isBm?'Pelanggan Teratas (kutipan)':'Top Customers (collected)'}</div>
+        <div class="db-card-title" style="margin-bottom:12px"><i class="ti ti-users-group"></i> ${isBm?'Pelanggan teratas (bayaran)':'Top customers (payments)'}</div>
         <div class="db-chart-slot">
           <canvas id="db-top-customers-chart"></canvas>
         </div>
@@ -7449,9 +7453,9 @@ async function loadDashboardData() {
   const kpis = {
     sales:   { label: t_dash('totalSales'), value: formatRM(curSales), delta: pctChange(curSales,prevSales), color:'#22C55E' },
     grossProfit: { label: isBm?'Untung Kasar':'Gross Profit', value: formatRM(curGP), delta: pctChange(curGP,prevGP), color:'#14B8A6' },
-    collected:{ label: isBm?'Jumlah Kutipan':'Net Collected', value: formatRM(curPaid), delta: pctChange(curPaid,prevPaid), color:'#3B82F6' },
+    collected:{ label: isBm?'Bayaran diterima':'Payments received', value: formatRM(curPaid), delta: pctChange(curPaid,prevPaid), color:'#3B82F6' },
     overdue: { label: isBm?'Invois Tertunggak':'Overdue Invoices', value: String(overdueCount), delta: null, sub: formatRM(overdueAmt), color:'#EF4444' },
-    rate:    { label: isBm?'Kadar Kutipan':'Collection Rate', value: curRate.toFixed(1)+'%', delta: null, sub: curRate>=80?(isBm?'Baik':'Good'):curRate>=50?(isBm?'Sederhana':'Fair'):(isBm?'Perlu Perhatian':'Needs Attention'), color:'#A855F7' },
+    rate:    { label: isBm?'Kadar bayaran diterima':'Payment rate', value: curRate.toFixed(1)+'%', delta: null, sub: curRate>=80?(isBm?'Baik':'Good'):curRate>=50?(isBm?'Sederhana':'Fair'):(isBm?'Perlu Perhatian':'Needs Attention'), color:'#A855F7' },
     avg:     { label: isBm?'Purata Nilai Invois':'Avg Invoice Value', value: formatRM(curAvg), delta: pctChange(curAvg,prevAvg), color:'#F59E0B' },
     count:   { label: t_dash('invoices').charAt(0).toUpperCase()+t_dash('invoices').slice(1), value: String(curCount), delta: pctChange(curCount,prevCount), color:'#38BDF8' },
     revenue: {
@@ -7491,7 +7495,7 @@ async function loadDashboardData() {
       label: isBm?'Pelanggan':'Customers',
       value: String(custCount),
       delta: null,
-      sub: isBm ? ('Purata kutipan '+formatRM(custValue)) : ('Avg collected '+formatRM(custValue)),
+      sub: isBm ? ('Purata bayaran '+formatRM(custValue)) : ('Avg paid '+formatRM(custValue)),
       color: '#8B5CF6'
     },
     topProduct: {
@@ -7620,11 +7624,11 @@ async function loadDashboardData() {
   // Zone Power + Business Health scores (tenant-scoped, no extra schema)
   let _stockScore = null
   try {
-    const { data: _prods } = await sb.from('products').select('stock_qty,reorder_point')
+    const { data: _prods } = await sb.from('products').select('stock_qty,reorder_point,product_type')
       .eq('tenant_id', APP.tenant.id).is('deleted_at', null).limit(400)
-    const _pl = _prods || []
+    const _pl = (_prods || []).filter(isStockTracked)
     if(_pl.length) {
-      const _low = _pl.filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5)).length
+      const _low = _pl.filter(isLowStock).length
       _stockScore = Math.round(100 - Math.min(100, (_low / _pl.length) * 100))
     }
   } catch(e) { console.warn('health stock score', e) }
@@ -8540,11 +8544,11 @@ async function _dbLoadAiInsight() {
     const {data: unpaidInv} = await sb.from('invoices').select('total,paid_amt'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)')
     const outstanding = (unpaidInv||[]).reduce((s,i)=>s+_invBal(i),0)
 
-    const {data: allProducts} = await sb.from('products').select('name_en,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null)
-    const lowStock = (allProducts||[]).filter(p=>Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+    const {data: allProducts} = await sb.from('products').select('name_en,stock_qty,reorder_point,product_type').eq('tenant_id',APP.tenant.id).is('deleted_at',null)
+    const lowStock = (allProducts||[]).filter(isLowStock)
     const lowStockList = lowStock.slice(0,10).map(p=>`${p.name_en} (${p.stock_qty})`).join(', ')
 
-    const context = `This month (from ${monthStart}): Total Sales RM${curSales.toFixed(2)}, Collected RM${curPaid.toFixed(2)}, Invoice Count ${thisMonth.length}.\n` +
+    const context = `This month (from ${monthStart}): Total Sales RM${curSales.toFixed(2)}, Payments received RM${curPaid.toFixed(2)}, Invoice Count ${thisMonth.length}.\n` +
       `Outstanding receivables (all unpaid/partial invoices, all-time): RM${outstanding.toFixed(2)}.\n` +
       `Low stock products (at or below each product's reorder point): ${lowStock.length} product(s)${lowStockList ? ' — ' + lowStockList : ''}.`
 
@@ -8633,9 +8637,9 @@ async function _dbLoadDailyDigest() {
 
     const [{data: overdueInv}, {data: allProducts}] = await Promise.all([
       sb.from('invoices').select('ref_no,customer_name,total,paid_amt,due_date'+(await _invCreditCol())).eq('tenant_id',APP.tenant.id).is('deleted_at',null).not('status','in','(paid,credited,cancelled)').lt('due_date', today),
-      sb.from('products').select('name_en,stock_qty,reorder_point').eq('tenant_id',APP.tenant.id).is('deleted_at',null),
+      sb.from('products').select('name_en,stock_qty,reorder_point,product_type').eq('tenant_id',APP.tenant.id).is('deleted_at',null),
     ])
-    const lowStock = (allProducts||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+    const lowStock = (allProducts||[]).filter(isLowStock)
 
     const {pcbDeadline, sstDeadline} = _complianceNextDeadlines()
     const now = new Date()
@@ -9201,12 +9205,12 @@ function _dbInsightFallbackBody(card, ctx, isBm) {
     }
     if(sales >= prev) {
       return isBm
-        ? `Jualan diiktiraf ${fmt(sales)} period ni lowkey serving (naik vs lepas ${fmt(prev)}), kadar kutipan ~${pct(rate)}%. Paid + POS yang bawa beg — jangan ghost minggu puncak kat carta.`
-        : `Recognised sales ${fmt(sales)} this period is lowkey serving (up vs last ${fmt(prev)}), collection rate ~${pct(rate)}%. Paid + POS carried the bag — don\'t ghost the peak weeks on the chart.`
+        ? `Jualan diiktiraf ${fmt(sales)} period ni lowkey serving (naik vs lepas ${fmt(prev)}), kadar bayaran diterima ~${pct(rate)}%. Paid + POS yang bawa beg — jangan ghost minggu puncak kat carta.`
+        : `Recognised sales ${fmt(sales)} this period is lowkey serving (up vs last ${fmt(prev)}), payment rate ~${pct(rate)}%. Paid + POS carried the bag — don\'t ghost the peak weeks on the chart.`
     }
     return isBm
-      ? `Real talk: jualan diiktiraf ${fmt(sales)} je, turun dari ~${fmt(prev)}. Kutipan ~${pct(rate)}% — chase overdue terbesar dulu, lepas tu satu hari POS focused.`
-      : `Not gonna sugarcoat it — recognised sales only ${fmt(sales)} vs ~${fmt(prev)} last period. Collection ~${pct(rate)}%; chase the fattest overdue first, then one focused POS day.`
+      ? `Real talk: jualan diiktiraf ${fmt(sales)} je, turun dari ~${fmt(prev)}. Bayaran diterima ~${pct(rate)}% — follow up invois overdue terbesar dulu, lepas tu satu hari POS focused.`
+      : `Not gonna sugarcoat it — recognised sales only ${fmt(sales)} vs ~${fmt(prev)} last period. Payments received ~${pct(rate)}%; follow up the biggest overdue invoices first, then one focused POS day.`
   }
   if(card === 'status') {
     const st = ctx.status || {}
@@ -9221,14 +9225,14 @@ function _dbInsightFallbackBody(card, ctx, isBm) {
         : `Out of ${total} invoices: Paid ${paid}, Partial ${partial}, Unpaid ${unpaid}. Book is still mid — nudge the top unpaid by amount today.`
     }
     return isBm
-      ? `Paid ${paid}/${total} invois, Unpaid ${unpaid}, Cancelled ${cancelled}. Mix collection quality okay — kekalkan disiplin bayaran.`
-      : `Paid ${paid}/${total} invoices, Unpaid ${unpaid}, Cancelled ${cancelled}. Decent collection mix — keep payment discipline.`
+      ? `Paid ${paid}/${total} invois, Unpaid ${unpaid}, Cancelled ${cancelled}. Mix bayaran okay — kekalkan disiplin bayaran.`
+      : `Paid ${paid}/${total} invoices, Unpaid ${unpaid}, Cancelled ${cancelled}. Decent payment mix — keep payment discipline.`
   }
   if(card === 'zone' && hs && hs.detail) {
     const d = hs.detail
     const hd = hs.hasData || {}
     const entries = [
-      ['sales', isBm?'Jualan':'Sales', d.sales], ['collection', isBm?'Kutipan':'Collection', d.collection],
+      ['sales', isBm?'Jualan':'Sales', d.sales], ['collection', isBm?'Bayaran':'Payments', d.collection],
       ['payroll', isBm?'Gaji':'Payroll', d.payroll], ['expenses', isBm?'Belanja':'Expenses', d.expenses], ['stock', isBm?'Stok':'Stock', d.stock]
     ]
     const known = entries.filter(e => hd[e[0]] !== false)
@@ -9256,8 +9260,8 @@ function _dbInsightFallbackBody(card, ctx, isBm) {
     const noteEn = missingLabels.length ? ` (${missingLabels.join(', ')} not enough data yet)` : ''
     const overdueIsRisk = hd.overdue !== false && d.overdue < 50
     return isBm
-      ? `Overdue ~${d.overdue}/100, Kutipan ~${d.collection}, Stok ~${d.stock}${noteBm}. ${overdueIsRisk ? 'Debt risk villain arc — collect week on big balances.' : 'Radar lagi balanced — jangan biar satu paksi crash.'}`
-      : `Overdue ~${d.overdue}/100, Collection ~${d.collection}, Stock ~${d.stock}${noteEn}. ${overdueIsRisk ? 'Debt risk is the villain arc — one collect week on big balances.' : 'Radar more balanced — don\'t let one axis crash out.'}`
+      ? `Overdue ~${d.overdue}/100, Bayaran ~${d.collection}, Stok ~${d.stock}${noteBm}. ${overdueIsRisk ? 'Overdue villain arc — buat minggu follow up bayaran untuk baki besar.' : 'Radar lagi balanced — jangan biar satu paksi crash.'}`
+      : `Overdue ~${d.overdue}/100, Payments ~${d.collection}, Stock ~${d.stock}${noteEn}. ${overdueIsRisk ? 'Overdue is the villain arc — one payment follow-up week on big balances.' : 'Radar more balanced — don\'t let one axis crash out.'}`
   }
   if(card === 'attendance') {
     const a = ctx.attendance || {}
@@ -9688,8 +9692,8 @@ function _dbRenderZonePowerChart(scores) {
   if(!ctx || typeof Chart === 'undefined' || !scores) return
   _dbDestroy('zonePower', ctx)
   const labels = isBm
-    ? ['Jualan','Kutipan','Gaji','Belanja','Stok']
-    : ['Sales','Collection','Payroll','Expenses','Stock']
+    ? ['Jualan','Bayaran','Gaji','Belanja','Stok']
+    : ['Sales','Payments','Payroll','Expenses','Stock']
   const vals = scores.zoneVals || []
   const zoneKeys = ['sales','collection','payroll','expenses','stock']
   const hasData = scores.hasData || {}
@@ -9755,8 +9759,8 @@ function _dbRenderHealthRadar(scores) {
   if(!ctx || typeof Chart === 'undefined' || !scores) return
   _dbDestroy('healthRadar', ctx)
   const labels = isBm
-    ? ['Jualan','Kutipan','Overdue','Gaji','Stok','Belanja']
-    : ['Sales','Collection','Overdue','Payroll','Stock','Expenses']
+    ? ['Jualan','Bayaran','Overdue','Gaji','Stok','Belanja']
+    : ['Sales','Payments','Overdue','Payroll','Stock','Expenses']
   const radarKeys = ['sales','collection','overdue','payroll','stock','expenses']
   const hasData = scores.hasData || {}
   const primary = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim() || '#0E7490'
@@ -9948,13 +9952,13 @@ async function _dbRenderLowStock() {
       return
     }
     const { data: products, error } = await sb.from('products')
-      .select('id,name_en,name_bm,stock_qty,reorder_point,unit')
+      .select('id,name_en,name_bm,stock_qty,reorder_point,unit,product_type')
       .eq('tenant_id', APP.tenant.id)
       .is('deleted_at', null)
       .limit(400)
     if(error) throw error
     const low = (products || [])
-      .filter(p => Number(p.stock_qty) <= Number(p.reorder_point != null ? p.reorder_point : 5))
+      .filter(isLowStock)
       .sort((a, b) => Number(a.stock_qty) - Number(b.stock_qty))
       .slice(0, 8)
     if(!low.length) {
@@ -10005,7 +10009,7 @@ function _dbRenderTopCustomers(eligibleMonth) {
   if(!top.length) {
     if(fallback) {
       fallback.style.display = 'block'
-      fallback.textContent = isBm ? 'Tiada kutipan tempoh ini' : 'No collections this period'
+      fallback.textContent = isBm ? 'Tiada bayaran diterima tempoh ini' : 'No payments received this period'
     }
     return
   }
@@ -10020,7 +10024,7 @@ function _dbRenderTopCustomers(eligibleMonth) {
     data: {
       labels,
       datasets: [{
-        label: isBm ? 'Kutipan' : 'Collected',
+        label: isBm ? 'Bayaran diterima' : 'Payments received',
         data,
         backgroundColor: primary,
         borderRadius: 6,
@@ -10037,7 +10041,7 @@ function _dbRenderTopCustomers(eligibleMonth) {
           callbacks: {
             label: (x) => {
               const v = Number(x.raw || 0)
-              return (isBm ? 'Kutipan: ' : 'Collected: ') + (typeof formatRM === 'function' ? formatRM(v) : ('RM ' + v.toFixed(2)))
+              return (isBm ? 'Bayaran diterima: ' : 'Payments received: ') + (typeof formatRM === 'function' ? formatRM(v) : ('RM ' + v.toFixed(2)))
             }
           }
         }
@@ -10594,7 +10598,7 @@ function _dbRenderBreakdown(thisMonth) {
 
   const rows = [
     {label: isBm?'Jualan Kasar':'Gross Sales', value: formatRM(total), color:'var(--db-text)'},
-    {label: isBm?'Jumlah Kutipan':'Total Collected', value: formatRM(paid), color:'#22C55E'},
+    {label: isBm?'Bayaran diterima':'Payments received', value: formatRM(paid), color:'#22C55E'},
     {label: isBm?'Tertunggak':'Outstanding', value: formatRM(outstanding), color:'#EF4444'},
     {label: isBm?'Bilangan Invois':'Total Invoices', value: String(count), color:'var(--db-text)'},
     {label: isBm?'Purata Invois':'Avg Invoice', value: formatRM(avg), color:'var(--db-text)'},
@@ -17746,9 +17750,9 @@ async function renderCustomerSOA(id) {
   const t = isBm ? {
     title:'Penyata Akaun Pelanggan', back:'Pelanggan', print:'Cetak',
     inv:'Invois', date:'Tarikh', due:'Tarikh Akhir', total:'Jumlah', paid:'Dibayar', balance:'Baki',
-    status:'Status', noData:'Tiada invois untuk pelanggan ini.', outstanding:'Jumlah Hutang',
+    status:'Status', noData:'Tiada invois untuk pelanggan ini.', outstanding:'Jumlah Tertunggak',
     current:'Semasa', d30:'1–30 hari', d60:'31–60 hari', d90:'61–90 hari', d90p:'>90 hari',
-    aging:'Analisis Umur Hutang', payments:'Sejarah Bayaran', method:'Kaedah', noPay:'Tiada bayaran direkod.', notes:'Nota',
+    aging:'Analisis Umur Baki Tertunggak', payments:'Sejarah Bayaran', method:'Kaedah', noPay:'Tiada bayaran direkod.', notes:'Nota',
     methodCash:'Tunai', methodBank:'Pindahan Bank', methodOnline:'Perbankan Online', methodCard:'Kad'
   } : {
     title:'Customer Statement of Account', back:'Customer', print:'Print',
@@ -17921,8 +17925,8 @@ async function renderCustomerSOA(id) {
 }
 
 async function renderCustomerDetail(id) {
-  const t = APP.language==='bm' ? { back:'Senarai Pelanggan', edit:'Edit', invoices:'Invois', noInv:'Tiada invois', totalSpent:'Jumlah Dikutip', outstanding:'Tertunggak', lastOrder:'Pesanan Terakhir', created:'Ahli Sejak', subPay:'Bayaran Langganan', noSub:'Tiada bayaran langganan', totalSpentShort:'Kutipan', outstandingShort:'Hutang', invoicesShort:'Invois', lastOrderShort:'Terakhir' }
-    : { back:'Customer List', edit:'Edit', invoices:'Invoices', noInv:'No invoices', totalSpent:'Total Collected', outstanding:'Outstanding', lastOrder:'Last Order', created:'Member Since', subPay:'Subscription Payments', noSub:'No subscription payments', totalSpentShort:'Collected', outstandingShort:'Due', invoicesShort:'Invoices', lastOrderShort:'Last' }
+  const t = APP.language==='bm' ? { back:'Senarai Pelanggan', edit:'Edit', invoices:'Invois', noInv:'Tiada invois', totalSpent:'Jumlah Dibayar', outstanding:'Tertunggak', lastOrder:'Pesanan Terakhir', created:'Ahli Sejak', subPay:'Bayaran Langganan', noSub:'Tiada bayaran langganan', totalSpentShort:'Dibayar', outstandingShort:'Tertunggak', invoicesShort:'Invois', lastOrderShort:'Terakhir' }
+    : { back:'Customer List', edit:'Edit', invoices:'Invoices', noInv:'No invoices', totalSpent:'Total Paid', outstanding:'Outstanding', lastOrder:'Last Order', created:'Member Since', subPay:'Subscription Payments', noSub:'No subscription payments', totalSpentShort:'Paid', outstandingShort:'Due', invoicesShort:'Invoices', lastOrderShort:'Last' }
 
   document.getElementById('main').innerHTML = '<div class="empty-state" style="padding:80px"><div class="spinner"></div></div>'
 
@@ -24832,14 +24836,14 @@ async function _invLoad() {
       filt.innerHTML = _prodCategoryFilterOptionsHtml(cats, keep)
     }
   } catch (e) {}
-  let q = sb.from('products').select('id,code,name_en,name_bm,unit_price,unit_cost,stock_qty,unit,reorder_point,category')
+  let q = sb.from('products').select('id,code,name_en,name_bm,unit_price,unit_cost,stock_qty,unit,reorder_point,category,product_type')
     .eq('tenant_id', APP.tenant.id).is('deleted_at', null).order('name_en')
   if(_invState.search) { const s=_invState.search.trim(); q = q.or(`code.ilike.%${s}%,name_en.ilike.%${s}%,barcode.ilike.%${s}%`) }
   if(_invState.category) q = q.eq('category', _invState.category)
   const {data, error} = await q
   let list = data || []
   if(_invState.lowOnly) {
-    list = list.filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+    list = list.filter(isLowStock)
   }
   list = _listApplySort(list, 'products', {
     name: r => r.name_en || r.name_bm || '',
@@ -24878,14 +24882,14 @@ async function _invLoad() {
   }
   wrap.innerHTML = `<table><thead><tr><th>${t.sku}</th><th>${t.name}</th><th>${APP.language==='bm'?'Kategori':'Category'}</th><th style="text-align:right">${t.price}</th><th style="text-align:right">${t.cost}</th><th style="text-align:right">${t.stock}</th><th style="width:100px"></th></tr></thead>
   <tbody>${list.map(p=>{
-    const rp = p.reorder_point ?? 5
-    const isLow = Number(p.stock_qty) <= Number(rp)
+    const tracked = isStockTracked(p)
+    const isLow = isLowStock(p)
     return `<tr>
     <td style="white-space:nowrap">${p.code||'-'}</td><td><strong>${prodName(p)}</strong></td>
     <td style="color:var(--text-2);font-size:12px">${_prodCategoryLabel(p.category)}</td>
     <td style="text-align:right">${formatRM(p.unit_price)}</td>
     <td style="text-align:right;color:var(--text-2)">${formatRM(p.unit_cost)}</td>
-    <td style="text-align:right;${isLow?'color:var(--danger);font-weight:600':''}">${p.stock_qty ?? 0} ${p.unit||''}</td>
+    <td style="text-align:right;${isLow?'color:var(--danger);font-weight:600':''}">${tracked ? `${p.stock_qty ?? 0} ${p.unit||''}` : '<span style="color:var(--text-3)" title="'+(APP.language==='bm'?'Servis — stok tidak dijejak':'Service — stock not tracked')+'">—</span>'}</td>
     <td style="white-space:nowrap">
       <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" onclick="openPage('inventory',{view:'product-form',id:'${p.id}'})"><i class="ti ti-edit"></i></button>
       <button class="btn btn-outline btn-sm" style="padding:4px 8px;margin-right:4px" title="${APP.language==='bm'?'Cipta Work Order':'Create Work Order'}" onclick="openPage('production',{view:'wo-form',productId:'${p.id}'})"><i class="ti ti-tools"></i></button>
@@ -25066,7 +25070,7 @@ function _invRenderLowStockAlert() {
   const el = document.getElementById('inv-lowstock-wrap')
   if(!el) return
   const isBm = APP.language==='bm'
-  const lowStock = (_invState.data||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+  const lowStock = (_invState.data||[]).filter(isLowStock)
   if(!lowStock.length) { el.innerHTML = ''; return }
   const t = isBm ? {
     title: 'Stok Rendah',
@@ -25113,7 +25117,7 @@ function _invRenderLowStockAlert() {
 }
 
 function _invCreatePOFromLowStock() {
-  const lowStock = (_invState.data||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+  const lowStock = (_invState.data||[]).filter(isLowStock)
   if(!lowStock.length) return
   window._poPrefillItems = lowStock.map(p => {
     const rp = Number(p.reorder_point ?? 5)
@@ -25136,7 +25140,7 @@ async function _invGeneratePODraft() {
   const textEl = document.getElementById('po-modal-text')
   const copyBtn = document.getElementById('po-copy-btn')
   const btn = document.getElementById('po-generate-btn')
-  const lowStock = (_invState.data||[]).filter(p => Number(p.stock_qty) <= Number(p.reorder_point ?? 5))
+  const lowStock = (_invState.data||[]).filter(isLowStock)
   if(!lowStock.length) return
 
   if(btn) btn.disabled = true
@@ -25289,6 +25293,7 @@ async function renderProductForm(id=null) {
       <div class="form-group"><label class="form-label">${t.sku}</label><input id="pf-sku" type="text" class="form-input" value="${prod.code||''}"></div>
       <div class="form-group"><label class="form-label">${t.barcode}</label><input id="pf-barcode" type="text" class="form-input" value="${prod.barcode||''}"></div>
       <div class="form-group"><label class="form-label">${t.unit}</label><input id="pf-unit" type="text" class="form-input" value="${prod.unit||'pcs'}"></div>
+      <div class="form-group"><label class="form-label" for="pf-type">${APP.language==='bm'?'Jenis':'Type'}</label><select id="pf-type" class="form-input"><option value="product"${String(prod.product_type||'product')!=='service'?' selected':''}>${APP.language==='bm'?'Barang (stok dijejak)':'Goods (stock tracked)'}</option><option value="service"${String(prod.product_type||'')==='service'?' selected':''}>${APP.language==='bm'?'Servis (tiada stok)':'Service (no stock)'}</option></select></div>
       <div class="form-group"><label class="form-label">${t.category}</label>${_prodCategoryDatalistHtml(_pfCats||[], prod.category||'')}</div>
       <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.name}</label><input id="pf-name" type="text" class="form-input" value="${prod.name_en||''}"></div>
       <div class="form-group" style="grid-column:1/-1"><label class="form-label">${t.nameBm}</label><input id="pf-name-bm" type="text" class="form-input" value="${prod.name_bm||''}"></div>
@@ -25496,6 +25501,7 @@ async function _prodSave(id) {
     stock_qty: Number(document.getElementById('pf-stock').value||0), unit: document.getElementById('pf-unit').value.trim()||'pcs',
     category: (document.getElementById('pf-category')?.value || '').trim() || null,
     reorder_point: reorderPointRaw.trim()==='' ? 5 : Number(reorderPointRaw),
+    product_type: document.getElementById('pf-type')?.value === 'service' ? 'service' : 'product',
     image_url: document.getElementById('pf-image-url').value.trim()||null,
     updated_at: new Date().toISOString()
   }
@@ -28029,9 +28035,9 @@ async function renderSupplierSOA(id) {
   const t = isBm ? {
     title:'Penyata Akaun Pembekal', back:'Pembekal', print:'Cetak',
     bill:'Bil', date:'Tarikh', due:'Tarikh Akhir', total:'Jumlah', paid:'Dibayar', balance:'Baki',
-    status:'Status', noData:'Tiada bil untuk pembekal ini.', outstanding:'Jumlah Hutang',
+    status:'Status', noData:'Tiada bil untuk pembekal ini.', outstanding:'Jumlah Belum Bayar',
     current:'Semasa', d30:'1–30 hari', d60:'31–60 hari', d90:'61–90 hari', d90p:'>90 hari',
-    aging:'Analisis Umur Hutang'
+    aging:'Analisis Umur Baki Tertunggak'
   } : {
     title:'Supplier Statement of Account', back:'Supplier', print:'Print',
     bill:'Bill', date:'Date', due:'Due', total:'Total', paid:'Paid', balance:'Balance',
@@ -37840,8 +37846,9 @@ async function _stockAdjust(productId, qtyDelta, type, note, ref) {
     p_ref_type: ref.refType || null, p_ref_id: ref.refId || null, p_ref_no: ref.refNo || note || null, p_notes: note || null, p_unit_cost: ref.unitCost ?? null })
   if(!rpc.error) return { ok:true, newStock: rpc.data && rpc.data.new_stock }
   if(!/PGRST202|42883|stock_move/i.test(String(rpc.error.code||'')+' '+String(rpc.error.message||''))) return { ok:false, error: rpc.error.message }
-  const {data: p, error} = await sb.from('products').select('id,stock_qty,name_en,name_bm').eq('id',productId).eq('tenant_id',APP.tenant.id).single()
+  const {data: p, error} = await sb.from('products').select('id,stock_qty,name_en,name_bm,product_type').eq('id',productId).eq('tenant_id',APP.tenant.id).single()
   if(error || !p) return { ok:false, error: error?.message || 'product not found' }
+  if(!isStockTracked(p)) return { ok:true, newStock:null, name: prodName(p), untracked:true }
   const newStock = Number(p.stock_qty||0) + Number(qtyDelta)
   await sb.from('products').update({ stock_qty: newStock }).eq('id', productId).eq('tenant_id', APP.tenant.id)
   const mv = await sb.from('stock_movements').insert({
@@ -37863,8 +37870,8 @@ async function _stockWarnIfInsufficient(lines) {
     if(!line.product_id) continue
     const need = Number(line.qty||0)
     if(need <= 0) continue
-    const {data: p} = await sb.from('products').select('id,stock_qty,name_en,name_bm').eq('id',line.product_id).eq('tenant_id',APP.tenant.id).single()
-    if(!p) continue
+    const {data: p} = await sb.from('products').select('id,stock_qty,name_en,name_bm,product_type').eq('id',line.product_id).eq('tenant_id',APP.tenant.id).single()
+    if(!p || !isStockTracked(p)) continue
     const stock = Number(p.stock_qty||0)
     if(stock < need) shortages.push({ name: line.name || prodName(p), stock, need })
   }
@@ -38215,7 +38222,7 @@ async function renderPOS(params={}) {
     confirm:'Confirm Payment', cancel:'Cancel', noProducts:'No products',
     scan:'Scan', notFound:'Product not found for code: '
   }
-  const {data} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,image_url,category').eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('name_en')
+  const {data} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,image_url,category,reorder_point,product_type').eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('name_en')
   _posProducts = data || []
   _posCart = []
   _posCategory = ''
@@ -39050,7 +39057,7 @@ function _posRenderGrid() {
   if(list.length===0) { grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;padding:30px"><p>${isBm?'Tiada produk':'No products'}</p></div>`; return }
   grid.innerHTML = list.map(p => {
     const stock = Number(p.stock_qty||0)
-    const low = stock <= 5
+    const low = isLowStock(p)
     const name = prodName(p)
     const avatar = p.image_url ? `<img src="${_aiEscapeHtml(p.image_url)}" loading="lazy" alt="">` : _posInitials(name)
     return `<div class="pos-prod" onclick="_posAddToCart('${p.id}')">
@@ -39058,7 +39065,7 @@ function _posRenderGrid() {
       <div class="pos-prod-name">${name}</div>
       <div class="pos-prod-code">${p.code||'—'}</div>
       <div class="pos-prod-price">${formatRM(p.unit_price)}</div>
-      <div class="pos-stock ${low?'low':'ok'}">${isBm?'Stok':'Stock'} ${stock}</div>
+      ${isStockTracked(p) ? `<div class="pos-stock ${low?'low':'ok'}">${isBm?'Stok':'Stock'} ${stock}</div>` : ''}
     </div>`
   }).join('')
 }
@@ -39075,7 +39082,7 @@ function _posAddToCart(productId) {
 function _posScanBarcode() {
   const isBm = APP.language==='bm'
   openBarcodeScanner(async (code) => {
-    const {data, error} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,barcode,image_url')
+    const {data, error} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,barcode,image_url,reorder_point,product_type')
       .eq('tenant_id',APP.tenant.id).is('deleted_at',null).or(`barcode.eq.${code},code.eq.${code}`).limit(1)
     if(error) { showToast(_errMsg(error), 'error'); return }
     const product = data && data[0]
@@ -39429,7 +39436,7 @@ async function _posCheckout() {
     )
   } catch(e) {}
   _posCart = []
-  const {data: refreshed} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,image_url,category').eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('name_en')
+  const {data: refreshed} = await sb.from('products').select('id,code,name_en,name_bm,unit_price,stock_qty,image_url,category,reorder_point,product_type').eq('tenant_id',APP.tenant.id).is('deleted_at',null).order('name_en')
   _posProducts = refreshed || []
   _posRenderCatChips()
   _posRenderGrid()
@@ -39453,7 +39460,7 @@ function renderReports(params={}) {
 }
 
 function _repTabs(active) {
-  const t = APP.language==='bm' ? { pnl:'Penyata Pendapatan', bs:'Kunci Kira-kira', tb:'Imbangan Duga', sales:'Laporan Jualan', aging:'Aging Hutang', apAging:'Aging Hutang Belian', sst:'SST', custom:'Laporan Tersendiri' }
+  const t = APP.language==='bm' ? { pnl:'Penyata Pendapatan', bs:'Kunci Kira-kira', tb:'Imbangan Duga', sales:'Laporan Jualan', aging:'Aging Akaun Belum Terima', apAging:'Aging Akaun Belum Bayar', sst:'SST', custom:'Laporan Tersendiri' }
     : { pnl:'Income Statement', bs:'Balance Sheet', tb:'Trial Balance', sales:'Sales Report', aging:'AR Aging', apAging:'AP Aging', sst:'SST', custom:'Custom Report' }
   return `<div style="display:flex;gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:4px;margin-bottom:16px;width:fit-content;flex-wrap:wrap">
     <button class="btn btn-sm ${active==='pnl'?'btn-primary':'btn-outline'}" style="border:none" onclick="openPage('reports',{})"><i class="ti ti-report-money"></i> ${t.pnl}</button>
@@ -39917,7 +39924,7 @@ async function _bsLoad() {
 async function renderApAgingReport() {
   const isBm = APP.language==='bm'
   const t = isBm ? {
-    title:'Laporan Aging Hutang Belian (AP)', asOf:'Sehingga', apply:'Guna', noData:'Tiada baki hutang pembekal.',
+    title:'Laporan Aging Akaun Belum Bayar (AP)', asOf:'Sehingga', apply:'Guna', noData:'Tiada baki belum bayar kepada pembekal.',
     supplier:'Pembekal', bill:'Bil', due:'Tarikh Akhir', total:'Jumlah', paid:'Dibayar', balance:'Baki',
     current:'Belum tiba', d30:'1–30 hari', d60:'31–60 hari', d90:'61–90 hari', d90p:'>90 hari', grand:'Jumlah Besar',
     print:'Cetak'
@@ -40011,7 +40018,7 @@ function _apAgingApply() {
 async function renderArAgingReport() {
   const isBm = APP.language==='bm'
   const t = isBm ? {
-    title:'Laporan Aging Hutang (AR)', asOf:'Sehingga', apply:'Guna', noData:'Tiada baki hutang pelanggan.',
+    title:'Laporan Aging Akaun Belum Terima (AR)', asOf:'Sehingga', apply:'Guna', noData:'Tiada baki tertunggak pelanggan.',
     customer:'Pelanggan', inv:'Invois', due:'Tarikh Akhir', total:'Jumlah', paid:'Dibayar', balance:'Baki',
     current:'Belum tiba', d30:'1–30 hari', d60:'31–60 hari', d90:'61–90 hari', d90p:'>90 hari', grand:'Jumlah Besar',
     print:'Cetak'
@@ -40105,9 +40112,9 @@ function _arAgingApply() {
 
 async function renderSalesReport() {
   const t = APP.language==='bm' ? {
-    title:'Laporan Jualan', invoiced:'Jumlah Invois', collected:'Jumlah Kutipan', outstanding:'Tertunggak', count:'Bilangan Invois'
+    title:'Laporan Jualan', invoiced:'Jumlah Invois', collected:'Bayaran diterima', outstanding:'Tertunggak', count:'Bilangan Invois'
   } : {
-    title:'Sales Report', invoiced:'Total Invoiced', collected:'Total Collected', outstanding:'Outstanding', count:'Invoice Count'
+    title:'Sales Report', invoiced:'Total Invoiced', collected:'Payments received', outstanding:'Outstanding', count:'Invoice Count'
   }
   document.getElementById('main').innerHTML = `
   <div class="page-header"><div><div class="page-title">${t.title}</div></div>
@@ -40121,12 +40128,12 @@ async function renderSalesReport() {
 
 async function _salesRepLoad() {
   const t = APP.language==='bm' ? {
-    sales:'Jualan Diiktiraf', invoiced:'Jumlah Dikeluarkan', collected:'Jumlah Kutipan', outstanding:'Tertunggak',
+    sales:'Jualan Diiktiraf', invoiced:'Jumlah Dikeluarkan', collected:'Bayaran diterima', outstanding:'Tertunggak',
     count:'Bil. Paid/Partial', countAll:'Semua Invois', noData:'Tiada data jualan untuk tempoh ini',
     note:'Jualan diiktiraf = paid_amt invois Paid/Partial + jumlah POS selesai (tunai). Selaras Dashboard.',
     pos:'POS (selesai)'
   } : {
-    sales:'Recognised Sales', invoiced:'Total Issued', collected:'Total Collected', outstanding:'Outstanding',
+    sales:'Recognised Sales', invoiced:'Total Issued', collected:'Payments received', outstanding:'Outstanding',
     count:'Paid/Partial Count', countAll:'All Invoices', noData:'No sales data for this period',
     note:'Recognised sales = paid_amt on Paid/Partial invoices + completed POS totals (cash). Aligned with Dashboard.',
     pos:'POS (completed)'
@@ -41425,7 +41432,7 @@ if('serviceWorker' in navigator){
 <script src="./pv-bank-account.js?v=2"></script>
 <script src="./print-hide-fabs.js?v=1"></script>
 <script src="./settings-roles-ui.js?v=3"></script>
-<script src="./role-permissions-sync.js?v=10"></script>
+<script src="./role-permissions-sync.js?v=11"></script>
 <script src="./booking.js?v=6"></script>
 <script src="./sales-academy.js?v=22"></script><script>if(typeof renderSalesAcademy!=="function"){var s=document.createElement("script");s.src="./sales-academy.js?v=21&r="+Date.now();s.onload=function(){if(typeof renderSalesAcademy==="function"&&localStorage.getItem("nexerp_last_page")==="sales_academy"){try{openPage("sales_academy",JSON.parse(localStorage.getItem("nexerp_last_params")||"{}"))}catch(e){openPage("sales_academy")}}};document.body.appendChild(s);}</script>
 <script src="./booking-shortcut.js?v=1"></script>
@@ -41511,7 +41518,7 @@ if('serviceWorker' in navigator){
 <script src="./booking-card-ui.js?v=5"></script>
 <script src="./crm-scan.js?v=1"></script>
 <script src="./customer-public-form.js?v=3"></script>
-<script src="./prog-lsp-i18n.js?v=1"></script>
+<script src="./prog-lsp-i18n.js?v=2"></script>
 <script src="./prog-lsp.js?v=4"></script>
 <script src="./employee-probation.js?v=5"></script>
 <script src="./role-config-guard.js?v=1"></script>
@@ -41738,11 +41745,11 @@ if('serviceWorker' in navigator){
 <script src="./dk-doc.js?v=6"></script>
 <script src="./dk-sign.js?v=2"></script>
 <script src="./dk-share.js?v=2"></script>
-<script src="./dk-sales.js?v=2"></script>
+<script src="./dk-sales.js?v=3"></script>
 <script src="./dk-staff.js?v=2"></script>
-<script src="./dk-purch.js?v=1"></script>
+<script src="./dk-purch.js?v=2"></script>
 <script src="./dk-ops.js?v=1"></script>
-<script src="./dk-acct.js?v=2"></script>
+<script src="./dk-acct.js?v=3"></script>
 <script src="./dk-ffm.js?v=1"></script>
 <script src="./report-share.js?v=1"></script>
 <script src="./hr-profile.js?v=3"></script>
