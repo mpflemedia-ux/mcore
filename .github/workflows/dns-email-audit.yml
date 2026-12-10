@@ -1,0 +1,29 @@
+name: dns-email-audit
+# READ ONLY. Public DNS of the Auth sender domain (SPF, DKIM, DMARC, MX, NS) + which domain the Supabase SMTP
+# "From" uses (domain part only, never the mailbox). Nothing is changed.
+on:
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wjqhhnjlgoigoagsnsen
+      D: mpflemedia.my
+    steps:
+      - name: DNS
+        run: |
+          sudo apt-get -qq install -y dnsutils >/dev/null 2>&1 || true
+          for r in "NS $D" "MX $D" "TXT $D" "TXT _dmarc.$D" "A $D"; do set -- $r; echo "== $1 $2"; dig +short @1.1.1.1 "$1" "$2" | sed 's/^/   /'; done
+          for s in hostingermail-a hostingermail-b hostingermail-c hostingermail1 hostingermail2 default dkim mail google selector1 selector2 s1 s2 k1; do
+            c=$(dig +short @1.1.1.1 CNAME "$s._domainkey.$D"); t=$(dig +short @1.1.1.1 TXT "$s._domainkey.$D" | tr -d '"' | tr -d '\n' | cut -c1-90)
+            [ -n "$c$t" ] && echo "== DKIM $s._domainkey: CNAME=${c:--} TXT=${t:--}"
+          done
+          echo "== SOA"; dig +short @1.1.1.1 SOA "$D"
+      - name: SMTP From domain (domain only)
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || exit 0
+          curl -sS "https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth" -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            | jq -r '"from_domain=\((.smtp_admin_email // "") | split("@") | .[1] // "-")", "smtp_user_domain=\((.smtp_user // "") | split("@") | .[1] // "-")", "smtp_port=\(.smtp_port)"'
