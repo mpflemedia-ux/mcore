@@ -6,12 +6,14 @@ name: auth-admin-ops
 #    email signup-test+…@mpflemedia.my, unconfirmed, never signed in. Aborts unless exactly the expected count match.
 #  - apply-email-templates: PATCH only the 6 mailer subjects + templates from supabase/templates/ (subjects.json + *.html).
 #  - enable-leaked-password-protection: PATCH only password_hibp_enabled=true, then read it back (prints booleans only).
+#  - set-password-policy: PATCH only password_min_length=8 + password_required_characters=letters:digits, read back,
+#    and confirm email confirmation / custom SMTP / email rate limit are unchanged.
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [set-email-rate, remove-signup-test-users, apply-email-templates, enable-leaked-password-protection]
+        options: [set-email-rate, remove-signup-test-users, apply-email-templates, enable-leaked-password-protection, set-password-policy]
         required: true
       email_rate:
         description: 'emails per hour (set-email-rate)'
@@ -49,6 +51,17 @@ jobs:
             after=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.rate_limit_email_sent')
             echo "rate_limit_email_sent: $before -> $after"
             [ "$after" = "$RATE" ] || { echo "::error::read-back mismatch"; exit 1; }
+          elif [ "$ACTION" = "set-password-policy" ]; then
+            REQ='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789'
+            snap() { curl -sS "$API/config/auth" -H "$H" | jq -r --arg r "$REQ" '"min_length=\(.password_min_length) required_letters_digits=\(.password_required_characters == $r) required_set=\((.password_required_characters // "") | length > 0) email_confirmation_required=\((.mailer_autoconfirm // false) | not) custom_smtp=\(((.smtp_host // "") | length) > 0) rate_limit_email_sent=\(.rate_limit_email_sent) hibp=\(.password_hibp_enabled)"'; }
+            before=$(snap); echo "before: $before"
+            body=$(jq -n --arg r "$REQ" '{password_min_length: 8, password_required_characters: $r}')
+            code=$(curl -sS -o "$f" -w '%{http_code}' -X PATCH "$API/config/auth" -H "$H" -H 'Content-Type: application/json' --data "$body")
+            echo "PATCH HTTP $code"
+            [ "${code#2}" != "$code" ] || { jq -r '.message // .error // "error"' "$f" | cut -c1-200; exit 1; }
+            after=$(snap); echo "after:  $after"
+            echo "$after" | grep -q 'min_length=8 required_letters_digits=true' || { echo "::error::read-back mismatch"; exit 1; }
+            [ "${before#* email_confirmation_required}" = "${after#* email_confirmation_required}" ] || { echo "::error::other settings changed"; exit 1; }
           elif [ "$ACTION" = "enable-leaked-password-protection" ]; then
             before=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.password_hibp_enabled')
             code=$(curl -sS -o "$f" -w '%{http_code}' -X PATCH "$API/config/auth" -H "$H" -H 'Content-Type: application/json' \
