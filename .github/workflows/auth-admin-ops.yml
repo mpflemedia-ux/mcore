@@ -1,0 +1,75 @@
+name: auth-admin-ops
+# Manual, narrow Auth admin actions for project wjqhhnjlgoigoagsnsen. PUBLIC REPO → public logs:
+# prints counts / numbers only, never emails, ids or keys (the service key is masked and never echoed).
+#  - set-email-rate: PATCH only rate_limit_email_sent (1..500) via the Management API, then read it back.
+#  - remove-signup-test-users: soft-delete (Admin API should_soft_delete) auth users that are signup TEST accounts:
+#    email signup-test+…@mpflemedia.my, unconfirmed, never signed in. Aborts unless exactly the expected count match.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [set-email-rate, remove-signup-test-users]
+        required: true
+      email_rate:
+        description: 'emails per hour (set-email-rate)'
+        default: '100'
+      expected:
+        description: 'expected number of test users (remove-signup-test-users)'
+        default: '2'
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: wjqhhnjlgoigoagsnsen
+      ACTION: ${{ inputs.action }}
+      RATE: ${{ inputs.email_rate }}
+      EXPECTED: ${{ inputs.expected }}
+    steps:
+      - name: Run
+        run: |
+          set -eu
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "::error::SUPABASE_ACCESS_TOKEN missing"; exit 1; }
+          API="https://api.supabase.com/v1/projects/$PROJECT_REF"
+          H="Authorization: Bearer $SUPABASE_ACCESS_TOKEN"
+          f=$(mktemp)
+          if [ "$ACTION" = "set-email-rate" ]; then
+            printf '%s' "$RATE" | grep -Eq '^[0-9]{1,3}$' && [ "$RATE" -ge 1 ] && [ "$RATE" -le 500 ] || { echo "::error::email_rate must be 1..500"; exit 1; }
+            before=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.rate_limit_email_sent')
+            code=$(curl -sS -o "$f" -w '%{http_code}' -X PATCH "$API/config/auth" -H "$H" -H 'Content-Type: application/json' \
+              --data "{\"rate_limit_email_sent\": $RATE}")
+            echo "PATCH HTTP $code"
+            [ "${code#2}" != "$code" ] || { jq -r '.message // .error // "error"' "$f" | cut -c1-200; exit 1; }
+            after=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.rate_limit_email_sent')
+            echo "rate_limit_email_sent: $before -> $after"
+            [ "$after" = "$RATE" ] || { echo "::error::read-back mismatch"; exit 1; }
+          else
+            printf '%s' "$EXPECTED" | grep -Eq '^[0-9]$' || { echo "::error::expected must be 0..9"; exit 1; }
+            KEY=$(curl -sS "$API/api-keys?reveal=true" -H "$H" | jq -r '[.[] | select(.name=="service_role")][0].api_key // empty')
+            [ -n "$KEY" ] || { echo "::error::no service key"; exit 1; }
+            echo "::add-mask::$KEY"
+            AUTH="https://$PROJECT_REF.supabase.co/auth/v1"
+            : > "$f"
+            for page in 1 2 3 4 5 6 7 8 9 10; do
+              p=$(curl -sS "$AUTH/admin/users?page=$page&per_page=200" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+              n=$(printf '%s' "$p" | jq '.users | length')
+              printf '%s' "$p" | jq -r '.users[] | select((.email // "") | test("^signup-test\\+[0-9a-z]+@mpflemedia\\.my$"))
+                | select(.email_confirmed_at == null and .last_sign_in_at == null and (.deleted_at // null) == null) | .id' >> "$f"
+              [ "$n" -lt 200 ] && break
+            done
+            cnt=$(wc -l < "$f" | tr -d ' ')
+            echo "matching test users: $cnt (expected $EXPECTED)"
+            [ "$cnt" = "$EXPECTED" ] || { echo "::error::count mismatch, nothing deleted"; exit 1; }
+            ok=0
+            while read -r id; do
+              code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE "$AUTH/admin/users/$id" \
+                -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' --data '{"should_soft_delete": true}')
+              [ "${code#2}" != "$code" ] && ok=$((ok+1)) || echo "delete HTTP $code"
+            done < "$f"
+            echo "soft-deleted: $ok / $cnt"
+            [ "$ok" = "$cnt" ] || exit 1
+          fi
+          rm -f "$f"
