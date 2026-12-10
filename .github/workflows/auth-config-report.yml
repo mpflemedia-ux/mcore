@@ -50,6 +50,8 @@ jobs:
               "confirm_template_brand_mcore=\($t | has("m-?core"))",
               "confirm_template_brand_mpflemedia=\($t | has("mpflemedia"))",
               "confirm_template_has_img=\($t | has("<img"))",
+              "password_hibp_enabled=\(.password_hibp_enabled)",
+              "password_min_length=\(.password_min_length)",
               "otp_exp_sec=\(.mailer_otp_exp)"
             ] | .[]' "$f"
           jq -r '. as $c | ["confirmation","invite","magic_link","recovery","email_change","reauthentication"][] as $k

@@ -5,12 +5,13 @@ name: auth-admin-ops
 #  - remove-signup-test-users: soft-delete (Admin API should_soft_delete) auth users that are signup TEST accounts:
 #    email signup-test+…@mpflemedia.my, unconfirmed, never signed in. Aborts unless exactly the expected count match.
 #  - apply-email-templates: PATCH only the 6 mailer subjects + templates from supabase/templates/ (subjects.json + *.html).
+#  - enable-leaked-password-protection: PATCH only password_hibp_enabled=true, then read it back (prints booleans only).
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [set-email-rate, remove-signup-test-users, apply-email-templates]
+        options: [set-email-rate, remove-signup-test-users, apply-email-templates, enable-leaked-password-protection]
         required: true
       email_rate:
         description: 'emails per hour (set-email-rate)'
@@ -48,6 +49,15 @@ jobs:
             after=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.rate_limit_email_sent')
             echo "rate_limit_email_sent: $before -> $after"
             [ "$after" = "$RATE" ] || { echo "::error::read-back mismatch"; exit 1; }
+          elif [ "$ACTION" = "enable-leaked-password-protection" ]; then
+            before=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.password_hibp_enabled')
+            code=$(curl -sS -o "$f" -w '%{http_code}' -X PATCH "$API/config/auth" -H "$H" -H 'Content-Type: application/json' \
+              --data '{"password_hibp_enabled": true}')
+            echo "PATCH HTTP $code"
+            [ "${code#2}" != "$code" ] || { jq -r '.message // .error // "error"' "$f" | cut -c1-200; exit 1; }
+            after=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.password_hibp_enabled')
+            echo "password_hibp_enabled: $before -> $after"
+            [ "$after" = "true" ] || { echo "::error::read-back mismatch"; exit 1; }
           elif [ "$ACTION" = "apply-email-templates" ]; then
             D=supabase/templates
             for k in confirmation invite magic_link email_change; do grep -q '{{ .ConfirmationURL }}' "$D/$k.html" || { echo "::error::$k missing ConfirmationURL"; exit 1; }; done
