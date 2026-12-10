@@ -52,6 +52,7 @@ jobs:
               "confirm_template_has_img=\($t | has("<img"))",
               "password_hibp_enabled=\(.password_hibp_enabled)",
               "password_min_length=\(.password_min_length)",
+              "password_required_characters=\(.password_required_characters // "(none)")",
               "otp_exp_sec=\(.mailer_otp_exp)"
             ] | .[]' "$f"
           jq -r '. as $c | ["confirmation","invite","magic_link","recovery","email_change","reauthentication"][] as $k

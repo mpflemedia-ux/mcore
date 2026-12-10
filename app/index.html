@@ -1966,7 +1966,7 @@ html[data-skip-intro="1"] #intro-skip {
           <label class="form-label" id="lbl-reg-password" for="reg-password">Kata laluan</label>
           <div class="input-group">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reg-password" class="form-input has-eye" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
+            <input type="password" id="reg-password" class="form-input has-eye" placeholder="Sekurang-kurangnya 8 aksara, huruf dan nombor" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reg-password',this)" title="Tunjuk/sembunyi kata laluan" id="reg-password-eye"></i>
           </div>
         </div>
@@ -2037,7 +2037,7 @@ html[data-skip-intro="1"] #intro-skip {
           <label class="form-label" id="lbl-ro-pw" for="reset-otp-password">Kata laluan baharu</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-otp-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
+            <input type="password" id="reset-otp-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara, huruf dan nombor" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-otp-password',this)"></i>
           </div>
         </div>
@@ -2071,7 +2071,7 @@ html[data-skip-intro="1"] #intro-skip {
           <label class="form-label" id="lbl-rl-pw" for="reset-password">Kata laluan baharu</label>
           <div class="input-group" style="position:relative">
             <i class="ti ti-lock input-icon"></i>
-            <input type="password" id="reset-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara" autocomplete="new-password">
+            <input type="password" id="reset-password" class="form-input" placeholder="Sekurang-kurangnya 8 aksara, huruf dan nombor" autocomplete="new-password">
             <i class="ti ti-eye eye-toggle" onclick="togglePw('reset-password',this)"></i>
           </div>
         </div>
@@ -2315,9 +2315,9 @@ const LANG = {
     settings:{
       title:'Settings',account:'My Account',name:'Name',email:'Email',role:'Role',company:'Company',
       changePw:'Change Password',currentPw:'Current password',newPw:'New password',confirmPw:'Confirm new password',
-      changePwBtn:'Change Password',pwMinHint:'Minimum 8 characters',changingPw:'Changing…',
+      changePwBtn:'Change Password',pwMinHint:'At least 8 characters, letters and numbers',changingPw:'Changing…',
       pwUpdated:'Password updated',pwWrong:'Current password is incorrect',pwMismatch:'New passwords do not match',
-      pwShort:'New password must be at least 8 characters',pwRequired:'Please fill all password fields',pwNoEmail:'Account email not found',pwFail:'Failed to change password'
+      pwShort:'Password must be at least 8 characters, with letters and numbers.',pwRequired:'Please fill all password fields',pwNoEmail:'Account email not found',pwFail:'Failed to change password'
     }
   },
   bm:{
@@ -2337,9 +2337,9 @@ const LANG = {
     settings:{
       title:'Tetapan',account:'Akaun Saya',name:'Nama',email:'E-mel',role:'Peranan',company:'Syarikat',
       changePw:'Tukar Kata Laluan',currentPw:'Kata laluan semasa',newPw:'Kata laluan baru',confirmPw:'Sahkan kata laluan baru',
-      changePwBtn:'Tukar Kata Laluan',pwMinHint:'Minimum 8 aksara',changingPw:'Menukar…',
+      changePwBtn:'Tukar Kata Laluan',pwMinHint:'Sekurang-kurangnya 8 aksara, huruf dan nombor',changingPw:'Menukar…',
       pwUpdated:'Kata laluan dikemas kini',pwWrong:'Kata laluan semasa salah',pwMismatch:'Kata laluan baru tidak sepadan',
-      pwShort:'Kata laluan baru mesti sekurang-kurangnya 8 aksara',pwRequired:'Sila isi semua medan kata laluan',pwNoEmail:'E-mel akaun tidak dijumpai',pwFail:'Gagal tukar kata laluan'
+      pwShort:'Kata laluan mesti sekurang-kurangnya 8 aksara, ada huruf dan nombor.',pwRequired:'Sila isi semua medan kata laluan',pwNoEmail:'E-mel akaun tidak dijumpai',pwFail:'Gagal tukar kata laluan'
     }
   }
 }
@@ -4807,11 +4807,8 @@ async function doResetPassword() {
   msgEl.style.display = 'none'
   sucEl.style.display = 'none'
 
-  if(pwd.length < 8) {
-    msgEl.textContent = bmP ? 'Kata laluan mesti sekurang-kurangnya 8 aksara.' : 'Password must be at least 8 characters.'
-    msgEl.style.display = 'block'
-    return
-  }
+  if(!_pwPolicyOk(pwd)) { _pwFieldErr('reset-password', _pwPolicyMsg(bmP)); return }
+  _pwFieldErr('reset-password', '')
   if(pwd !== pwd2) {
     msgEl.textContent = bmP ? 'Kata laluan tidak sepadan.' : 'Passwords do not match.'
     msgEl.style.display = 'block'
@@ -5523,7 +5520,8 @@ async function doRegister() {
   if(!name){regErr(bmR?'Sila isi nama penuh.':'Please enter your full name.','reg-name');return}
   if(!invEarly && !company){regErr(bmR?'Sila isi nama bisnes (atau guna kod jemputan).':'Please enter your business name (or use an invite code).','reg-company');return}
   if(!email){regErr(bmR?'Sila isi emel.':'Please enter your email.','reg-email');return}
-  if(pass.length<8){regErr(bmR?'Kata laluan mesti sekurang-kurangnya 8 aksara.':'Password must be at least 8 characters.','reg-password');return}
+  if(!_pwPolicyOk(pass)){errEl.classList.remove('show');_pwFieldErr('reg-password',_pwPolicyMsg(bmR));return}
+  _pwFieldErr('reg-password','')
   btn.innerHTML='<div class="spinner"></div> ' + (bmR ? 'Mendaftar...' : 'Creating account...')
   btn.disabled=true
 
@@ -5743,11 +5741,8 @@ async function doVerifyResetOtp() {
     msgEl.classList.add('show')
     return
   }
-  if(pwd.length < 8) {
-    msgEl.textContent = bmO ? 'Kata laluan mesti sekurang-kurangnya 8 aksara.' : 'Password must be at least 8 characters.'
-    msgEl.classList.add('show')
-    return
-  }
+  if(!_pwPolicyOk(pwd)) { _pwFieldErr('reset-otp-password', _pwPolicyMsg(bmO)); return }
+  _pwFieldErr('reset-otp-password', '')
   if(pwd !== pwd2) {
     msgEl.textContent = bmO ? 'Kata laluan tidak sepadan.' : 'Passwords do not match.'
     msgEl.classList.add('show')
@@ -5818,7 +5813,8 @@ async function changeMyPassword() {
   const btn = document.getElementById('btn-change-pw')
   const email = (APP.user && APP.user.email) || ''
   if (!cur || !pwd || !pwd2) { showToast(t.pwRequired || 'Please fill all password fields', 'error'); return }
-  if (pwd.length < 8) { showToast(t.pwShort || 'New password must be at least 8 characters', 'error'); return }
+  if (!_pwPolicyOk(pwd)) { _pwFieldErr('acct-pw-new', _pwPolicyMsg(APP.language === 'bm')); return }
+  _pwFieldErr('acct-pw-new', '')
   if (pwd !== pwd2) { showToast(t.pwMismatch || 'New passwords do not match', 'error'); return }
   if (!email) { showToast(t.pwNoEmail || 'Account email not found', 'error'); return }
   const label = t.changePwBtn || 'Change Password'
@@ -6283,7 +6279,7 @@ function _applyAuthPageLang() {
   const ph = (id, text) => { const el = document.getElementById(id); if(el) el.placeholder = text }
   const ti = (id, text) => { const el = document.getElementById(id); if(el) el.title = text }
   const email = isBm ? 'nama@email.com' : 'name@email.com'
-  const min8 = isBm ? 'Sekurang-kurangnya 8 aksara' : 'At least 8 characters'
+  const min8 = _pwPolicyHint(isBm)
   const rep = isBm ? 'Ulang kata laluan' : 'Repeat password'
   const eye = isBm ? 'Tunjuk/sembunyi kata laluan' : 'Show/hide password'
   ph('login-email', email)
@@ -6353,7 +6349,7 @@ function _authErrMsg(msg, isBm) {
     [/rate limit|too many|security purposes/i, 'Terlalu banyak cubaan. Cuba lagi dalam beberapa minit.', 'Too many attempts. Please try again in a few minutes.'],
     [/valid email|invalid email|email address .* invalid|unable to validate email/i, 'Format emel tidak sah. Contoh: nama@email.com', 'Invalid email format. Example: name@email.com'],
     [/known to be weak|easy to guess|pwned|leaked|breach/i, 'Kata laluan ini pernah bocor di internet. Sila guna kata laluan lain.', 'This password has appeared in a data leak online. Please use a different password.'],
-    [/password should|weak password|password is too/i, 'Kata laluan terlalu lemah. Guna sekurang-kurangnya 8 aksara dengan huruf dan nombor.', 'Password is too weak. Use at least 8 characters with letters and numbers.'],
+    [/password should|weak password|password is too|at least one character/i, 'Kata laluan mesti sekurang-kurangnya 8 aksara, ada huruf dan nombor.', 'Password must be at least 8 characters, with letters and numbers.'],
     [/expired|invalid.*(otp|token)|token has expired|otp/i, 'Kod tidak sah atau sudah luput. Minta kod baharu.', 'The code is invalid or has expired. Request a new code.'],
     [/same.*password|different from the old/i, 'Kata laluan baharu mesti berbeza daripada kata laluan lama.', 'The new password must be different from the old one.'],
     [/network|failed to fetch|fetch/i, 'Ralat rangkaian. Cuba lagi.', 'Network error. Please try again.']
@@ -6362,6 +6358,20 @@ function _authErrMsg(msg, isBm) {
   if(hit) return isBm ? hit[1] : hit[2]
   return (isBm ? 'Tidak berjaya. Cuba lagi. ' : 'Something went wrong. Please try again. ') + (m ? '(' + m + ')' : '')
 }
+// Password policy (matches Supabase Auth: min 8, letters + digits)
+function _pwPolicyOk(p) { p = String(p || ''); return p.length >= 8 && /[A-Za-z]/.test(p) && /[0-9]/.test(p) }
+function _pwPolicyMsg(isBm) { return isBm ? 'Kata laluan mesti sekurang-kurangnya 8 aksara, ada huruf dan nombor.' : 'Password must be at least 8 characters, with letters and numbers.' }
+function _pwPolicyHint(isBm) { return isBm ? 'Sekurang-kurangnya 8 aksara, huruf dan nombor' : 'At least 8 characters, letters and numbers' }
+function _pwFieldErr(inputId, msg) {
+  const inp = document.getElementById(inputId); if(!inp) return
+  const grp = inp.closest('.form-group') || inp.parentNode
+  let el = grp.querySelector('.pw-field-err')
+  if(!msg) { if(el) el.classList.remove('show'); return }
+  if(!el) { el = document.createElement('div'); el.className = 'auth-error pw-field-err'; el.setAttribute('role', 'alert'); el.style.marginTop = '6px'; grp.appendChild(el) }
+  el.textContent = msg; el.classList.add('show')
+  try { inp.focus() } catch(_) {}
+}
+document.addEventListener('input', e => { const g = e.target && e.target.closest && e.target.closest('.form-group'); const el = g && g.querySelector('.pw-field-err.show'); if(el && e.target.type === 'password') el.classList.remove('show') })
 // Phone keyboard: keep the focused auth field in view (auth page is its own scroll area)
 document.addEventListener('focusin', e => {
   const t = e.target
@@ -15685,7 +15695,7 @@ async function renderSettings(params={}) {
               <i class="ti ti-eye eye-toggle" onclick="togglePw('acct-pw-current',this)" title="Show/hide password"></i></div>
           </div>
           <div class="form-group"><label class="form-label" style="color:var(--text-2)">${t.newPw}</label>
-            <div class="input-group"><input id="acct-pw-new" type="password" class="form-input has-eye" style="padding-left:12px" autocomplete="new-password" placeholder="••••••••">
+            <div class="input-group"><input id="acct-pw-new" type="password" class="form-input has-eye" style="padding-left:12px" autocomplete="new-password" placeholder="${_pwPolicyHint(APP.language==='bm')}">
               <i class="ti ti-eye eye-toggle" onclick="togglePw('acct-pw-new',this)" title="Show/hide password"></i></div>
             <div style="font-size:11px;color:var(--text-3);margin-top:4px">${t.pwMinHint}</div>
           </div>
