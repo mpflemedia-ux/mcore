@@ -211,7 +211,8 @@ begin
   if p_table = 'expense_claims' then return coalesce(nullif(p_row->>'claimed_by', '')::uuid, me) = me; end if;
   if p_table = 'cash_advances' then return nullif(p_row->>'requested_by', '')::uuid = me; end if;
   if p_table = 'payment_vouchers' then
-    select lower(trim(coalesce(full_name, ''))), lower(trim(coalesce(email, ''))) into v_name, v_mail from public.user_profiles where id = me;
+    select lower(trim(coalesce(full_name, ''))) into v_name from public.user_profiles where id = me;
+    v_mail := lower(trim(coalesce(auth.jwt()->>'email', '')));
     return nullif(p_row->>'created_by', '')::uuid = me
         or (nullif(lower(trim(p_row->>'prepared_by')), '') is not null
             and lower(trim(p_row->>'prepared_by')) in (nullif(v_name, ''), nullif(v_mail, ''), nullif(lower(trim(coalesce(p_row->>'approved_by', ''))), '')));
