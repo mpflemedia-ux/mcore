@@ -4,12 +4,13 @@ name: auth-admin-ops
 #  - set-email-rate: PATCH only rate_limit_email_sent (1..500) via the Management API, then read it back.
 #  - remove-signup-test-users: soft-delete (Admin API should_soft_delete) auth users that are signup TEST accounts:
 #    email signup-test+…@mpflemedia.my, unconfirmed, never signed in. Aborts unless exactly the expected count match.
+#  - apply-email-templates: PATCH only the 6 mailer subjects + templates from supabase/templates/ (subjects.json + *.html).
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [set-email-rate, remove-signup-test-users]
+        options: [set-email-rate, remove-signup-test-users, apply-email-templates]
         required: true
       email_rate:
         description: 'emails per hour (set-email-rate)'
@@ -29,6 +30,7 @@ jobs:
       RATE: ${{ inputs.email_rate }}
       EXPECTED: ${{ inputs.expected }}
     steps:
+      - uses: actions/checkout@v4
       - name: Run
         run: |
           set -eu
@@ -46,6 +48,29 @@ jobs:
             after=$(curl -sS "$API/config/auth" -H "$H" | jq -r '.rate_limit_email_sent')
             echo "rate_limit_email_sent: $before -> $after"
             [ "$after" = "$RATE" ] || { echo "::error::read-back mismatch"; exit 1; }
+          elif [ "$ACTION" = "apply-email-templates" ]; then
+            D=supabase/templates
+            for k in confirmation invite magic_link recovery email_change; do grep -q '{{ .ConfirmationURL }}' "$D/$k.html" || { echo "::error::$k missing ConfirmationURL"; exit 1; }; done
+            grep -q '{{ .Token }}' "$D/reauthentication.html" || { echo "::error::reauthentication missing Token"; exit 1; }
+            body=$(jq -n --slurpfile s "$D/subjects.json" \
+              --rawfile c "$D/confirmation.html" --rawfile i "$D/invite.html" --rawfile m "$D/magic_link.html" \
+              --rawfile r "$D/recovery.html" --rawfile e "$D/email_change.html" --rawfile a "$D/reauthentication.html" \
+              '{mailer_subjects_confirmation:$s[0].confirmation, mailer_templates_confirmation_content:$c,
+                mailer_subjects_invite:$s[0].invite, mailer_templates_invite_content:$i,
+                mailer_subjects_magic_link:$s[0].magic_link, mailer_templates_magic_link_content:$m,
+                mailer_subjects_recovery:$s[0].recovery, mailer_templates_recovery_content:$r,
+                mailer_subjects_email_change:$s[0].email_change, mailer_templates_email_change_content:$e,
+                mailer_subjects_reauthentication:$s[0].reauthentication, mailer_templates_reauthentication_content:$a}')
+            code=$(curl -sS -o "$f" -w '%{http_code}' -X PATCH "$API/config/auth" -H "$H" -H 'Content-Type: application/json' --data-binary "$body")
+            echo "PATCH HTTP $code"
+            [ "${code#2}" != "$code" ] || { jq -r '.message // .error // "error"' "$f" | cut -c1-200; exit 1; }
+            curl -sS "$API/config/auth" -H "$H" > "$f"
+            for k in confirmation invite magic_link recovery email_change reauthentication; do
+              want=$(wc -c < "$D/$k.html" | tr -d ' ')
+              got=$(jq -r --arg k "$k" '.["mailer_templates_\($k)_content"] // "" | utf8bytelength' "$f")
+              echo "$k -> template bytes $got (repo $want)"
+              [ "$got" = "$want" ] || { echo "::error::$k read-back mismatch"; exit 1; }
+            done
           else
             printf '%s' "$EXPECTED" | grep -Eq '^[0-9]$' || { echo "::error::expected must be 0..9"; exit 1; }
             KEY=$(curl -sS "$API/api-keys?reveal=true" -H "$H" | jq -r '[.[] | select(.name=="service_role")][0].api_key // empty')
