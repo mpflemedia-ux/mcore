@@ -84,15 +84,33 @@
       '<div class="hrp-hint">' + L('Prefilled into Run Payroll and Salary Disbursement (still editable there). EPF / SOCSO / PCB treatment per type is set in Payroll & OT Settings.', 'Diisi automatik ke Jalankan Payroll dan Penyaluran Gaji (masih boleh diubah). Layanan KWSP / PERKESO / PCB ikut jenis ditetapkan di Tetapan Gaji & OT.') + '</div>' +
       '<div class="hrp-sec" style="margin-top:12px"><i class="ti ti-plane-departure"></i> ' + L('Annual leave', 'Cuti tahunan') + '</div>' +
       '<div class="hrp-grid">' +
-        '<div class="form-group" style="margin:0"><label class="form-label" for="hrp-ald">' + L('Entitlement (days/year)', 'Kelayakan (hari/tahun)') + '</label><input id="hrp-ald" type="number" step="0.01" min="0" class="form-input" placeholder="14"></div>' +
+        '<div class="form-group" style="margin:0"><label class="form-label" for="hrp-ald">' + L('Entitlement (days/year)', 'Kelayakan (hari/tahun)') + '</label><input id="hrp-ald" type="number" step="0.01" min="0" class="form-input" placeholder="8"></div>' +
         '<div class="form-group" style="margin:0"><label class="form-label" for="hrp-lob">' + L('Leave balance at go-live (days)', 'Baki cuti semasa mula guna (hari)') + '</label><input id="hrp-lob" type="number" step="0.01" min="0" class="form-input" placeholder="0"></div>' +
         '<div class="form-group" style="margin:0"><label class="form-label" for="hrp-loy">' + L('Balance as at year', 'Baki bagi tahun') + '</label><input id="hrp-loy" type="number" step="1" min="2000" max="2100" class="form-input" placeholder="' + new Date().getFullYear() + '"></div>' +
       '</div>' +
-      '<div class="hrp-hint">' + L('Blank entitlement = default 14 days. Balance at go-live replaces the entitlement for that year only (leave taken in M-Core that year is deducted).', 'Kelayakan kosong = default 14 hari. Baki semasa mula guna menggantikan kelayakan untuk tahun itu sahaja (cuti diambil dalam M-Core tahun itu ditolak).') + '</div>';
+      '<div class="hrp-hint" id="hrp-ald-ea"></div>' +
+      '<div class="hrp-hint">' + L('Blank entitlement = Employment Act default above. Balance at go-live replaces the entitlement for that year only (leave taken in M-Core that year is deducted).', 'Kelayakan kosong = default Akta Kerja di atas. Baki semasa mula guna menggantikan kelayakan untuk tahun itu sahaja (cuti diambil dalam M-Core tahun itu ditolak).') + '</div>';
     grid.parentNode.insertBefore(box, grid.nextSibling);
     var et = $('hrp-etype'), ce = $('hrp-cend');
     function syncType() { var w = $('hrp-cend-wrap'); if (w) w.style.opacity = et.value === 'contract' ? '1' : '.6'; var h = $('hrp-cend-hint'); if (h) h.textContent = et.value === 'contract' ? contractHint(ce.value) : ''; }
     et.addEventListener('change', syncType); ce.addEventListener('change', syncType);
+    /* Employment Act 1955 s.60E default (8 / 12 / 16 days by service) from the join date on this form, else the saved one */
+    var savedJoin = null;
+    function syncEA() {
+      var h = $('hrp-ald-ea'), ald = $('hrp-ald'); if (!h || !ald) return;
+      var jd = ((($('prb-join') || {}).value) || savedJoin || '').trim();
+      var days = typeof window._leaveStatutoryDays === 'function' ? window._leaveStatutoryDays(jd || null) : 8;
+      ald.placeholder = String(days);
+      var custom = String(ald.value || '').trim() !== '';
+      h.textContent = (jd ? L('Per Employment Act: ' + days + ' days based on length of service', 'Ikut Akta Kerja: ' + days + ' hari berdasarkan tempoh khidmat')
+        : L('Per Employment Act: ' + days + ' days (no join date yet: minimum)', 'Ikut Akta Kerja: ' + days + ' hari (tiada tarikh mula: minimum)')) +
+        (custom ? L(' · this employee uses the entitlement entered', ' · pekerja ini guna kelayakan yang diisi') : '');
+    }
+    H.syncEA = syncEA;
+    $('hrp-ald').addEventListener('input', syncEA);
+    document.addEventListener('change', function (ev) { if (ev.target && ev.target.id === 'prb-join') syncEA(); });
+    syncEA();
+    if (id && window.sb && tid()) sb.from('employees').select('join_date').eq('id', id).eq('tenant_id', tid()).maybeSingle().then(function (r) { if (!r.error && r.data) savedJoin = r.data.join_date ? String(r.data.join_date).slice(0, 10) : null; syncEA(); }, function () {});
     if (!window.sb || !tid()) return;
     sb.from('employees').select('department').eq('tenant_id', tid()).is('deleted_at', null).then(function (r) {
       if (r.error) return;
@@ -116,7 +134,7 @@
       $('hrp-ald').value = e.annual_leave_days != null ? e.annual_leave_days : '';
       $('hrp-lob').value = e.leave_opening_balance != null ? e.leave_opening_balance : '';
       $('hrp-loy').value = e.leave_opening_year != null ? e.leave_opening_year : '';
-      syncType();
+      syncType(); syncEA();
     });
   }
   function numOrNull(v) { if (v === '' || v == null) return null; var n = Number(v); return isFinite(n) ? n : null; }

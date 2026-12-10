@@ -34668,7 +34668,28 @@ async function renderPayslipsPrint(month, year) {
 // ATTENDANCE & LEAVE
 // ═══════════════════════════════════════════════════════════════════════════
 
-const ANNUAL_LEAVE_ENTITLEMENT = 14
+// Annual leave default when employees.annual_leave_days is blank: Employment Act 1955 s.60E, by length of service
+// (join_date): under 2 years = 8 days, 2 to under 5 years = 12, 5 years or more = 16. No join date -> 8 (statutory minimum).
+function _leaveServiceYears(joinDate, asOf) {
+  if(!joinDate) return null
+  const j = new Date(String(joinDate).slice(0, 10) + 'T00:00:00'); if(isNaN(j)) return null
+  const a = asOf || new Date()
+  let y = a.getFullYear() - j.getFullYear()
+  if(a.getMonth() < j.getMonth() || (a.getMonth() === j.getMonth() && a.getDate() < j.getDate())) y--
+  return Math.max(0, y)
+}
+function _leaveStatutoryDays(joinDate, asOf) {
+  const y = _leaveServiceYears(joinDate, asOf)
+  return y == null ? 8 : (y >= 5 ? 16 : y >= 2 ? 12 : 8)
+}
+// Entitlement for one calendar year: explicit employees.annual_leave_days wins; else s.60E by service at year end (today for the current year).
+function _leaveEntitlementFor(emp, year) {
+  if(emp && emp.annual_leave_days != null && emp.annual_leave_days !== '') return Number(emp.annual_leave_days)
+  const now = new Date(), asOf = (year == null || year >= now.getFullYear()) ? now : new Date(year, 11, 31)
+  return _leaveStatutoryDays(emp && emp.join_date, asOf)
+}
+window._leaveStatutoryDays = _leaveStatutoryDays
+window._leaveServiceYears = _leaveServiceYears
 let _attendanceRecords = []
 let _leaveRequests = []
 
@@ -37461,31 +37482,32 @@ async function _leaveLoadTable() {
 
 // Annual leave balance = entitlement + carried − approved annual. In the opening year, a set opening balance
 // (balance remaining at go-live, e.g. imported from the old system) replaces entitlement + carry for that year.
-// Entitlement = employees.annual_leave_days (null → ANNUAL_LEAVE_ENTITLEMENT). Carry forward into
+// Entitlement = employees.annual_leave_days (blank → Employment Act s.60E by service, per year). Carry forward into
 // year Y = min(cap, max(0, balance of Y−1)); cap = tenants.config.leave_carry_cap (0/blank → no carry).
 function _leaveAnnualBalance(emp, usedByYear, year) {
   const cap = Math.max(0, Number(APP?.tenant?.config?.leave_carry_cap) || 0)
-  const ent = (emp && emp.annual_leave_days != null && emp.annual_leave_days !== '') ? Number(emp.annual_leave_days) : ANNUAL_LEAVE_ENTITLEMENT
   const oy = Number(emp && emp.leave_opening_year) || null
   const joinY = emp && emp.join_date ? new Date(emp.join_date).getFullYear() : null
   let y0 = oy || (cap > 0 ? year - 1 : year)
   if(!oy && joinY && joinY > y0) y0 = joinY
   if(y0 > year) y0 = year
-  let carried = 0, res = { entitlement: ent, carried: 0, opening: 0, used: 0, balance: ent }
+  const statutory = !(emp && emp.annual_leave_days != null && emp.annual_leave_days !== '')
+  let carried = 0, res = { entitlement: _leaveEntitlementFor(emp, year), carried: 0, opening: 0, used: 0, balance: _leaveEntitlementFor(emp, year), statutory }
   for(let y = y0; y <= year; y++) {
+    const ent = _leaveEntitlementFor(emp, y)
     const isOpen = !!(oy && y === oy && emp.leave_opening_balance != null && emp.leave_opening_balance !== '')
     const opening = isOpen ? (Number(emp.leave_opening_balance) || 0) : 0
     const used = Number((usedByYear[y]) || 0)
     const bal = Math.round(((isOpen ? opening : ent + carried) - used) * 100) / 100
-    res = { entitlement: isOpen ? 0 : ent, carried: isOpen ? 0 : carried, opening, used, balance: bal }
+    res = { entitlement: isOpen ? 0 : ent, carried: isOpen ? 0 : carried, opening, used, balance: bal, statutory }
     carried = cap > 0 ? Math.min(cap, Math.max(0, bal)) : 0
   }
   return res
 }
 async function _leaveLoadBalances(employees) {
   const isBm = APP.language==='bm'
-  const t = isBm ? { employee:'Pekerja', balance:'Baki', usedOf:'hari digunakan', days:'hari', ent:'Kelayakan', cf:'Bawa ke hadapan', open:'Baki pembukaan', used:'Digunakan' }
-    : { employee:'Employee', balance:'Balance', usedOf:'days used', days:'days', ent:'Entitlement', cf:'Carried forward', open:'Opening balance', used:'Used' }
+  const t = isBm ? { employee:'Pekerja', balance:'Baki', usedOf:'hari digunakan', days:'hari', ent:'Kelayakan', cf:'Bawa ke hadapan', open:'Baki pembukaan', used:'Digunakan', ea:'ikut Akta Kerja' }
+    : { employee:'Employee', balance:'Balance', usedOf:'days used', days:'days', ent:'Entitlement', cf:'Carried forward', open:'Opening balance', used:'Used', ea:'per Employment Act' }
   const wrap = document.getElementById('lv-balance-wrap')
   if(!employees || employees.length===0) { wrap.innerHTML = `<p style="color:var(--text-3);font-size:13px">-</p>`; return }
   const currentYear = new Date().getFullYear()
@@ -37497,7 +37519,7 @@ async function _leaveLoadBalances(employees) {
     const m = usedMap[l.employee_id] = usedMap[l.employee_id] || {}
     m[y] = (m[y]||0) + Number(l.days_count||0)
   })
-  // Leave profile columns (soft-fail before the HR profile SQL is run → default 14, no carry)
+  // Leave profile columns (soft-fail before the HR profile SQL is run → Employment Act default, no carry)
   const prof = {}
   try {
     const {data: lp, error: lpErr} = await sb.from('employees').select('id,annual_leave_days,leave_opening_balance,leave_opening_year,join_date')
@@ -37507,7 +37529,7 @@ async function _leaveLoadBalances(employees) {
   wrap.innerHTML = `<table><thead><tr><th>${t.employee}</th><th style="text-align:right">${t.balance}</th></tr></thead>
   <tbody>${employees.map(e=>{
     const b = _leaveAnnualBalance(Object.assign({}, e, prof[e.id]||{}), usedMap[e.id] || {}, currentYear)
-    const tip = `${t.open} ${b.opening} · ${t.ent} ${b.entitlement} · ${t.cf} ${b.carried} · ${t.used} ${b.used}`
+    const tip = `${t.open} ${b.opening} · ${t.ent} ${b.entitlement}${b.statutory ? ' (' + t.ea + ')' : ''} · ${t.cf} ${b.carried} · ${t.used} ${b.used}`
     return `<tr><td>${_aiEscapeHtml(e.name)}</td><td style="text-align:right" title="${_aiEscapeHtml(tip)}"><strong>${b.balance}</strong> ${t.days}<div style="font-size:11px;color:var(--text-3)">${b.used}/${b.entitlement + b.carried + b.opening} ${t.usedOf}</div></td></tr>`
   }).join('')}</tbody></table>`
 }
@@ -41708,7 +41730,7 @@ if('serviceWorker' in navigator){
 <script src="./dk-acct.js?v=2"></script>
 <script src="./dk-ffm.js?v=1"></script>
 <script src="./report-share.js?v=1"></script>
-<script src="./hr-profile.js?v=2"></script>
+<script src="./hr-profile.js?v=3"></script>
 <script src="./hr-import.js?v=2"></script>
 <script src="./svc-commission.js?v=10"></script>
 <script src="./svc-comm-pv.js?v=2"></script>
