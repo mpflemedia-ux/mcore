@@ -12111,7 +12111,14 @@ function _shouldShowMyPlanTrial(tenantRow, plan) {
   if(!tenantRow || !tenantRow.is_trial) return false
   if(_isPlatformHomeTenant(tenantRow)) return false
   if(_isUnlimitedOrLegacyPlan(plan)) return false
+  // Free = forever, never a trial (landing: "Percuma RM0 selamanya")
+  if(String((plan && plan.code) || _resolveTenantPlanCode() || '').toLowerCase() === 'free') return false
   return true
+}
+
+/** True when plan_id is the Free plan (uses loaded plans cache). */
+function _isFreePlanId(planId) {
+  return !!planId && (_plansCache || []).some(p => String(p.id) === String(planId) && String(p.code || '').toLowerCase() === 'free')
 }
 
 /** Upgrade/Renew CTA: hide for platform home + unlimited/legacy (stable plan, not converting) */
@@ -12450,7 +12457,7 @@ function _adminClientsRenderTable() {
     <td onclick="event.stopPropagation()" style="min-width:12rem;white-space:nowrap;word-break:normal"><select class="form-select admin-plan-select" style="font-size:12px;padding:4px 8px;min-width:11.5rem;width:auto;max-width:16rem" data-tenant-id="${d.id}" data-prev="${d.plan_id||''}" onchange="_onPlanChange(this)">${planOptions(d)}</select></td>
     <td style="color:${d.is_active===false?'var(--danger)':'var(--success)'}">${d.is_active===false?(isBm?'Digantung':'Suspended'):(isBm?'Aktif':'Active')}</td>
     ${onboardCell(d)}
-    ${d.is_trial ? expiryCell(d.trial_ends_at) : `<td style="color:var(--text-3)">—</td>`}
+    ${d.is_trial && !_isFreePlanId(d.plan_id) ? expiryCell(d.trial_ends_at) : `<td style="color:var(--text-3)">—</td>`}
     ${expiryCell(d.plan_expires_at)}
     <td>${countMap[d.id]||'—'}</td>
     <td style="font-size:12px;white-space:nowrap">${d.created_at?formatDate(String(d.created_at).slice(0,10)):'—'}</td>
@@ -15715,12 +15722,12 @@ async function renderSettings(params={}) {
   ${isAdmin ? (() => {
     const isBm = APP.language==='bm'
     const mp = isBm ? {
-      title:'Pelan Saya', plan:'Pelan', trialLeft:'hari lagi dalam percubaan percuma', trialExpired:'Percubaan tamat',
+      title:'Pelan Saya', plan:'Pelan', trialLeft:'hari lagi dalam percubaan percuma', trialExpired:'Percubaan tamat', freeForever:'Percuma · selamanya',
       expiresOn:'Diperbaharui/tamat pada', usage:'Penggunaan Bulan Ini', tx:'Transaksi', ai:'Proses AI (hari ini)',
       history:'Sejarah Bayaran', noPayments:'Tiada bayaran lagi', date:'Tarikh', amount:'Jumlah', method:'Kaedah', coverage:'Liputan',
       upgrade:'Naik Taraf / Perbaharui', payOnline:'Bayar Online', methodCash:'Tunai', methodBank:'Pindahan Bank', methodOnline:'Perbankan Online', methodCard:'Kad',
     } : {
-      title:'My Plan', plan:'Plan', trialLeft:'days left in free trial', trialExpired:'Trial expired',
+      title:'My Plan', plan:'Plan', trialLeft:'days left in free trial', trialExpired:'Trial expired', freeForever:'Free · forever',
       expiresOn:'Renews/expires on', usage:"This Month's Usage", tx:'Transactions', ai:"AI Queries (today)",
       history:'Payment History', noPayments:'No payments yet', date:'Date', amount:'Amount', method:'Method', coverage:'Coverage',
       upgrade:'Upgrade / Renew', payOnline:'Pay Online', methodCash:'Cash', methodBank:'Bank Transfer', methodOnline:'Online Banking', methodCard:'Card',
@@ -15728,6 +15735,7 @@ async function renderSettings(params={}) {
     const planName = myPlan ? (isBm?myPlan.name_bm:myPlan.name_en) : '—'
     // Trial banner only for real trials — not Unlimited Legacy / platform home
     const trialInfo = _shouldShowMyPlanTrial(tenantRow, myPlan) ? _expiryDaysInfo(tenantRow.trial_ends_at, isBm) : null
+    const isFreePlan = String((myPlan && myPlan.code) || _resolveTenantPlanCode() || '').toLowerCase() === 'free'
     // Free forever + unlimited + platform home: no expiry line
     const expiryInfo = _shouldShowMyPlanExpiry(tenantRow, myPlan) ? _expiryDaysInfo(tenantRow.plan_expires_at, isBm) : null
     const showUpgrade = _shouldShowMyPlanUpgrade(tenantRow, myPlan)
@@ -15741,6 +15749,7 @@ async function renderSettings(params={}) {
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
         <div>
           <div style="font-size:20px;font-weight:700;font-family:'Space Grotesk',sans-serif">${_aiEscapeHtml(planName)}</div>
+          ${isFreePlan ? `<div style="font-size:12px;color:var(--success);margin-top:2px">${mp.freeForever}</div>` : ''}
           ${trialInfo ? `<div style="font-size:12px;color:${trialInfo.color};margin-top:2px">${trialInfo.days>=0 ? `${trialInfo.days} ${mp.trialLeft}` : mp.trialExpired}</div>` : ''}
           ${expiryInfo ? `<div style="font-size:12px;color:${expiryInfo.color};margin-top:2px">${mp.expiresOn} ${expiryInfo.dateFmt} (${expiryInfo.label})</div>` : ''}
         </div>
@@ -41566,7 +41575,7 @@ if('serviceWorker' in navigator){
 <script src="./expense-claims-access.js?v=1"></script>
 <script src="./expense-claim-staff-apply.js?v=2"></script>
 <script src="./admin-clients-plans.js?v=2"></script>
-<script src="./admin-clients-dates.js?v=2"></script>
+<script src="./admin-clients-dates.js?v=3"></script>
 <script src="./staff-hr-access.js?v=1"></script>
 <script src="./acc-full-tabs.js?v=1"></script>
 <script src="./admin-announce-edit.js?v=2"></script>
@@ -41672,7 +41681,7 @@ if('serviceWorker' in navigator){
 <script src="./sd-multi-extra.js?v=1"></script>
 <script src="./notif-css.js?v=2"></script>
 <script src="./notif-core.js?v=6"></script>
-<script src="./notif-live.js?v=7"></script>
+<script src="./notif-live.js?v=8"></script>
 <script src="./notif-items.js?v=9"></script>
 <script src="./notif-bell.js?v=4"></script>
 <script src="./notif-page.js?v=3"></script>
