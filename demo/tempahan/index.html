@@ -90,12 +90,21 @@ textarea.in{min-height:72px;resize:vertical}
 .line{display:flex;justify-content:space-between;gap:12px}
 .line.total{font-weight:800;border-top:1px dashed var(--border);padding-top:8px;margin-top:4px}
 .badge{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
-.st-new{background:var(--warn-soft);color:var(--warn)}
+.st-quote{background:var(--warn-soft);color:var(--warn)}
+.st-unpaid{background:var(--bad-soft);color:var(--bad)}
 .st-paid{background:var(--info-soft);color:var(--info)}
-.st-prep{background:var(--brand-soft);color:var(--brand)}
-.st-ready{background:var(--mc-soft);color:var(--mc)}
+.st-otw{background:var(--brand-soft);color:var(--brand)}
 .st-done{background:var(--ok-soft);color:var(--ok)}
-.st-cancel{background:var(--bad-soft);color:var(--bad)}
+.st-cancel{background:var(--bg-2);color:var(--muted)}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--bg-2);color:var(--muted)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.addopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:12px 0}
+.addopt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:64px;padding:12px 14px;border-radius:var(--r);border:1px solid var(--border);background:var(--card);color:var(--text);font:inherit;cursor:pointer}
+.addopt b{font-size:15px}.addopt span{font-size:13px;color:var(--muted)}
+.addopt:hover{border-color:var(--brand)}
+.exp-row{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.exp-row .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.rcpt-img{width:96px;height:128px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:var(--bg-2)}
 .orders{display:flex;flex-direction:column;gap:10px}
 .order{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:start}
 .order .meta{font-size:13px;color:var(--muted)}
@@ -171,7 +180,8 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   'use strict';
   /* ── Demo only: no network calls, no real orders, notifications, WhatsApp to customers or emails.
      Data lives in this browser (localStorage) and resets automatically every day. ── */
-  var KEY = 'mlDemo.v1';
+  var KEY = 'mlDemo.v2';
+  try { localStorage.removeItem('mlDemo.v1'); } catch (e) {}
   var WA_NUMBER = '60122073140';
   var SRC_NAMES = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads' };
   var DELIVERY_FEE = 8;
@@ -190,17 +200,32 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       proof: 'Bukti bayaran', proof_pick: 'Pilih gambar', proof_sample: 'Guna bukti contoh', proof_none: 'Belum ada bukti bayaran', proof_kept: 'Gambar disimpan dalam pelayar anda sahaja.',
       summary: 'Ringkasan', subtotal: 'Jumlah kecil', fee: 'Caj penghantaran', total: 'Jumlah', place: 'Hantar order (demo)', back_menu: 'Kembali ke menu',
       err_name: 'Sila isi nama.', err_phone: 'Sila isi no. telefon yang betul.', err_date: 'Sila pilih tarikh.', err_addr: 'Sila isi alamat.', err_cart: 'Troli masih kosong.',
-      thanks_title: 'Terima kasih! Order demo diterima.', thanks_lede: 'Dalam app sebenar, owner akan semak bukti bayaran dan kemas kini status order anda.',
+      thanks_title: 'Terima kasih! Order demo diterima.', 
       order_no: 'No. order', track_btn: 'Semak status order', see_owner: 'Lihat order ini sebagai owner',
       track_title: 'Semak status order', track_lede: 'Masukkan no. order (cth MLD-1042) atau no. telefon.', track_go: 'Semak', track_none: 'Tiada order dijumpai dalam demo ini.',
-      st_new: 'Menunggu pengesahan', st_paid: 'Bayaran disahkan', st_prep: 'Sedang dimasak', st_ready_p: 'Siap untuk diambil', st_ready_d: 'Dalam penghantaran', st_done: 'Selesai', st_cancel: 'Dibatalkan',
+      st_quote: 'Menunggu Sebut Harga', st_unpaid: 'Menunggu Bayaran', st_paid: 'Bayaran Disahkan', st_otw: 'Dalam Perjalanan', st_done: 'Selesai', st_cancel: 'Dibatalkan',
+      fee_later: 'Caj penghantaran ikut kawasan. Owner akan maklumkan dalam sebut harga.',
+      thanks_quote: 'Owner akan hantar sebut harga (termasuk caj penghantaran). Selepas itu, buat bayaran dan muat naik bukti di halaman Semak status.',
+      thanks_pay: 'Buat bayaran dan muat naik bukti di halaman Semak status. Owner akan sahkan bayaran anda.',
+      quote_wait_t: 'Sebut harga sedang disediakan', quote_wait: 'Owner akan menghantar jumlah penuh termasuk caj penghantaran.',
+      proof_sent: 'Bukti Dihantar', proof_pending: 'Menunggu pengesahan', proof_new: 'Bukti Baru', proof_upload: 'Muat naik slip / resit',
+      send_quote: 'Hantar Sebut Harga', quote_fee_note: function (a) { return 'Caj hantar contoh: ' + a; }, accept_pay: 'Terima bayaran', stage_to: function (l) { return 'Tukar ke ' + l; }, cancel_order: 'Batal Pesanan',
+      o_belanja: 'Belanja', exp_total: 'Jumlah belanja bulan ini', exp_records: function (n) { return n + ' rekod'; },
+      exp_photo: 'Ambil gambar resit', exp_photo_sub: 'AI baca tarikh, kedai dan jumlah. Owner semak sebelum simpan.',
+      exp_gallery: 'Pilih dari galeri', exp_gallery_sub: 'Pilih gambar resit yang sudah ada dalam telefon.',
+      exp_manual: 'Isi manual', exp_manual_sub: 'Untuk belanja tanpa resit, contohnya beli di pasar.',
+      exp_ai_demo: 'Contoh. Dalam app sebenar, AI baca resit anda.', exp_ai_suggest: function (c) { return 'Cadangan AI: ' + c; },
+      exp_date: 'Tarikh', exp_amount: 'Jumlah (RM)', exp_vendor: 'Kedai / Pembekal', exp_cat: 'Kategori', exp_note: 'Nota', exp_save: 'Simpan', exp_cancel: 'Batal', exp_del: 'Padam',
+      exp_title_review: 'Semak resit', exp_title_manual: 'Isi manual', exp_empty: 'Belum ada belanja bulan ini.', exp_err_amt: 'Sila isi jumlah lebih daripada 0.', exp_err_date: 'Sila pilih tarikh.',
+      exp_img_kept: 'Gambar kekal dalam pelayar anda sahaja dan tidak disimpan.', exp_saved: 'Belanja disimpan. Untung rugi di tab Jualan dikemas kini.',
+      cat_bahan_mentah: 'Bahan mentah', cat_pembungkusan: 'Pembungkusan', cat_gas_utiliti: 'Gas & utiliti', cat_gaji: 'Gaji', cat_sewa: 'Sewa', cat_lain_lain: 'Lain-lain',
+      pl_formula: function (a, b) { return 'Jualan ' + a + ' − Belanja ' + b; },
       o_title: 'Papan owner', o_lede: 'Semua order dalam satu skrin. Tukar status, lihat pelanggan dan ringkasan jualan.',
       o_orders: 'Order', o_customers: 'Pelanggan', o_sales: 'Jualan', f_all: 'Semua', f_active: 'Aktif', f_done: 'Selesai',
-      next_paid: 'Sahkan bayaran', next_prep: 'Mula sediakan', next_ready: 'Tandakan siap', next_done: 'Selesai', cancel: 'Batal', receipt: 'Resit', view_proof: 'Bukti bayaran',
+      next_paid: 'Sahkan bayaran', cancel: 'Batal', receipt: 'Resit', view_proof: 'Bukti bayaran',
       for_date: 'Untuk', cust_addr: 'Alamat',
       s_today: 'Hari ini', s_week: 'Minggu ini', s_month: 'Bulan ini', s_orders: function (n) { return n + ' order'; }, s_sales: 'Jualan',
-      pl_title: 'Untung rugi bulan ini (contoh)', pl_sales: 'Jualan', pl_sales_note: 'Tidak termasuk caj hantar', pl_exp: 'Belanja', pl_profit: 'Untung bulan ini', pl_loss: 'Rugi bulan ini', pl_margin: 'Margin', pl_exp_note: 'Belanja direkod sendiri oleh owner (isi manual atau gambar resit). Contoh di sini rekaan.',
-      exp_bahan: 'Bahan mentah', exp_pack: 'Pembungkusan', exp_gas: 'Gas & utiliti',
+      pl_title: 'Untung rugi bulan ini (contoh)', pl_sales: 'Jualan', pl_sales_note: 'Tidak termasuk caj hantar', pl_exp: 'Belanja', pl_profit: 'Untung bulan ini', pl_loss: 'Rugi bulan ini', pl_margin: 'Margin', pl_exp_note: 'Belanja diambil dari tab Belanja (isi manual atau gambar resit). Contoh di sini rekaan.',
       cook_title: 'Senarai masak', cook_for: 'Untuk', cook_none: 'Tiada order aktif untuk dimasak.', qty: 'Kuantiti',
       rc_title: 'Resit', rc_print: 'Cetak', rc_note: 'Dalam app sebenar, resit boleh dihantar kepada pelanggan.', rc_paid: 'Dibayar',
       reset: 'Set semula demo', reset_q: 'Padam semua order demo dalam pelayar ini dan mula semula?',
@@ -222,17 +247,32 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       proof: 'Payment proof', proof_pick: 'Choose image', proof_sample: 'Use a sample proof', proof_none: 'No payment proof yet', proof_kept: 'The image stays in your browser only.',
       summary: 'Summary', subtotal: 'Subtotal', fee: 'Delivery fee', total: 'Total', place: 'Place order (demo)', back_menu: 'Back to menu',
       err_name: 'Please enter your name.', err_phone: 'Please enter a valid phone number.', err_date: 'Please choose a date.', err_addr: 'Please enter your address.', err_cart: 'Your cart is empty.',
-      thanks_title: 'Thank you! Demo order received.', thanks_lede: 'In the real app, the owner checks your payment proof and updates your order status.',
+      thanks_title: 'Thank you! Demo order received.', 
       order_no: 'Order no.', track_btn: 'Check order status', see_owner: 'See this order as the owner',
       track_title: 'Check order status', track_lede: 'Enter your order no. (e.g. MLD-1042) or phone number.', track_go: 'Check', track_none: 'No order found in this demo.',
-      st_new: 'Awaiting review', st_paid: 'Payment confirmed', st_prep: 'Cooking', st_ready_p: 'Ready for pickup', st_ready_d: 'Out for delivery', st_done: 'Completed', st_cancel: 'Cancelled',
+      st_quote: 'Awaiting Quote', st_unpaid: 'Awaiting Payment', st_paid: 'Payment Confirmed', st_otw: 'On The Way', st_done: 'Done', st_cancel: 'Cancelled',
+      fee_later: 'The delivery fee depends on your area. The owner will tell you in the quote.',
+      thanks_quote: 'The owner will send a quote (including the delivery fee). Then make the payment and upload the proof on the Check order page.',
+      thanks_pay: 'Make the payment and upload the proof on the Check order page. The owner will confirm your payment.',
+      quote_wait_t: 'Quote being prepared', quote_wait: 'The owner will send the full amount including the delivery fee.',
+      proof_sent: 'Proof Sent', proof_pending: 'Awaiting review', proof_new: 'New Proof', proof_upload: 'Upload slip / receipt',
+      send_quote: 'Send Quote', quote_fee_note: function (a) { return 'Sample delivery fee: ' + a; }, accept_pay: 'Record payment', stage_to: function (l) { return 'Move to ' + l; }, cancel_order: 'Cancel Order',
+      o_belanja: 'Expenses', exp_total: 'Total expenses this month', exp_records: function (n) { return n + (n === 1 ? ' record' : ' records'); },
+      exp_photo: 'Take a receipt photo', exp_photo_sub: 'AI reads the date, shop and amount. The owner checks before saving.',
+      exp_gallery: 'Choose from gallery', exp_gallery_sub: 'Pick a receipt photo already on your phone.',
+      exp_manual: 'Fill in manually', exp_manual_sub: 'For expenses without a receipt, e.g. market purchases.',
+      exp_ai_demo: 'Sample. In the real app, AI reads your receipt.', exp_ai_suggest: function (c) { return 'AI suggests: ' + c; },
+      exp_date: 'Date', exp_amount: 'Amount (RM)', exp_vendor: 'Shop / Supplier', exp_cat: 'Category', exp_note: 'Note', exp_save: 'Save', exp_cancel: 'Cancel', exp_del: 'Delete',
+      exp_title_review: 'Check receipt', exp_title_manual: 'Fill in manually', exp_empty: 'No expenses this month yet.', exp_err_amt: 'Please enter an amount above 0.', exp_err_date: 'Please choose a date.',
+      exp_img_kept: 'The image stays in your browser only and is not saved.', exp_saved: 'Expense saved. Profit and loss on the Sales tab is updated.',
+      cat_bahan_mentah: 'Ingredients', cat_pembungkusan: 'Packaging', cat_gas_utiliti: 'Gas & utilities', cat_gaji: 'Wages', cat_sewa: 'Rent', cat_lain_lain: 'Other',
+      pl_formula: function (a, b) { return 'Sales ' + a + ' − Expenses ' + b; },
       o_title: 'Owner board', o_lede: 'All orders on one screen. Change status, see customers and the sales summary.',
       o_orders: 'Orders', o_customers: 'Customers', o_sales: 'Sales', f_all: 'All', f_active: 'Active', f_done: 'Completed',
-      next_paid: 'Confirm payment', next_prep: 'Start preparing', next_ready: 'Mark ready', next_done: 'Complete', cancel: 'Cancel', receipt: 'Receipt', view_proof: 'Payment proof',
+      next_paid: 'Confirm payment', cancel: 'Cancel', receipt: 'Receipt', view_proof: 'Payment proof',
       for_date: 'For', cust_addr: 'Address',
       s_today: 'Today', s_week: 'This week', s_month: 'This month', s_orders: function (n) { return n + (n === 1 ? ' order' : ' orders'); }, s_sales: 'Sales',
-      pl_title: 'Profit and loss this month (sample)', pl_sales: 'Sales', pl_sales_note: 'Excludes delivery fee', pl_exp: 'Expenses', pl_profit: 'Profit this month', pl_loss: 'Loss this month', pl_margin: 'Margin', pl_exp_note: 'Expenses are recorded by the owner (typed in or from a receipt photo). The figures here are fictional.',
-      exp_bahan: 'Ingredients', exp_pack: 'Packaging', exp_gas: 'Gas & utilities',
+      pl_title: 'Profit and loss this month (sample)', pl_sales: 'Sales', pl_sales_note: 'Excludes delivery fee', pl_exp: 'Expenses', pl_profit: 'Profit this month', pl_loss: 'Loss this month', pl_margin: 'Margin', pl_exp_note: 'Expenses come from the Expenses tab (typed in or from a receipt photo). The figures here are fictional.',
       cook_title: 'Cooking list', cook_for: 'For', cook_none: 'No active orders to prepare.', qty: 'Qty',
       rc_title: 'Receipt', rc_print: 'Print', rc_note: 'In the real app, receipts can be sent to customers.', rc_paid: 'Paid',
       reset: 'Reset demo', reset_q: 'Delete all demo orders in this browser and start again?',
@@ -288,7 +328,7 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       var k = sessionStorage.getItem('mcore_src') || ''; return SRC_NAMES[k] ? k : '';
     } catch (e) { return ''; }
   })();
-  var cart = {}; var cat = 'all'; var proof = null; var ownerTab = 'orders'; var ownerFilter = 'active';
+  var cart = {}; var cat = 'all'; var ownerTab = 'orders'; var ownerFilter = 'active';
   function t(k) { var v = (T[lang] || T.ms)[k]; return v == null ? k : v; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function rm(n) { return 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -301,28 +341,35 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   function pdesc(p) { return (p[lang] || p.ms)[1]; }
   function prod(id) { for (var i = 0; i < PRODUCTS.length; i++) if (PRODUCTS[i].id === id) return PRODUCTS[i]; return null; }
 
+  var PAID = { paid: 1, otw: 1, done: 1 };
+  var CATS = ['bahan_mentah', 'pembungkusan', 'gas_utiliti', 'gaji', 'sewa', 'lain_lain'];
   function seed() {
     var people = [['Aina Sofea', '012-345 6701'], ['Farah Hanim', '013-224 1188'], ['Kak Ros', '019-880 2231'], ['Nurul Izzah', '017-650 4412'], ['Hafiz Rahman', '011-2345 7789'], ['Mei Ling', '016-772 9031'], ['Siti Mariam', '014-903 2210']];
     var specs = [
       [0, -12, 'done', 'pickup', [['p1', 1], ['p6', 2]]], [1, -9, 'done', 'delivery', [['p3', 1]]], [2, -7, 'done', 'pickup', [['p9', 2], ['p10', 1]]],
       [3, -5, 'done', 'delivery', [['p2', 1], ['p5', 1]]], [4, -3, 'done', 'pickup', [['p4', 2]]], [5, -2, 'done', 'pickup', [['p7', 3], ['p8', 1]]],
-      [6, -1, 'done', 'delivery', [['p11', 2], ['p9', 1]]], [0, 0, 'ready', 'pickup', [['p5', 2], ['p6', 1]]], [1, 0, 'prep', 'delivery', [['p1', 1], ['p4', 1]]],
-      [2, 1, 'paid', 'pickup', [['p3', 1]]], [3, 2, 'new', 'delivery', [['p10', 2], ['p11', 1]]], [4, 2, 'cancel', 'pickup', [['p7', 2]]]
+      [6, -1, 'done', 'delivery', [['p11', 2], ['p9', 1]]], [0, 0, 'paid', 'pickup', [['p5', 2], ['p6', 1]]], [1, 0, 'otw', 'delivery', [['p1', 1], ['p4', 1]]],
+      [2, 1, 'unpaid', 'pickup', [['p3', 1]], 'sample'], [5, 2, 'unpaid', 'delivery', [['p8', 2]]], [3, 2, 'quote', 'delivery', [['p10', 2], ['p11', 1]]], [4, 2, 'cancel', 'pickup', [['p7', 2]]]
     ];
     var orders = specs.map(function (s, i) {
       var who = people[s[0]];
       var items = s[4].map(function (x) { return { id: x[0], q: x[1], price: prod(x[0]).price }; });
       var sub = items.reduce(function (a, x) { return a + x.q * x.price; }, 0);
-      var fee = s[3] === 'delivery' ? DELIVERY_FEE : 0;
-      return { no: 'MLD-' + (1030 + i), name: who[0], phone: who[1], method: s[3], date: addDays(s[1]), created: addDays(Math.min(s[1], 0) - 1),
-        address: s[3] === 'delivery' ? 'Taman Contoh, 08000 Bandar Demo' : '', notes: '', items: items, fee: fee, total: sub + fee, status: s[2], proof: 'sample', mine: false };
+      var fee = s[3] === 'delivery' && s[2] !== 'quote' ? DELIVERY_FEE : 0;
+      var created = addDays(Math.min(s[1], 0) - 1);
+      return { no: 'MLD-' + (1030 + i), name: who[0], phone: who[1], method: s[3], date: addDays(s[1]), created: created,
+        address: s[3] === 'delivery' ? 'Taman Contoh, 08000 Bandar Demo' : '', notes: '', items: items, fee: fee, total: sub + fee, status: s[2],
+        proof: s[5] || (PAID[s[2]] ? 'sample' : null), paidOn: PAID[s[2]] ? created : '', mine: false };
     });
-    return { day: today(), seq: 1042, orders: orders };
+    var ms = monthStart();
+    var exps = [[ms, 'Kedai Bahan Kek Contoh', 130, 'bahan_mentah'], [ms, 'Pasar Pagi Contoh', 80, 'bahan_mentah'], [ms, 'Kedai Bekas Contoh', 85, 'pembungkusan'], [ms, 'Bil gas & elektrik', 60, 'gas_utiliti']]
+      .map(function (e, i) { return { id: 'e' + i, date: e[0], vendor: e[1], amount: e[2], cat: e[3], note: '', src: 'manual' }; });
+    return { day: today(), seq: 1042, orders: orders, exps: exps, eseq: 10 };
   }
   var db;
   function load() {
     try { db = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { db = null; }
-    if (!db || db.day !== today() || !Array.isArray(db.orders)) { db = seed(); save(); }
+    if (!db || db.day !== today() || !Array.isArray(db.orders) || !Array.isArray(db.exps)) { db = seed(); save(); }
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { if (db) db.orders.forEach(function (o) { if (o.proof && o.proof !== 'sample') o.proof = 'sample'; }); try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e2) {} } }
 
@@ -333,9 +380,10 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   }
   function proofSrc(o) { return !o.proof ? '' : (o.proof === 'sample' ? sampleProof() : o.proof); }
 
-  function stLabel(o) { return o.status === 'ready' ? t(o.method === 'delivery' ? 'st_ready_d' : 'st_ready_p') : t('st_' + o.status); }
+  // Sama seperti app sebenar: penghantaran = sebut harga dulu; ambil sendiri terus ke bayaran.
+  function stLabel(o) { return t('st_' + o.status); }
   function badge(o) { return '<span class="badge st-' + o.status + '">' + esc(stLabel(o)) + '</span>'; }
-  var FLOW = ['new', 'paid', 'prep', 'ready', 'done'];
+  function flowFor(o) { return o.method === 'delivery' ? ['quote', 'unpaid', 'paid', 'otw', 'done'] : ['unpaid', 'paid', 'done']; }
 
   /* ── routing ── */
   function route() { var h = location.hash.replace(/^#\/?/, ''); return h.split('?')[0] || 'menu'; }
@@ -377,14 +425,10 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       '<div class="two"><form class="card stack" id="coForm" novalidate>' +
       '<label class="f">' + esc(t('name')) + '<input class="in" id="coName" autocomplete="name" required></label>' +
       '<label class="f">' + esc(t('phone')) + '<input class="in" id="coPhone" type="tel" inputmode="tel" placeholder="+601X-XXXXXXX" autocomplete="tel" required></label>' +
-      '<div class="f"><span style="font-weight:600;font-size:14px">' + esc(t('method')) + '</span><div class="seg"><label><input type="radio" name="m" value="pickup" checked> ' + esc(t('pickup')) + '</label><label><input type="radio" name="m" value="delivery"> ' + esc(t('delivery')) + ' (+' + rm(DELIVERY_FEE) + ')</label></div></div>' +
+      '<div class="f"><span style="font-weight:600;font-size:14px">' + esc(t('method')) + '</span><div class="seg"><label><input type="radio" name="m" value="pickup" checked> ' + esc(t('pickup')) + '</label><label><input type="radio" name="m" value="delivery"> ' + esc(t('delivery')) + '</label></div></div>' +
       '<label class="f">' + esc(t('date')) + '<input class="in" id="coDate" type="date" min="' + minDate + '" value="' + addDays(2) + '" required></label>' +
       '<label class="f hidden" id="addrWrap">' + esc(t('address')) + '<textarea class="in" id="coAddr" autocomplete="street-address"></textarea></label>' +
       '<label class="f">' + esc(t('notes')) + '<textarea class="in" id="coNotes" placeholder="' + esc(t('notes_ph')) + '"></textarea></label>' +
-      '<div class="stack"><b>' + esc(t('pay_title')) + '</b><div class="note">' + esc(t('pay_info')) + '</div>' +
-      '<div class="f"><span style="font-weight:600;font-size:14px">' + esc(t('proof')) + '</span><div class="proof" id="proofBox"></div>' +
-      '<div class="row"><label class="btn btn-ghost btn-sm" for="proofFile">' + esc(t('proof_pick')) + '</label><input id="proofFile" type="file" accept="image/*" class="hidden"><button type="button" class="btn btn-ghost btn-sm" id="proofSample">' + esc(t('proof_sample')) + '</button></div>' +
-      '<span class="small muted">' + esc(t('proof_kept')) + '</span></div></div>' +
       '<p class="small" id="coErr" role="alert" style="color:var(--bad)"></p>' +
       '<div class="row"><button class="btn btn-brand" type="submit">' + esc(t('place')) + '</button><button class="btn btn-ghost" type="button" data-go="menu">' + esc(t('back_menu')) + '</button></div>' +
       '</form><aside class="card"><b>' + esc(t('summary')) + '</b><div class="lines" id="coSum" style="margin-top:10px"></div></aside></div>';
@@ -392,14 +436,13 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   function renderCoSum() {
     var el = document.getElementById('coSum'); if (!el) return;
     var del = (document.querySelector('input[name="m"]:checked') || {}).value === 'delivery';
-    var cs = cartSum(), fee = del ? DELIVERY_FEE : 0;
+    var cs = cartSum(), fee = 0;
     el.innerHTML = Object.keys(cart).map(function (id) { var p = prod(id); return '<div class="line"><span>' + cart[id] + ' × ' + esc(pname(p)) + '</span><span>' + rm(cart[id] * p.price) + '</span></div>'; }).join('') +
       '<div class="line muted"><span>' + esc(t('subtotal')) + '</span><span>' + rm(cs.s) + '</span></div>' +
       (fee ? '<div class="line muted"><span>' + esc(t('fee')) + '</span><span>' + rm(fee) + '</span></div>' : '') +
+      (del ? '<div class="line muted"><span>' + esc(t('fee')) + '</span><span>—</span></div><p class="small muted">' + esc(t('fee_later')) + '</p>' : '') +
       '<div class="line total"><span>' + esc(t('total')) + '</span><span>' + rm(cs.s + fee) + '</span></div>';
     var aw = document.getElementById('addrWrap'); if (aw) aw.classList.toggle('hidden', !del);
-    var pb = document.getElementById('proofBox');
-    if (pb) pb.innerHTML = proof ? '<img alt="' + esc(t('proof')) + '" src="' + (proof === 'sample' ? sampleProof() : proof) + '">' : '<span class="small muted">' + esc(t('proof_none')) + '</span>';
   }
   function placeOrder(e) {
     e.preventDefault();
@@ -411,10 +454,10 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
     if (!date) { err.textContent = t('err_date'); return; }
     if (method === 'delivery' && !addr) { err.textContent = t('err_addr'); return; }
     var items = Object.keys(cart).map(function (id) { return { id: id, q: cart[id], price: prod(id).price }; });
-    var sub = items.reduce(function (a, x) { return a + x.q * x.price; }, 0), fee = method === 'delivery' ? DELIVERY_FEE : 0;
+    var sub = items.reduce(function (a, x) { return a + x.q * x.price; }, 0), fee = 0;
     db.seq += 1;
-    var o = { no: 'MLD-' + db.seq, name: name.slice(0, 60), phone: phone.slice(0, 20), method: method, date: date, created: today(), address: addr.slice(0, 200), notes: notes.slice(0, 200), items: items, fee: fee, total: sub + fee, status: 'new', proof: proof, mine: true };
-    db.orders.push(o); save(); cart = {}; proof = null;
+    var o = { no: 'MLD-' + db.seq, name: name.slice(0, 60), phone: phone.slice(0, 20), method: method, date: date, created: today(), address: addr.slice(0, 200), notes: notes.slice(0, 200), items: items, fee: fee, total: sub + fee, status: method === 'delivery' ? 'quote' : 'unpaid', proof: null, paidOn: '', mine: true };
+    db.orders.push(o); save(); cart = {};
     try { sessionStorage.setItem('mlDemo.last', o.no); } catch (x) {}
     go('thanks');
   }
@@ -428,7 +471,7 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   function viewThanks() {
     var o = lastOrder();
     if (!o) return viewMenu();
-    return tabsHtml('menu') + '<div class="card stack" style="margin-top:16px"><h1 style="margin:0">' + esc(t('thanks_title')) + '</h1><p class="muted">' + esc(t('thanks_lede')) + '</p>' +
+    return tabsHtml('menu') + '<div class="card stack" style="margin-top:16px"><h1 style="margin:0">' + esc(t('thanks_title')) + '</h1><p class="muted">' + esc(t(o.status === 'quote' ? 'thanks_quote' : 'thanks_pay')) + '</p>' +
       '<div class="line"><span>' + esc(t('order_no')) + '</span><b>' + esc(o.no) + '</b></div><div class="line"><span>' + esc(t('total')) + '</span><b>' + rm(o.total) + '</b></div>' + badge(o) +
       '<div class="row"><button class="btn btn-brand" type="button" data-track="' + esc(o.no) + '">' + esc(t('track_btn')) + '</button><button class="btn btn-ghost" type="button" data-go="owner">' + esc(t('see_owner')) + '</button></div></div>' + ctaHtml();
   }
@@ -441,20 +484,28 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       '<form class="row" id="trackForm" style="margin:12px 0"><input class="in" id="trackIn" style="flex:1 1 200px" value="' + esc(trackQ) + '" aria-label="' + esc(t('order_no')) + '"><button class="btn btn-brand" type="submit">' + esc(t('track_go')) + '</button></form>' +
       (q && !found.length ? '<div class="card empty">' + esc(t('track_none')) + '</div>' : '') +
       found.slice(-5).reverse().map(function (o) {
-        var idx = FLOW.indexOf(o.status);
+        var fl = flowFor(o), idx = fl.indexOf(o.status);
+        var extra = '';
+        if (o.status === 'quote') extra = '<div class="note" style="margin-top:10px"><b>' + esc(t('quote_wait_t')) + '</b><div>' + esc(t('quote_wait')) + '</div></div>';
+        else if (o.status === 'unpaid' && o.proof) extra = '<div class="row" style="margin-top:10px"><div class="proof"><img alt="' + esc(t('proof')) + '" src="' + proofSrc(o) + '"></div><span class="pill warn">' + esc(t('proof_sent')) + ' · ' + esc(t('proof_pending')) + '</span></div>';
+        else if (o.status === 'unpaid') extra = '<div class="stack" style="margin-top:10px"><b>' + esc(t('pay_title')) + ' · ' + rm(o.total) + '</b><div class="note">' + esc(t('pay_info')) + '</div>' +
+          '<span style="font-weight:600;font-size:14px">' + esc(t('proof_upload')) + '</span>' +
+          '<div class="row"><label class="btn btn-ghost btn-sm" for="pf-' + esc(o.no) + '">' + esc(t('proof_pick')) + '</label><input id="pf-' + esc(o.no) + '" data-proof-file="' + esc(o.no) + '" type="file" accept="image/*" class="hidden"><button type="button" class="btn btn-ghost btn-sm" data-proof-sample="' + esc(o.no) + '">' + esc(t('proof_sample')) + '</button></div>' +
+          '<span class="small muted">' + esc(t('proof_kept')) + '</span></div>';
         return '<div class="card" style="margin-bottom:10px"><div class="line"><b>' + esc(o.no) + '</b>' + badge(o) + '</div><div class="small muted">' + esc(t('for_date')) + ' ' + dmy(o.date) + ' · ' + esc(t(o.method)) + ' · ' + rm(o.total) + '</div>' +
-          (o.status === 'cancel' ? '' : '<div class="timeline">' + FLOW.map(function (s, i) { var tmp = { status: s, method: o.method }; return '<div class="tl ' + (i <= idx ? 'on' : 'off') + '"><span class="dot"></span><span>' + esc(stLabel(tmp)) + '</span></div>'; }).join('') + '</div>') + '</div>';
+          (o.status === 'cancel' ? '' : '<div class="timeline">' + fl.map(function (st, i) { return '<div class="tl ' + (i <= idx ? 'on' : 'off') + '"><span class="dot"></span><span>' + esc(t('st_' + st)) + '</span></div>'; }).join('') + '</div>') + extra + '</div>';
       }).join('') + ctaHtml();
   }
 
-  function inRange(o, from) { return o.created >= from && o.status !== 'cancel' && o.status !== 'new'; }
+  function inRange(o, from) { return PAID[o.status] && (o.paidOn || o.created) >= from; }
   function weekStart() { var d = new Date(); var day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return iso(d); }
   function monthStart() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01'; }
   function viewOwner() {
     var h = tabsHtml('owner') + '<h1>' + esc(t('o_title')) + '</h1><p class="muted">' + esc(t('o_lede')) + '</p>' +
-      '<div class="tabs" role="group">' + ['orders', 'customers', 'sales'].map(function (k) { return '<button type="button" class="tab" data-otab="' + k + '" aria-pressed="' + (ownerTab === k) + '">' + esc(t('o_' + k)) + '</button>'; }).join('') + '</div>';
+      '<div class="tabs" role="group">' + ['orders', 'customers', 'sales', 'belanja'].map(function (k) { return '<button type="button" class="tab" data-otab="' + k + '" aria-pressed="' + (ownerTab === k) + '">' + esc(t('o_' + k)) + '</button>'; }).join('') + '</div>';
     if (ownerTab === 'orders') h += ownerOrders();
     else if (ownerTab === 'customers') h += ownerCustomers();
+    else if (ownerTab === 'belanja') h += ownerBelanja();
     else h += ownerSales();
     h += '<div class="row" style="margin-top:20px"><button type="button" class="btn btn-ghost btn-sm" id="resetDemo">' + esc(t('reset')) + '</button><span class="small muted">' + esc(t('demo_note')) + '</span></div>';
     return h + ctaHtml();
@@ -463,16 +514,26 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
     var list = db.orders.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.no < b.no ? 1 : -1); });
     if (ownerFilter === 'active') list = list.filter(function (o) { return o.status !== 'done' && o.status !== 'cancel'; });
     if (ownerFilter === 'done') list = list.filter(function (o) { return o.status === 'done'; });
-    var nextKey = { new: 'next_paid', paid: 'next_prep', prep: 'next_ready', ready: 'next_done' };
+
     return '<div class="tabs" role="group">' + ['active', 'done', 'all'].map(function (k) { return '<button type="button" class="tab" data-ofilter="' + k + '" aria-pressed="' + (ownerFilter === k) + '">' + esc(t('f_' + k)) + '</button>'; }).join('') + '</div>' +
       (list.length ? '<div class="orders">' + list.map(function (o) {
         var items = o.items.map(function (x) { return x.q + '× ' + pname(prod(x.id)); }).join(', ');
         return '<article class="card order" data-order="' + esc(o.no) + '"><div><b>' + esc(o.no) + '</b> · ' + esc(o.name) + '<div class="meta">' + esc(t('for_date')) + ' ' + dmy(o.date) + ' · ' + esc(t(o.method)) + ' · ' + rm(o.total) + '</div><div class="meta">' + esc(items) + (o.notes ? ' · “' + esc(o.notes) + '”' : '') + '</div></div>' + badge(o) +
-          '<div class="acts">' + (nextKey[o.status] ? '<button type="button" class="btn btn-brand btn-sm" data-next="' + esc(o.no) + '">' + esc(t(nextKey[o.status])) + '</button>' : '') +
+          (o.status === 'unpaid' && o.proof ? '<div><span class="pill warn">' + esc(t('proof_new')) + '</span></div>' : '') +
+          (o.status === 'quote' ? '<div class="meta">' + esc(t('quote_fee_note')(rm(DELIVERY_FEE))) + '</div>' : '') +
+          '<div class="acts">' + ownerActs(o) +
           (o.proof ? '<button type="button" class="btn btn-ghost btn-sm" data-proof="' + esc(o.no) + '">' + esc(t('view_proof')) + '</button>' : '') +
-          (o.status !== 'new' && o.status !== 'cancel' ? '<button type="button" class="btn btn-ghost btn-sm" data-receipt="' + esc(o.no) + '">' + esc(t('receipt')) + '</button>' : '') +
-          (o.status !== 'done' && o.status !== 'cancel' ? '<button type="button" class="btn btn-ghost btn-sm" data-cancel="' + esc(o.no) + '">' + esc(t('cancel')) + '</button>' : '') + '</div></article>';
+          (PAID[o.status] ? '<button type="button" class="btn btn-ghost btn-sm" data-receipt="' + esc(o.no) + '">' + esc(t('receipt')) + '</button>' : '') +
+          (o.status !== 'done' && o.status !== 'cancel' ? '<button type="button" class="btn btn-ghost btn-sm" data-cancel="' + esc(o.no) + '">' + esc(t('cancel_order')) + '</button>' : '') + '</div></article>';
       }).join('') + '</div>' : '<div class="card empty">—</div>');
+  }
+  function ownerActs(o) {
+    var b = function (attr, label) { return '<button type="button" class="btn btn-brand btn-sm" ' + attr + '="' + esc(o.no) + '">' + esc(label) + '</button>'; };
+    if (o.status === 'quote') return b('data-quote', t('send_quote'));
+    if (o.status === 'unpaid') return o.proof ? b('data-confirm', t('next_paid')) : b('data-confirm', t('accept_pay'));
+    var fl = flowFor(o), i = fl.indexOf(o.status);
+    if (i >= 0 && i < fl.length - 1) return b('data-next', t('stage_to')(t('st_' + fl[i + 1])));
+    return '';
   }
   function ownerCustomers() {
     var m = {}, order = [];
@@ -489,11 +550,11 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
     function food(o) { return o.total - (o.fee || 0); }
     function agg(from) { var l = db.orders.filter(function (o) { return inRange(o, from); }); return { n: l.length, s: l.reduce(function (a, o) { return a + food(o); }, 0), l: l }; }
     var d = agg(today()), w = agg(weekStart()), m = agg(monthStart());
-    var exps = [[t('exp_bahan'), 210], [t('exp_pack'), 85], [t('exp_gas'), 60]];
-    var spent = exps.reduce(function (a, e) { return a + e[1]; }, 0), profit = m.s - spent;
+    var sums = monthExpSums(), exps = CATS.filter(function (c) { return sums[c]; }).sort(function (a, b) { return sums[b] - sums[a]; }).map(function (c) { return [t('cat_' + c), sums[c]]; });
+    var spent = Math.round(exps.reduce(function (a, e) { return a + e[1]; }, 0) * 100) / 100, profit = Math.round((m.s - spent) * 100) / 100;
     var margin = m.s > 0 ? (profit < 0 ? '−' : '') + Math.abs(profit / m.s * 100).toFixed(1) + '%' : '—';
     // Senarai masak: jumlah setiap produk untuk tarikh aktif terdekat (order yang bayaran disahkan / sedang disediakan)
-    var act = db.orders.filter(function (o) { return (o.status === 'paid' || o.status === 'prep') && o.date >= today(); });
+    var act = db.orders.filter(function (o) { return (o.status === 'paid' || o.status === 'otw') && o.date >= today(); });
     var cd = act.reduce(function (a, o) { return !a || o.date < a ? o.date : a; }, '');
     var cook = {}; act.forEach(function (o) { if (o.date === cd) o.items.forEach(function (x) { cook[x.id] = (cook[x.id] || 0) + x.q; }); });
     var cookRows = Object.keys(cook).sort(function (a, b) { return cook[b] - cook[a]; });
@@ -504,9 +565,65 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
       '<div class="line muted"><span>− ' + esc(t('pl_exp')) + '</span><span>' + rm(spent) + '</span></div>' +
       exps.map(function (e) { return '<div class="line muted small"><span>&nbsp;&nbsp;' + esc(e[0]) + '</span><span>' + rm(e[1]) + '</span></div>'; }).join('') +
       '<div class="line total"><span>' + esc(t(profit >= 0 ? 'pl_profit' : 'pl_loss')) + '</span><span style="color:' + (profit >= 0 ? 'var(--ok)' : 'var(--bad)') + '">' + rm(Math.abs(profit)) + '</span></div>' +
-      '<div class="line muted"><span>' + esc(t('pl_margin')) + '</span><span>' + margin + '</span></div></div>' +
+      '<div class="line muted"><span>' + esc(t('pl_margin')) + '</span><span>' + margin + '</span></div>' +
+      '<div class="small muted" style="margin-top:6px">' + esc(t('pl_formula')(rm(m.s), rm(spent))) + '</div></div>' +
       '<p class="note" style="margin-top:10px">' + esc(t('pl_exp_note')) + '</p></div>' +
       '<div class="card"><b>' + esc(t('cook_title')) + '</b>' + (cd ? '<div class="small muted">' + esc(t('cook_for')) + ' ' + dmy(cd) + '</div><table class="t" style="margin-top:6px"><tbody>' + cookRows.map(function (id) { return '<tr><td>' + esc(pname(prod(id))) + '</td><td class="n">× ' + cook[id] + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="small muted" style="margin-top:6px">' + esc(t('cook_none')) + '</p>') + '</div></div>';
+  }
+  function monthExps() { var ms = monthStart(); return db.exps.filter(function (e) { return e.date >= ms && e.date <= today(); }); }
+  function monthExpSums() { var s = {}; monthExps().forEach(function (e) { s[e.cat] = Math.round(((s[e.cat] || 0) + e.amount) * 100) / 100; }); return s; }
+  var expForm = null, expMsg = '';
+  function sampleReceipt() {
+    var rows = [['Tepung gandum 5kg', '14.90'], ['Gula pasir 2kg', '6.80'], ['Telur gred A (30)', '13.50'], ['Mentega 500g', '13.40']];
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 200"><rect width="150" height="200" fill="#fff"/><text x="75" y="18" font-size="9" font-weight="700" text-anchor="middle" fill="#111" font-family="monospace">KEDAI RUNCIT CONTOH</text><text x="75" y="29" font-size="6" text-anchor="middle" fill="#666" font-family="monospace">Resit contoh · bukan resit sebenar</text><text x="75" y="40" font-size="6" text-anchor="middle" fill="#666" font-family="monospace">' + dmy(today()) + '</text><line x1="8" y1="46" x2="142" y2="46" stroke="#999" stroke-dasharray="2 2"/>' +
+      rows.map(function (r, i) { var y = 60 + i * 13; return '<text x="10" y="' + y + '" font-size="7" fill="#222" font-family="monospace">' + r[0] + '</text><text x="140" y="' + y + '" font-size="7" text-anchor="end" fill="#222" font-family="monospace">' + r[1] + '</text>'; }).join('') +
+      '<line x1="8" y1="118" x2="142" y2="118" stroke="#999" stroke-dasharray="2 2"/><text x="10" y="132" font-size="8" font-weight="700" fill="#111" font-family="monospace">JUMLAH</text><text x="140" y="132" font-size="8" font-weight="700" text-anchor="end" fill="#111" font-family="monospace">RM 48.60</text><text x="75" y="180" font-size="10" font-weight="700" text-anchor="middle" fill="#B83A5E" opacity=".5" font-family="sans-serif">CONTOH</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function startExp(mode, img) {
+    expMsg = '';
+    expForm = mode === 'manual' ? { mode: 'manual', date: today(), amount: '', vendor: '', cat: 'bahan_mentah', note: '', img: '' }
+      : { mode: 'ai', date: today(), amount: '48.60', vendor: 'Kedai Runcit Contoh', cat: 'bahan_mentah', note: '', img: img || sampleReceipt() };
+    render();
+  }
+  function ownerBelanja() {
+    if (expForm) {
+      var f = expForm, ai = f.mode === 'ai';
+      return '<form class="card stack" id="expForm" novalidate><b style="font-size:17px">' + esc(t(ai ? 'exp_title_review' : 'exp_title_manual')) + '</b>' +
+        (ai ? '<div class="row"><img class="rcpt-img" alt="' + esc(t('exp_photo')) + '" src="' + f.img + '"><div class="note" style="flex:1 1 200px">' + esc(t('exp_ai_demo')) + '<div class="small muted" style="margin-top:4px">' + esc(t('exp_img_kept')) + '</div></div></div>' : '') +
+        '<label class="f">' + esc(t('exp_date')) + '<input class="in" id="exDate" type="date" max="' + today() + '" value="' + esc(f.date) + '"></label>' +
+        '<label class="f">' + esc(t('exp_amount')) + '<input class="in" id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" value="' + esc(f.amount) + '"></label>' +
+        '<label class="f">' + esc(t('exp_vendor')) + '<input class="in" id="exVendor" maxlength="80" value="' + esc(f.vendor) + '"></label>' +
+        '<label class="f">' + esc(t('exp_cat')) + '<select class="in" id="exCat">' + CATS.map(function (c) { return '<option value="' + c + '"' + (c === f.cat ? ' selected' : '') + '>' + esc(t('cat_' + c)) + '</option>'; }).join('') + '</select>' +
+        (ai ? '<span class="small muted">' + esc(t('exp_ai_suggest')(t('cat_bahan_mentah'))) + '</span>' : '') + '</label>' +
+        '<label class="f">' + esc(t('exp_note')) + '<textarea class="in" id="exNote" maxlength="200">' + esc(f.note) + '</textarea></label>' +
+        '<p class="small" id="exErr" role="alert" style="color:var(--bad)"></p>' +
+        '<div class="row"><button class="btn btn-brand" type="submit">' + esc(t('exp_save')) + '</button><button class="btn btn-ghost" type="button" id="exCancel">' + esc(t('exp_cancel')) + '</button></div></form>';
+    }
+    var list = monthExps().slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (a.id < b.id ? 1 : -1); });
+    var total = Math.round(list.reduce(function (a, e) { return a + e.amount; }, 0) * 100) / 100, sums = monthExpSums();
+    return (expMsg ? '<div class="note" role="status" style="margin-bottom:10px">' + esc(expMsg) + '</div>' : '') +
+      '<div class="kpi"><div class="k">' + esc(t('exp_total')) + '</div><div class="v">' + rm(total) + '</div><div class="small muted">' + esc(t('exp_records')(list.length)) + '</div>' +
+      '<div class="row" style="margin-top:8px">' + CATS.filter(function (c) { return sums[c]; }).map(function (c) { return '<span class="pill">' + esc(t('cat_' + c)) + ' · ' + rm(sums[c]) + '</span>'; }).join('') + '</div></div>' +
+      '<div class="addopts">' +
+      '<button type="button" class="addopt" id="exPhoto"><b>' + esc(t('exp_photo')) + '</b><span>' + esc(t('exp_photo_sub')) + '</span></button>' +
+      '<label class="addopt" for="exFile"><b>' + esc(t('exp_gallery')) + '</b><span>' + esc(t('exp_gallery_sub')) + '</span></label><input id="exFile" type="file" accept="image/*" class="hidden">' +
+      '<button type="button" class="addopt" id="exManual"><b>' + esc(t('exp_manual')) + '</b><span>' + esc(t('exp_manual_sub')) + '</span></button></div>' +
+      (list.length ? '<div class="orders">' + list.map(function (e) {
+        return '<article class="card exp-row"><div><b>' + esc(e.vendor || t('cat_' + e.cat)) + '</b><div class="small muted">' + dmy(e.date) + (e.note ? ' · ' + esc(e.note) : '') + '</div></div><b>' + rm(e.amount) + '</b>' +
+          '<div class="acts"><span class="pill">' + esc(t('cat_' + e.cat)) + '</span><button type="button" class="btn btn-ghost btn-sm" data-expdel="' + esc(e.id) + '">' + esc(t('exp_del')) + '</button></div></article>';
+      }).join('') + '</div>' : '<div class="card empty">' + esc(t('exp_empty')) + '</div>');
+  }
+  function saveExp(ev) {
+    ev.preventDefault();
+    var err = document.getElementById('exErr');
+    var date = document.getElementById('exDate').value, amt = Math.round(parseFloat(document.getElementById('exAmt').value) * 100) / 100;
+    if (!date) { err.textContent = t('exp_err_date'); return; }
+    if (!(amt > 0)) { err.textContent = t('exp_err_amt'); return; }
+    db.eseq = (db.eseq || 10) + 1;
+    db.exps.push({ id: 'e' + db.eseq, date: date > today() ? today() : date, vendor: document.getElementById('exVendor').value.trim().slice(0, 80), amount: amt,
+      cat: CATS.indexOf(document.getElementById('exCat').value) >= 0 ? document.getElementById('exCat').value : 'lain_lain', note: document.getElementById('exNote').value.trim().slice(0, 200), src: expForm.mode });
+    save(); expForm = null; expMsg = t('exp_saved'); render();
   }
   function findOrder(no) { return db.orders.filter(function (o) { return o.no === no; })[0]; }
   function openDlg(title, body) { document.getElementById('dlgTitle').textContent = title; document.getElementById('dlgBody').innerHTML = body; var d = document.getElementById('dlg'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
@@ -552,14 +669,20 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
     if (d.inc) { cart[d.inc] = Math.min(20, (cart[d.inc] || 0) + 1); render(); return; }
     if (d.dec) { cart[d.dec] = Math.max(0, (cart[d.dec] || 0) - 1); if (!cart[d.dec]) delete cart[d.dec]; render(); return; }
     if (d.track) { trackQ = d.track; go('track'); return; }
-    if (d.otab) { ownerTab = d.otab; render(); return; }
+    if (d.otab) { ownerTab = d.otab; expForm = null; expMsg = ''; render(); return; }
     if (d.ofilter) { ownerFilter = d.ofilter; render(); return; }
-    if (d.next) { var o = findOrder(d.next); if (o) { var i = FLOW.indexOf(o.status); if (i >= 0 && i < FLOW.length - 1) { o.status = FLOW[i + 1]; if (o.created > today()) o.created = today(); save(); render(); } } return; }
+    if (d.quote) { var oq = findOrder(d.quote); if (oq && oq.status === 'quote') { oq.fee = DELIVERY_FEE; oq.total += DELIVERY_FEE; oq.status = 'unpaid'; save(); render(); } return; }
+    if (d.confirm) { var oc2 = findOrder(d.confirm); if (oc2 && oc2.status === 'unpaid') { oc2.status = 'paid'; oc2.paidOn = today(); save(); render(); } return; }
+    if (d.next) { var o = findOrder(d.next); if (o) { var fl = flowFor(o), i = fl.indexOf(o.status); if (i >= 2 - (o.method === 'delivery' ? 0 : 1) && i < fl.length - 1) { o.status = fl[i + 1]; save(); render(); } } return; }
+    if (d.proofSample) { var ops = findOrder(d.proofSample); if (ops && ops.status === 'unpaid') { ops.proof = 'sample'; save(); render(); } return; }
+    if (d.expdel) { db.exps = db.exps.filter(function (x) { return x.id !== d.expdel; }); save(); render(); return; }
     if (d.cancel) { var oc = findOrder(d.cancel); if (oc) { oc.status = 'cancel'; save(); render(); } return; }
     if (d.proof) { var op = findOrder(d.proof); if (op) openDlg(t('view_proof') + ' · ' + op.no, '<img alt="' + esc(t('proof')) + '" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" src="' + proofSrc(op) + '">'); return; }
     if (d.receipt) { var or = findOrder(d.receipt); if (or) openDlg(t('rc_title') + ' · ' + or.no, receiptHtml(or)); return; }
-    if (el.id === 'proofSample') { proof = 'sample'; renderCoSum(); return; }
-    if (el.id === 'resetDemo') { if (window.confirm(t('reset_q'))) { try { localStorage.removeItem(KEY); } catch (x) {} render(); } return; }
+    if (el.id === 'exPhoto') { startExp('ai'); return; }
+    if (el.id === 'exManual') { startExp('manual'); return; }
+    if (el.id === 'exCancel') { expForm = null; render(); return; }
+    if (el.id === 'resetDemo') { if (window.confirm(t('reset_q'))) { try { localStorage.removeItem(KEY); } catch (x) {} expForm = null; expMsg = ''; render(); } return; }
     if (el.id === 'cartGo') { go('checkout'); return; }
     if (el.id === 'dlgClose') { document.getElementById('dlg').close(); return; }
     if (el.id === 'langBtn') { lang = lang === 'en' ? 'ms' : 'en'; try { localStorage.setItem('mcore_lang', lang); } catch (x) {} render(); return; }
@@ -567,10 +690,13 @@ footer.ft{margin:32px 0 12px;font-size:12px;color:var(--muted);text-align:center
   });
   document.addEventListener('change', function (e) {
     if (e.target.name === 'm') renderCoSum();
-    if (e.target.id === 'proofFile' && e.target.files && e.target.files[0]) shrinkImage(e.target.files[0], function (u) { proof = u; renderCoSum(); });
+    var pf = e.target.getAttribute && e.target.getAttribute('data-proof-file');
+    if (pf && e.target.files && e.target.files[0]) shrinkImage(e.target.files[0], function (u) { var o = findOrder(pf); if (o && o.status === 'unpaid') { o.proof = u; save(); render(); } });
+    if (e.target.id === 'exFile' && e.target.files && e.target.files[0]) shrinkImage(e.target.files[0], function (u) { startExp('ai', u === 'sample' ? '' : u); });
   });
   document.addEventListener('submit', function (e) {
     if (e.target.id === 'coForm') placeOrder(e);
+    if (e.target.id === 'expForm') saveExp(e);
     if (e.target.id === 'trackForm') { e.preventDefault(); trackQ = document.getElementById('trackIn').value; render(); }
   });
   render();
