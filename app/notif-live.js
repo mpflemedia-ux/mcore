@@ -148,10 +148,13 @@
       });
     }));
     var tn = window.APP && APP.tenant;
-    if (NT.role() === 'owner' && tn && (tn.plan_expires_at || tn.trial_ends_at)) {
-      var ex = tn.trial_ends_at || tn.plan_expires_at, dl = Math.ceil((new Date(ex).getTime() - Date.now()) / 864e5), show = true;
-      try { if (!tn.trial_ends_at) show = _shouldShowMyPlanExpiry(tn, null); } catch (e) {}
-      if (show && dl >= 0 && dl <= 14) out.push({ key: 'bill:' + NT.day(ex) + ':' + (dl <= 3 ? 3 : dl <= 7 ? 7 : 14), kind: 'for_you', cat: 'contract', icon: 'ti-credit-card', color: 'var(--warning)', ts: Date.now() - 3 * 36e5, prio: dl <= 3 ? 1 : 0, title: (tn.trial_ends_at ? L('Trial ends in ', 'Percubaan tamat dalam ') : L('M-Core plan renews in ', 'Pelan M-Core tamat dalam ')) + dl + L(' days', ' hari'), meta: dd(ex), go: ['settings', {}] });
+    // Pelan Percuma bukan percubaan: abaikan trial_ends_at untuk tenant Free / bukan trial.
+    var tEnd = null;
+    try { tEnd = (tn && tn.trial_ends_at && _shouldShowMyPlanTrial(tn, null)) ? tn.trial_ends_at : null; } catch (e) { tEnd = null; }
+    if (NT.role() === 'owner' && tn && (tn.plan_expires_at || tEnd)) {
+      var ex = tEnd || tn.plan_expires_at, dl = Math.ceil((new Date(ex).getTime() - Date.now()) / 864e5), show = true;
+      try { if (!tEnd) show = _shouldShowMyPlanExpiry(tn, null); } catch (e) {}
+      if (show && dl >= 0 && dl <= 14) out.push({ key: 'bill:' + NT.day(ex) + ':' + (dl <= 3 ? 3 : dl <= 7 ? 7 : 14), kind: 'for_you', cat: 'contract', icon: 'ti-credit-card', color: 'var(--warning)', ts: Date.now() - 3 * 36e5, prio: dl <= 3 ? 1 : 0, title: (tEnd ? L('Trial ends in ', 'Percubaan tamat dalam ') : L('M-Core plan renews in ', 'Pelan M-Core tamat dalam ')) + dl + L(' days', ' hari'), meta: dd(ex), go: ['settings', {}] });
     }
     if (NT.isPA()) jobs.push(q(sb.from('service_requests').select('id,ref_no,title,status,created_at,tenant_id').is('deleted_at', null).in('status', ['submitted','triaged','in_progress']).order('created_at', { ascending: false }).limit(30)).then(function (a) {
       return q(sb.from('tenants').select('id,name')).then(function (tn) {

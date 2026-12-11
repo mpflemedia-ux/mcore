@@ -90,7 +90,8 @@
       if (!row) return;
       var tds = tr.querySelectorAll('td');
       if (tds.length < 8) return;
-      tds[6].innerHTML = cellHtml(tid, 'trial_ends_at', row.trial_ends_at);
+      // Pelan Percuma bukan percubaan: tiada tarikh trial
+      tds[6].innerHTML = (typeof _isFreePlanId === 'function' && _isFreePlanId(row.plan_id)) ? '<span style="color:var(--text-3)">—</span>' : cellHtml(tid, 'trial_ends_at', row.trial_ends_at);
       tds[7].innerHTML = cellHtml(tid, 'plan_expires_at', row.plan_expires_at);
       tr.dataset.dateUi = '1';
     });
