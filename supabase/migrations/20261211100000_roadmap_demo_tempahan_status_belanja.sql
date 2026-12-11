@@ -1,0 +1,7 @@
+-- Roadmap: demo tempahan status sebenar + skrin Belanja & snap resit contoh
+insert into public.dev_roadmap_items (title, description, module, stage)
+select 'Demo tempahan: status sebenar + skrin Belanja & snap resit contoh',
+       'demo/tempahan: status ikut app sebenar. Hantar: Menunggu Sebut Harga -> Menunggu Bayaran -> Bayaran Disahkan -> Dalam Perjalanan -> Selesai; Ambil sendiri: Menunggu Bayaran -> Bayaran Disahkan -> Selesai; Dibatalkan (EN: Awaiting Quote, Awaiting Payment, Payment Confirmed, On The Way, Done, Cancelled). Owner: Hantar Sebut Harga, Sahkan bayaran / Terima bayaran, Tukar ke <status>, Batal Pesanan. Bukti bayaran dimuat naik pelanggan di Semak status (Bukti Dihantar / Bukti Baru). Tab Belanja: Ambil gambar resit (resit contoh SVG, medan diisi nilai contoh + label "Contoh. Dalam app sebenar, AI baca resit anda."), Pilih dari galeri (gambar kekal dalam pelayar), Isi manual; 6 kategori (Bahan mentah, Pembungkusan, Gas & utiliti, Gaji, Sewa, Lain-lain); masuk terus ke untung rugi (Jualan - Belanja, Margin). localStorage mlDemo.v2, reset harian + Set semula demo. Tiada rangkaian/AI sebenar.',
+       'core', 'completed'
+where not exists (select 1 from public.dev_roadmap_items where title = 'Demo tempahan: status sebenar + skrin Belanja & snap resit contoh');
+update public.dev_roadmap_items set stage = 'completed' where title = 'Demo tempahan: status sebenar + skrin Belanja & snap resit contoh';
