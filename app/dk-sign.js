@@ -105,6 +105,7 @@
           rpc('dk_sign_request', { p_type: doc, p_id: id, p_slot: slot }).then(function (r) {
             toast(r && r.notified ? L('Request sent (' + r.notified + ')', 'Permintaan dihantar (' + r.notified + ')') : L('Request saved — no one else to notify', 'Permintaan disimpan — tiada penerima lain'), r && r.notified ? 'success' : 'info');
             paint(r && r.state);
+            if (window.DKSW && DKSW.has(doc) && (s.who !== 'approver' || st.approver)) DKSW.share(doc, id, s, o.ref, !!s.requested_at);
           }, function (e) { ak.classList.remove('dk-busy'); toast(errMsg(e), 'error'); });
         };
       });
@@ -176,6 +177,9 @@
   }
   var rt = setInterval(function () { if (window.APP && APP.tenant && APP.user) { clearInterval(rt); setTimeout(remindOnOpen, 8000); } }, 2000);
   setTimeout(function () { clearInterval(rt); }, 120000);
+
+  // WhatsApp public sign link for staff documents (dk-sign-wa.js; silent until supabase/dk_sign_public_01.sql)
+  try { if (!document.querySelector('script[src*="dk-sign-wa.js"]')) { var sw = document.createElement('script'); sw.src = './dk-sign-wa.js?v=1'; sw.defer = true; document.head.appendChild(sw); } } catch (e) {}
 
   window.DKSign = { has: has, open: open, panel: panel, state: state, slotLabel: slotLabel, sigsFor: sigsFor, boxes: boxes, SL: SL };
 })();
