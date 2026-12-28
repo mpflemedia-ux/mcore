@@ -123,7 +123,7 @@
       if (ok === false) { toast(L('WhatsApp share log is not set up yet (run wa_doc_01.sql + dk_phase0_kit.sql).', 'Log kongsi WhatsApp belum disediakan (jalankan wa_doc_01.sql + dk_phase0_kit.sql).'), 'warning'); return false; }
       return cfg.load(id).then(function (d) {
         if (!d) { toast(L('Document not found', 'Dokumen tidak dijumpai'), 'error'); return false; }
-        var pdfP = null, getPdf = d.model && window.DKD ? function () { return pdfP || (pdfP = DKD.file(d.model).catch(function () { return null; })); } : null;
+        var pdfP = null, getPdf = d.model && window.DKD ? function () { return pdfP || (pdfP = (doc === 'do' && d.model.file ? DKD.file(d.model, d.model.file + '.pdf') : DKD.file(d.model)).catch(function () { return null; })); } : null;
         var links = {};
         active = { doc: doc, id: id, pdf: getPdf, done: opt.done };
         W.open({

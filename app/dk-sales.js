@@ -96,7 +96,15 @@
       var items = Promise.resolve(sb.from('delivery_order_items').select('*').eq('delivery_order_id', id)).then(function (x) { if (x.error) throw x.error; return x.data || []; })
         .then(function (rows) { if (rows.length) return rows.map(function (i) { return { d: i.description || i.product_name || i.name || '-', q: i.qty != null ? i.qty : i.quantity }; }); throw 0; })
         .catch(function () { return r.invoice_id ? Promise.resolve(sb.from('invoice_items').select('description,qty').eq('invoice_id', r.invoice_id)).then(function (x) { return (x.data || []).map(function (i) { return { d: i.description || '-', q: i.qty }; }); }, function () { return []; }) : []; });
-      return items.then(function (it) { return { tn: a[0] || {}, r: r, items: it }; });
+      var own = r.tenant_id, at = null;
+      try { at = APP.tenant; } catch (e) {}
+      var known = '';
+      if (own && at && String(at.id) === String(own) && at.code) known = at.code;
+      else if (own && a[0] && String(a[0].id) === String(own) && a[0].code) known = a[0].code;
+      var code = known || !own ? Promise.resolve(known) : Promise.resolve().then(function () {
+        return q(sb.from('tenants').select('id,code').eq('id', own).maybeSingle());
+      }).then(function (tn) { return tn && String(tn.id) === String(own) ? tn.code || '' : ''; }).catch(function () { return ''; });
+      return Promise.all([items, code]).then(function (x) { return { tn: a[0] || {}, r: r, items: x[0], tenantCode: x[1] }; });
     });
   }
   function doModel(d) {
@@ -109,7 +117,8 @@
     if (dv) m.notes.push({ k: L('Delivery', 'Penghantaran'), v: dv });
     if (r.notes) m.notes.push({ k: L('Notes', 'Nota'), v: r.notes });
     if (r.received_at) m.notes.push({ k: L('Received', 'Diterima'), v: L('Confirmed by ', 'Disahkan oleh ') + (r.received_by_name || '-') + ' · ' + fd(r.received_at) + (r.received_note ? '\n' + r.received_note : '') });
-    m.file = 'DO_' + slug(r.do_no || r.id);
+    var no = slug(r.do_no || r.id), code = d.tenantCode ? slug(String(d.tenantCode).trim()) : '';
+    m.file = (/^DO(?:$|[-_0-9])/i.test(no) ? no : 'DO_' + no) + (code ? '_' + code : '');
     return m;
   }
   function cnData(id) {
