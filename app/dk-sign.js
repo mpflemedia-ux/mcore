@@ -46,9 +46,21 @@
     if (/no access|not found/.test(m)) return L('You do not have access to this document.', 'Anda tiada akses kepada dokumen ini.');
     return m;
   }
-  function state(doc, id) { return rpc('dk_sign_state', { p_type: doc, p_id: id }); }
-  // slots for print boxes / PDF: [{label, name, at}]
-  function boxes(st) { return ((st && st.slots) || []).map(function (s) { return { label: s.label, name: s.signer_name || '', at: s.signed_at ? dt(s.signed_at) : '' }; }); }
+  var doLoad = null;
+  function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { s.remove(); rej(new Error('load')); }; document.head.appendChild(s); }); }
+  function state(doc, id) {
+    if (doc !== 'do') return rpc('dk_sign_state', { p_type: doc, p_id: id });
+    if (!doLoad) doLoad = (window.DOSignForm ? Promise.resolve() : loadScript('./do-sign-form.js?v=1'))
+      .then(function () { return window.DOSign ? null : loadScript('./do-sign.js?v=1'); })
+      .catch(function (e) { doLoad = null; throw e; });
+    return doLoad.then(function () { return window.DOSign.state(id); }).catch(function (e) {
+      // Before the DO signature SQL is run, keep the original panel.
+      if (missing(e) || (e && e.message === 'load')) return rpc('dk_sign_state', { p_type: doc, p_id: id });
+      throw e;
+    });
+  }
+  // slots for print boxes / PDF: [{label, name, at, img}]
+  function boxes(st) { return ((st && st.slots) || []).map(function (s) { var b = { label: s.label, name: s.signer_name || '', at: s.signed_at ? dt(s.signed_at) : '' }; if (s.img) b.img = s.img; return b; }); }
 
   var css = '' +
     '.dks-p{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;min-width:0}' +
@@ -75,11 +87,11 @@
     var signed = !!s.signed_at, req = !signed && s.requested_at;
     var h = '<div class="dks-s' + (signed ? ' ok' : '') + '" data-slot="' + esc(s.slot) + '"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>' + esc(s.label) + '</b>' +
       '<span class="dks-st ' + (signed ? 'ok' : req ? 'wait' : 'no') + '">' + esc(signed ? L('Signed', 'Ditandatangani') : req ? L('Waiting', 'Menunggu') : L('Not signed', 'Belum')) + '</span></div>';
-    if (signed) h += '<div class="dks-nm">' + esc(s.signer_name || '-') + '</div><small>' + esc(dt(s.signed_at)) + (s.via === 'link' ? ' · ' + esc(L('via link', 'melalui pautan')) : '') + (s.note ? ' — ' + esc(s.note) : '') + '</small>';
+    if (signed) h += '<div class="dks-nm">' + esc(s.signer_name || '-') + '</div><small>' + esc(dt(s.signed_at)) + (s.via === 'link' ? ' · ' + esc(L('via link', 'melalui pautan')) : '') + (s.note ? ' — ' + esc(s.note) : '') + '</small>' + (st && st.do_sign && window.DOSign ? DOSign.signedHtml(s) : '');
     else {
       if (req) h += '<small>' + esc(L('Requested ', 'Diminta ') + dt(s.requested_at)) + '</small>';
       h += '<div class="dks-a">' + (s.can ? '<button type="button" class="btn btn-primary btn-sm" data-a="sign"><i class="ti ti-signature"></i> ' + esc(L('Sign', 'Tandatangan')) + '</button>' : '') +
-        '<button type="button" class="btn btn-outline btn-sm" data-a="ask"><i class="ti ti-bell"></i> ' + esc(req ? L('Remind', 'Ingatkan') : L('Ask to sign', 'Minta tandatangan')) + '</button></div>';
+        (st && st.do_sign && window.DOSign ? DOSign.sendHtml() : '<button type="button" class="btn btn-outline btn-sm" data-a="ask"><i class="ti ti-bell"></i> ' + esc(req ? L('Remind', 'Ingatkan') : L('Ask to sign', 'Minta tandatangan')) + '</button>') + '</div>';
     }
     return h + '</div>';
   }
@@ -90,16 +102,17 @@
     el.innerHTML = '<div class="dks-lb"><span>' + esc(L('Signatures', 'Tandatangan')) + '</span></div><div class="dks-ld" style="color:var(--text-3);font-size:13px">' + esc(L('Loading…', 'Memuatkan…')) + '</div>';
     var paint = function (st) {
       if (!st || !st.slots) { el.remove(); return; }
-      if (o.pdoc && window.DKD) DKD.sigBoxes(o.pdoc, boxes(st));
+      if (o.pdoc && window.DKD) { DKD.sigBoxes(o.pdoc, boxes(st)); if (st.do_sign) o.pdoc._doSigs = boxes(st); else if (doc === 'do') delete o.pdoc._doSigs; }
       var all = st.slots.every(function (s) { return s.signed_at; }), any = st.slots.some(function (s) { return s.signed_at; });
       el.innerHTML = '<div class="dks-lb"><span>' + esc(L('Signatures', 'Tandatangan')) + ' · ' + st.slots.filter(function (s) { return s.signed_at; }).length + '/' + st.slots.length + '</span>' +
         (any && /^(owner|admin|platform_admin)$/.test(role()) ? '<button type="button" class="btn btn-outline btn-sm" data-a="reset" style="white-space:nowrap"><i class="ti ti-rotate"></i> ' + esc(L('Reset', 'Set semula')) + '</button>' : '') + '</div>' +
         '<div class="dks-g">' + st.slots.map(function (s) { return slotHtml(s, st); }).join('') + '</div>' +
         (all ? '<div style="margin-top:8px;font-size:12.5px;color:var(--success);font-weight:700"><i class="ti ti-circle-check"></i> ' + esc(L('Fully signed', 'Lengkap ditandatangani')) + '</div>' : '');
+      if (st.do_sign && window.DOSign) { el.dataset.ref = o.ref || ''; DOSign.bind(el, id, st, o.pdoc); }
       el.querySelectorAll('[data-slot]').forEach(function (b) {
         var slot = b.dataset.slot, s = st.slots.filter(function (x) { return x.slot === slot; })[0];
         var sg = b.querySelector('[data-a=sign]'), ak = b.querySelector('[data-a=ask]');
-        if (sg) sg.onclick = function () { signModal(doc, id, s, o.ref, function (ns) { paint(ns); if (o.onChange) o.onChange(ns); }); };
+        if (sg) sg.onclick = function () { var cb = function (ns) { paint(ns); if (o.onChange) o.onChange(ns); }; if (st.do_sign && window.DOSign) DOSign.sign(id, s, o.ref, cb); else signModal(doc, id, s, o.ref, cb); };
         if (ak) ak.onclick = function () {
           ak.classList.add('dk-busy');
           rpc('dk_sign_request', { p_type: doc, p_id: id, p_slot: slot }).then(function (r) {
@@ -111,7 +124,9 @@
       });
       var rs = el.querySelector('[data-a=reset]');
       if (rs) rs.onclick = async function () {
-        var why = await _promptSheet(L('Reset all signatures on this document? Reason:', 'Set semula semua tandatangan dokumen ini? Sebab:'));
+        var why = await _promptSheet(st.do_sign
+            ? L('Reset all signatures? Open signature and confirmation links will stop working, and a confirmed receipt will return to In Transit. Reason:', 'Set semula semua tandatangan? Pautan tandatangan dan pengesahan yang masih aktif akan berhenti berfungsi, dan penerimaan yang telah disahkan akan kembali ke Dalam Perjalanan. Sebab:')
+            : L('Reset all signatures on this document? Reason:', 'Set semula semua tandatangan dokumen ini? Sebab:'));
         if (why == null) return;
         rpc('dk_sign_reset', { p_type: doc, p_id: id, p_reason: why || null }).then(function () { toast(L('Signatures reset', 'Tandatangan diset semula')); return state(doc, id).then(paint); }, function (e) { toast(errMsg(e), 'error'); });
       };
@@ -123,7 +138,7 @@
         var want = window.DK && DK.cur && DK.cur.params && DK.cur.params.sign;
         if (want && String(DK.cur.params.id || DK.cur.params.hl) === String(id)) {
           DK.cur.params.sign = null; var s = (st.slots || []).filter(function (x) { return x.slot === want && x.can && !x.signed_at; })[0];
-          if (s) signModal(doc, id, s, o.ref, function (ns) { paint(ns); if (o.onChange) o.onChange(ns); });
+          if (s) { var cb = function (ns) { paint(ns); if (o.onChange) o.onChange(ns); }; if (st.do_sign && window.DOSign) DOSign.sign(id, s, o.ref, cb); else signModal(doc, id, s, o.ref, cb); }
         }
       } catch (e) {}
     }, function (e) { if (off) el.remove(); else el.innerHTML = '<div class="dks-err">' + esc(errMsg(e)) + '</div>'; });

@@ -1,0 +1,44 @@
+name: once-do-sign-cachebust
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/once-do-sign-cachebust.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bump:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check blob and bump DO signature scripts
+        run: |
+          set -euo pipefail
+          expected=5f35c807eea9537afcf4a1cef0a3cbc92db597b1
+          actual=$(git hash-object app/index.html)
+          if [ "$actual" != "$expected" ]; then
+            echo "app/index.html blob changed: expected $expected, got $actual"
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('app/index.html')
+          s = p.read_bytes()
+          for name, old in [('dk-doc.js', 6), ('dk-sign.js', 2), ('dk-sales.js', 3)]:
+              a = ('./' + name + '?v=' + str(old) + '"').encode()
+              b = ('./' + name + '?v=' + str(old + 1) + '"').encode()
+              if s.count(a) != 1:
+                  raise SystemExit('Unexpected script tag: ' + name)
+              s = s.replace(a, b)
+          p.write_bytes(s)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/once-do-sign-cachebust.yml
+          git add app/index.html
+          git commit -m "chore(do): bump signature script versions and remove one-time workflow"
+          git push origin HEAD:main
