@@ -136,8 +136,21 @@
     p.parentNode.insertBefore(w, p); p.classList.add('dk-src');
     var ft = w.querySelector('.dk-doc-ft'), acts = [];
     if (o.share !== false && o.doc && window.DKS && DKS.has(o.doc)) acts.push({ label: 'WhatsApp', icon: 'ti-brand-whatsapp', cls: 'btn-outline dk-wa', onClick: function () { DKS.share(o.doc, o.id); } });
-    if (o.pdf !== false) acts.push({ label: 'PDF', icon: 'ti-file-download', cls: 'btn-outline', onClick: function (b) { busy(b, file(parse(p, o.model), o.name).then(download)); } });
-    if (o.print !== false) acts.push({ label: L('Print', 'Cetak'), icon: 'ti-printer', cls: 'btn-outline', onClick: function () { print(p, o); } });
+    if (o.pdf !== false) acts.push({ label: 'PDF', icon: 'ti-file-download', cls: 'btn-outline', onClick: function (b) {
+        if (o.doc === 'do' && window.DKSign && DKSign.has('do')) {
+          busy(b, DKSign.state('do', o.id).then(function (st) {
+            var pm = parse(p, o.model);
+            if (st && st.do_sign) { pm.sigs = DKSign.boxes(st); DKD.sigBoxes(p, pm.sigs); p._doSigs = pm.sigs; if (window.DOSign) { DOSign.sync(null, o.id, st, p, pm); DOSign.sync(null, o.id, st, p, o.model); } }
+            else if (p._doSigs) pm.sigs = p._doSigs;
+            return file(pm, o.name);
+          }, function () { var pm = parse(p, o.model); if (p._doSigs) pm.sigs = p._doSigs; return file(pm, o.name); }).then(download));
+        } else busy(b, file(parse(p, o.model), o.name).then(download));
+      } });
+    if (o.print !== false) acts.push({ label: L('Print', 'Cetak'), icon: 'ti-printer', cls: 'btn-outline', onClick: function () {
+        if (o.doc === 'do' && window.DKSign && DKSign.has('do')) {
+          DKSign.state('do', o.id).then(function (st) { if (st && st.do_sign) { p._doSigs = DKSign.boxes(st); sigBoxes(p, p._doSigs); if (window.DOSign) DOSign.sync(null, o.id, st, p, o.model); } }, function () {}).then(function () { print(p, o); });
+        } else print(p, o);
+      } });
     (o.actions || []).forEach(function (a) { acts.push(a); });
     acts.forEach(function (a) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm ' + (a.cls || 'btn-outline');
