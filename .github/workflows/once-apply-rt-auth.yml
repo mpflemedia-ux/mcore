@@ -1,0 +1,43 @@
+name: once-apply-rt-auth
+# One-time approved change: RT Connect redirect URL and branched auth email templates.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/once-apply-rt-auth.yml'
+permissions:
+  contents: write
+concurrency:
+  group: once-apply-rt-auth
+  cancel-in-progress: false
+jobs:
+  apply:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Back up, apply and verify auth changes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: python3 .github/scripts/once-apply-rt-auth.py
+      - name: Delete one-time workflow
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git reset --hard origin/main
+          git rm -f --ignore-unmatch .github/workflows/once-apply-rt-auth.yml .github/scripts/once-apply-rt-auth.py .github/scripts/once-apply-rt-auth-render.go
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(auth): remove one-time RT Connect auth workflow"
+            for i in 1 2 3 4; do
+              if git push origin HEAD:main; then exit 0; fi
+              sleep $((i * 2))
+              git pull --rebase origin main
+            done
+            exit 1
+          fi
