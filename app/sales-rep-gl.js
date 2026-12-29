@@ -17,14 +17,35 @@
     }
     return out;
   }
+  // Other / non-operating income is not sales. Decide by class and name, never by code:
+  // e.g. 4100 is "Sales Revenue" for some tenants and "Other Income" for others.
+  var OTHER_INCOME = /\b(other|sundry|misc|miscellaneous|non[\s-]?operating)[\s-]+(incomes?|revenues?|receipts?)\b|\bnon[\s-]?operating\b|\b(interest|dividend|dividends|rental|passive)\s+(income|revenue|received)\b|\b(pendapatan|hasil|penghasilan)\s+(lain|lain[-\s]?lain|bukan\s+operasi|faedah|hibah|sewa|dividen)\b|\bbukan\s+operasi\b|\blain[-\s]lain\s+(pendapatan|hasil)\b/i;
+  function excludeOtherIncome(accs) {
+    var byId = {};
+    accs.forEach(function (a) { byId[String(a.id)] = a; });
+    function isOther(a) {
+      var seen = {}, cur = a;
+      while (cur && !seen[String(cur.id)]) {
+        seen[String(cur.id)] = 1;
+        var cls = String(cur.account_class || '').toLowerCase().replace(/[\s-]+/g, '_');
+        if (cls === 'other_income' || cls === 'other_revenue' || cls === 'non_operating' || cls === 'non_operating_income' || cls === 'non_operating_revenue') return true;
+        var names = (String(cur.name_en || '') + ' | ' + String(cur.name_bm || '')).replace(/[\u2010-\u2015]/g, '-');
+        if (OTHER_INCOME.test(names)) return true;
+        cur = cur.parent_id ? byId[String(cur.parent_id)] : null;
+      }
+      return false;
+    }
+    return accs.filter(function (a) { return !isOther(a); });
+  }
   window._salesRepGlRevenue = async function (from, to) {
     var none = { total: 0, count: 0 };
     try {
       var tid = APP && APP.tenant && APP.tenant.id;
       if (!tid || !from || !to) return none;
       var accs = await pageAll(function () {
-        return sb.from('chart_of_accounts').select('id').eq('tenant_id', tid).eq('account_type', 'revenue').order('id');
+        return sb.from('chart_of_accounts').select('id,parent_id,name_en,name_bm,account_class').eq('tenant_id', tid).eq('account_type', 'revenue').order('id');
       });
+      accs = excludeOtherIncome(accs);
       if (!accs.length) return none;
       var ids = accs.map(function (a) { return a.id; });
       var lines = await pageAll(function () {
