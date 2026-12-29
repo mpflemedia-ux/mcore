@@ -1,0 +1,39 @@
+name: once-sales-rep-gl
+# One-time: add GL revenue leg to the Sales Report in app/index.html (blob-checked), then delete this workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/once-sales-rep-gl.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check blob and patch Sales Report
+        run: |
+          set -euo pipefail
+          expected=a2bc1281c3563df15e21fd05f8f3e764a0bdbbe8
+          actual=$(git hash-object app/index.html)
+          if [ "$actual" != "$expected" ]; then
+            echo "app/index.html blob changed: expected $expected, got $actual"
+            exit 1
+          fi
+          python3 .github/scripts/once-sales-rep-gl.py app/index.html
+          patched=$(git hash-object app/index.html)
+          if [ "$patched" != "4a1ac11a5dbd21636fcf7b9205650e05a0fe2c56" ]; then
+            echo "patched blob mismatch: expected 4a1ac11a5dbd21636fcf7b9205650e05a0fe2c56, got $patched"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/once-sales-rep-gl.yml .github/scripts/once-sales-rep-gl.py
+          git add app/index.html
+          git commit -m "feat(reports): Sales Report includes GL revenue posted by journals (one-time index patch)"
+          git push origin HEAD:main
