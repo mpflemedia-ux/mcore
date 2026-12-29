@@ -46,6 +46,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./emp-secure.js?v=1"></script>
+<script src="./rt-users.js?v=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
@@ -5550,6 +5551,12 @@ async function doRegister() {
     if(error) throw error
     if(!data.user) throw new Error(bmR ? 'Akaun tidak dapat dicipta.' : 'User creation failed.')
 
+    if(window.MCoreRTUsers && data.user.user_metadata && data.user.user_metadata.rt_registration && await window.MCoreRTUsers.registration(data, false)) {
+      btn.innerHTML=regLbl; btn.disabled=false
+      if(data.session) window.MCoreRTUsers.show(data.user.id)
+      return
+    }
+
     if(inviteToken) {
       // Join existing tenant — must run ONLY after session exists (auth.uid()).
       // join_tenant_by_invite raises "Not authenticated" when JWT not attached yet.
@@ -5578,6 +5585,10 @@ async function doRegister() {
         return
       }
 
+      if(window.MCoreRTUsers && session.user && await window.MCoreRTUsers.registration({user:session.user, session:session}, true)) {
+        btn.innerHTML=regLbl; btn.disabled=false
+        return
+      }
       const {data: joinData, error: joinErr} = await sb.rpc('join_tenant_by_invite', {
         p_token: inviteToken,
         p_full_name: name
@@ -6093,6 +6104,7 @@ async function loadUserSession(user, opts={}) {
     }
     // New user — no profile yet: try invite join, else onboarding (new tenant)
     if(!profile){
+      if(window.MCoreRTUsers && await window.MCoreRTUsers.gate(user)) return
       APP.user.name = user.user_metadata?.full_name || user.email.split('@')[0]
       const inviteToken = localStorage.getItem('nexerp_invite_token')
       if(inviteToken) {
@@ -6156,6 +6168,10 @@ async function loadUserSession(user, opts={}) {
           APP.tenantConfig.roles = (function(r){r=r||{};const o={};Object.keys(r).forEach(k=>{o[String(k).toLowerCase()]=r[k]});return o})(APP.tenant.config.roles)
         }
       } catch(e) { console.warn('tenant fetch', e) }
+    }
+    if(window.MCoreRTUsers) {
+      if(APP.tenant.id) window.MCoreRTUsers.markTenant(user)
+      else if(!isPlatformAdmin() && await window.MCoreRTUsers.gate(user)) return
     }
     // Suspended tenant (platform_admin -> suspend_tenant RPC, sets is_active
     // false) — block entry before the shell ever shows, don't just hide
@@ -6381,6 +6397,7 @@ document.addEventListener('focusin', e => {
 })
 
 function showAuthPage() {
+  if(window.MCoreRTUsers) window.MCoreRTUsers.clear()
   try { if (typeof hideOnboarding === 'function') hideOnboarding() } catch (e) {}
   const ob = document.getElementById('onboarding-page')
   if (ob) ob.classList.remove('active')
@@ -6440,6 +6457,7 @@ function _dismissAnnouncement(id) {
 }
 
 function showShell() {
+  if(window.MCoreRTUsers && window.MCoreRTUsers.blocked()) return
   _lsSet('nexerp_intro_done', '1')
   document.documentElement.setAttribute('data-skip-intro', '1')
   try { if (typeof hideOnboarding === 'function') hideOnboarding() } catch (e) {}
@@ -40718,6 +40736,7 @@ function showOnboarding() {  if (window._mcoreAuthBlocked) {
     try { showAuthPage() } catch (e) {}
     return
   }
+  if(window.MCoreRTUsers && window.MCoreRTUsers.blocked()) return
   document.getElementById('auth-page').style.display = 'none'
   document.getElementById('shell').classList.remove('active')
   const obPage = document.getElementById('onboarding-page')
@@ -41008,6 +41027,10 @@ async function obFinish() {
     // Resolve tenant: memory → localStorage → get_my_tenant_id RPC → profile → register_tenant
     const { data: { user } } = await sb.auth.getUser()
     if(!user) throw new Error(L==='bm'?'Sesi tamat. Sila log masuk semula.':'Session expired. Please sign in again.')
+    if(window.MCoreRTUsers && await window.MCoreRTUsers.finish(user)) {
+      if(btn) { btn.disabled = false }
+      return
+    }
     APP.user.id = user.id
     if(!APP.tenant.id) {
       try { APP.tenant.id = _validTenantId(localStorage.getItem('nexerp_pending_tenant_id')) } catch(e) {}
