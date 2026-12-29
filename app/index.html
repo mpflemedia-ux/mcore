@@ -26261,7 +26261,7 @@ function _invBal(i) {
 // Resolves to ',credit_total' when the column exists, '' otherwise (probed once per session).
 let _invCreditColP = null
 function _invCreditCol() {
-  if(!_invCreditColP) _invCreditColP = sb.from('invoices').select('credit_total').limit(1).then(r => r.error ? '' : ',credit_total', () => '')
+  if(!_invCreditColP) _invCreditColP = sb.from('invoices').select('credit_total').eq('tenant_id',APP.tenant.id).limit(1).then(r => r.error ? '' : ',credit_total', () => '')
   return _invCreditColP
 }
 function _invDerivedStatus(total, paid, credited) {
@@ -40217,13 +40217,13 @@ async function _salesRepLoad() {
   const t = APP.language==='bm' ? {
     sales:'Jualan Diiktiraf', invoiced:'Jumlah Dikeluarkan', collected:'Bayaran diterima', outstanding:'Tertunggak',
     count:'Bil. Paid/Partial', countAll:'Semua Invois', noData:'Tiada data jualan untuk tempoh ini',
-    note:'Jualan diiktiraf = paid_amt invois Paid/Partial + jumlah POS selesai (tunai). Selaras Dashboard.',
-    pos:'POS (selesai)'
+    note:'Jualan diiktiraf = paid_amt invois Paid/Partial + jumlah POS selesai (tunai) + hasil jurnal / bank (akaun hasil 4xxx, tidak termasuk jurnal invois/POS).',
+    pos:'POS (selesai)', gl:'Hasil jurnal / bank'
   } : {
     sales:'Recognised Sales', invoiced:'Total Issued', collected:'Payments received', outstanding:'Outstanding',
     count:'Paid/Partial Count', countAll:'All Invoices', noData:'No sales data for this period',
-    note:'Recognised sales = paid_amt on Paid/Partial invoices + completed POS totals (cash). Aligned with Dashboard.',
-    pos:'POS (completed)'
+    note:'Recognised sales = paid_amt on Paid/Partial invoices + completed POS totals (cash) + journal / bank revenue (4xxx revenue accounts, excluding invoice/POS journals).',
+    pos:'POS (completed)', gl:'Journal / bank revenue'
   }
   const from = document.getElementById('sales-from')?.value
   const to = document.getElementById('sales-to')?.value
@@ -40249,7 +40249,16 @@ async function _salesRepLoad() {
     })
   } catch(e) { console.warn('_salesRepLoad POS', e) }
 
-  if(!invRows.length && !posCount) {
+  // GL leg — revenue posted straight to revenue accounts by journals (e.g. bank recon), see sales-rep-gl.js
+  let glTotal = 0, glCount = 0
+  try {
+    if(typeof _salesRepGlRevenue === 'function') {
+      const gl = await _salesRepGlRevenue(from, to)
+      glTotal = Number(gl && gl.total || 0); glCount = Number(gl && gl.count || 0)
+    }
+  } catch(e) { console.warn('_salesRepLoad GL', e) }
+
+  if(!invRows.length && !posCount && !glCount) {
     result.innerHTML = `<div class="card"><div class="empty-state" style="padding:50px"><p>${t.noData}</p></div></div>`
     return
   }
@@ -40264,7 +40273,7 @@ async function _salesRepLoad() {
   const invRecognised = eligible.reduce((s,i)=>s+Number(i.paid_amt||0),0)
   const outstanding = active.reduce((s,i)=>s+_invBal(i),0)
   // Combined KPIs (aligned with Dashboard loadDashboardData)
-  const recognised = invRecognised + posTotal
+  const recognised = invRecognised + posTotal + glTotal
   const totalPaid = invPaid + posTotal
 
   result.innerHTML = `
@@ -40274,6 +40283,7 @@ async function _salesRepLoad() {
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.invoiced}</div><div style="font-size:22px;font-weight:700">${formatRM(totalIssued)}</div></div>
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.collected}</div><div style="font-size:22px;font-weight:700;color:var(--success)">${formatRM(totalPaid)}</div></div>
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.pos||'POS'}</div><div style="font-size:22px;font-weight:700">${formatRM(posTotal)} <span style="font-size:12px;color:var(--text-3)">(${posCount})</span></div></div>
+    ${glCount ? `<div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.gl}</div><div style="font-size:22px;font-weight:700">${formatRM(glTotal)} <span style="font-size:12px;color:var(--text-3)">(${glCount})</span></div></div>` : ''}
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.outstanding}</div><div style="font-size:22px;font-weight:700;color:var(--danger)">${formatRM(outstanding)}</div></div>
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.count}</div><div style="font-size:22px;font-weight:700">${eligible.length}</div></div>
     <div class="card" style="padding:20px"><div style="color:var(--text-3);font-size:12px">${t.countAll}</div><div style="font-size:22px;font-weight:700">${active.length}</div></div>
@@ -41738,6 +41748,7 @@ if('serviceWorker' in navigator){
 <script src="./sd-wa-result.js?v=11"></script>
 <script src="./sd-result-fit.js?v=1"></script>
 <script src="./sd-reopen.js?v=1"></script>
+<script src="./sales-rep-gl.js?v=1"></script>
 <script src="./sd-copy.js?v=1"></script>
 <script src="./sd-tl-files.js?v=1"></script>
 <script src="./sd-multi-data.js?v=2"></script>
