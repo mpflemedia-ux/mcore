@@ -1,4 +1,4 @@
-/* M-Core Service Desk - data: contracts, catalog, ref_no, SLA (Mon-Fri, no public holidays v1), status machine, events, files, bells. */
+/* M-Core Service Desk - data: contracts, catalog, ref_no, SLA (Mon-Fri, excl. Malaysia public holidays), status machine, events, files, bells. */
 (function () {
   var SD = window.SD; if (!SD || SD._data) return; SD._data = 1;
   SD.ST = {
@@ -57,8 +57,21 @@
   SD.monthStart = function () { return SD.today().slice(0, 8) + '01'; };
   SD.monthIso = function () { return new Date(Date.parse(SD.monthStart() + 'T00:00:00+08:00')).toISOString(); };
 
-  /* ---- SLA in business hours: only Mon-Fri hours count (Asia/Kuala_Lumpur). Public holidays ignored in v1. ---- */
-  function wk(ms) { var d = new Date(ms + 8 * 3600000).getUTCDay(); return d !== 0 && d !== 6; }
+  /* ---- SLA in business hours: only Mon-Fri hours count (Asia/Kuala_Lumpur). Public holidays (public_holidays, tenant_id NULL) are skipped too. ---- */
+  /* Public holidays: Malaysia defaults (public_holidays.tenant_id IS NULL). Loaded once; SD.catalog() waits for it,
+     and every Service Desk view loads the catalog first, so SLA maths below sees the list. */
+  var HOL = {}, holP = null;
+  SD.loadHolidays = function () {
+    if (holP) return holP;
+    holP = Promise.resolve().then(function () { return sb.from('public_holidays').select('holiday_date').is('tenant_id', null).is('deleted_at', null).limit(1000); })
+      .then(function (r) { (r && r.data || []).forEach(function (h) { HOL[String(h.holiday_date).slice(0, 10)] = 1; }); SD.holidays = HOL; }, function () {})
+      .then(function () { return HOL; });
+    return holP;
+  };
+  function klDay(ms) { return new Date(ms + 8 * 3600000).toISOString().slice(0, 10); }
+  function wk(ms) { var d = new Date(ms + 8 * 3600000).getUTCDay(); return d !== 0 && d !== 6 && !HOL[klDay(ms)]; }
+  var catH = SD.catalog;
+  SD.catalog = function () { return Promise.all([catH(), SD.loadHolidays()]).then(function (x) { return x[0]; }); };
   SD.addBH = function (from, hours) {
     var ms = new Date(from).getTime(), left = Math.max(0, hours || 0) * 3600000, step = 900000, guard = 0;
     while (left > 0 && guard++ < 20000) { if (wk(ms)) left -= step; ms += step; }
@@ -168,6 +181,13 @@
     });
   };
   /* auto-close delivered after 7 days (runs when either side opens a list; idempotent via status guard) */
+  var evX0 = SD.evTextX;
+  SD.evTextX = function (e) {
+    var b = String(e && e.body || '');
+    if (e && e.type === 'status' && e.to_status === 'closed' && (b === 'Closed automatically 7 days after delivery' || b === 'Ditutup automatik 7 hari selepas dihantar'))
+      e.body = SD.L('Closed automatically 7 days after delivery', 'Ditutup automatik 7 hari selepas dihantar');
+    return evX0 ? evX0(e) : '';
+  };
   SD.autoClose = function (rows) {
     var cut = Date.now() - 7 * 86400000;
     return Promise.all((rows || []).filter(function (r) { return r.status === 'delivered' && r.delivered_at && new Date(r.delivered_at).getTime() < cut; }).map(function (r) {
