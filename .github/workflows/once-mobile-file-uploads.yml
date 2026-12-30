@@ -1,0 +1,41 @@
+name: once-mobile-file-uploads
+# One-time: fix mobile file upload overflow in app/index.html (blob-checked), then delete this workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/once-mobile-file-uploads.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check blob and fix mobile file uploads
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge --ff-only origin/main
+          expected=0a1b604db7fc5cacd640bfc01bfce259b5f1dfa4
+          actual=$(git hash-object app/index.html)
+          if [ "$actual" != "$expected" ]; then
+            echo "app/index.html blob changed: expected $expected, got $actual"
+            exit 1
+          fi
+          python3 .github/scripts/once-mobile-file-uploads.py app/index.html
+          patched=$(git hash-object app/index.html)
+          if [ "$patched" != "e85ed6a99f00c94584618779a91e48d553865294" ]; then
+            echo "patched blob mismatch: expected e85ed6a99f00c94584618779a91e48d553865294, got $patched"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/once-mobile-file-uploads.yml .github/scripts/once-mobile-file-uploads.py
+          git add app/index.html
+          git commit -m "fix(ui): fit mobile file uploads and remove one-time workflow"
+          git push origin HEAD:main
