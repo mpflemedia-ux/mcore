@@ -60,7 +60,8 @@
       params = params || {};
       if (page === 'hr' && role() === 'staff' && !isBoss()) {
         var view = params.view || 'attendance';
-        if (view === 'advance' || view === 'salary-disbursement' || view === 'payroll-history') {
+        // Advance is allowed for staff (own requests only; see hr-staff-own.js + RLS).
+        if (view === 'salary-disbursement' || view === 'payroll-history') {
           params = Object.assign({}, params, { view: 'attendance' });
         }
       }
@@ -100,7 +101,15 @@
     w._staffHrNav = true;
     window.buildSidebar = w;
   }
+  function loadOwn() {
+    if (document.querySelector('script[data-hr-staff-own]')) return;
+    var s = document.createElement('script');
+    s.src = './hr-staff-own.js?v=1';
+    s.setAttribute('data-hr-staff-own', '1');
+    document.head.appendChild(s);
+  }
   function boot() {
+    loadOwn();
     wrapCanAccess();
     wrapOpen();
     wrapSidebar();
