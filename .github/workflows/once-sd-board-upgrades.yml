@@ -1,0 +1,41 @@
+name: once-sd-board-upgrades
+# One-time: bump sd-data.js and sd-board.js cache pins in app/index.html (blob-checked), then delete this workflow.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/once-sd-board-upgrades.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check blob and bump Service Desk script pins
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge --ff-only origin/main
+          expected=1624f41299401824c991a760995100224cbf6b9b
+          actual=$(git hash-object app/index.html)
+          if [ "$actual" != "$expected" ]; then
+            echo "app/index.html blob changed: expected $expected, got $actual"
+            exit 1
+          fi
+          python3 .github/scripts/once-sd-board-upgrades.py app/index.html
+          patched=$(git hash-object app/index.html)
+          if [ "$patched" != "fae9c1b002c3f2959d0668c0b960f318affd0c11" ]; then
+            echo "patched blob mismatch: expected fae9c1b002c3f2959d0668c0b960f318affd0c11, got $patched"
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/once-sd-board-upgrades.yml .github/scripts/once-sd-board-upgrades.py
+          git add app/index.html
+          git commit -m "chore(sd): bump Service Desk script pins and remove one-time workflow"
+          git push origin HEAD:main
