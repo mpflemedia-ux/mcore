@@ -129,3 +129,12 @@
   else boot();
   setTimeout(boot, 800);
 })();
+
+/* Load Sales Commission staff own-data guard (sc-staff-own.js) */
+(function () {
+  if (document.querySelector('script[data-sc-staff-own]')) return;
+  var s = document.createElement('script');
+  s.src = './sc-staff-own.js?v=1';
+  s.setAttribute('data-sc-staff-own', '1');
+  document.head.appendChild(s);
+})();
