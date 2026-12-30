@@ -1807,6 +1807,10 @@ html[data-skip-intro="1"] #intro-skip {
   .page-header .btn-primary{order:-1;flex-basis:100%}
   /* UI-11: single-column forms */
   .form-row{grid-template-columns:1fr}
+  /* Apply Leave uses an inline two-column grid; native date fields otherwise expand its columns */
+  #main div:has(> .form-group > #lv-start){grid-template-columns:minmax(0,1fr)!important}
+  #main div:has(> .form-group > #lv-start) > .form-group{min-width:0;max-width:100%}
+  #main div:has(> .form-group > #lv-start) > .form-group > :is(.form-input,.form-select){min-width:0;max-width:100%}
   /* UI-06: modal as bottom sheet, footer above the home indicator */
   .modal-overlay.active{align-items:flex-end}
   .modal-box{margin:0;max-width:100%!important;border-radius:var(--radius-lg) var(--radius-lg) 0 0;max-height:calc(100dvh - 24px)}
