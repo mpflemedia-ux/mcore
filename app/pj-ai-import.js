@@ -73,7 +73,8 @@
   /* Malaysia public holidays already seeded into this tenant's Planner (notes marker MY_PH:YYYY:YYYY-MM-DD) */
   function holidays() {
     if (I.hol) return Promise.resolve(I.hol);
-    return sb.from('platform_activities').select('notes').eq('tenant_id', tid()).is('deleted_at', null).like('notes', 'MY_PH:%').limit(400).then(function (r) {
+    var seed = typeof _plannerEnsureMyHolidays === 'function' ? Promise.resolve().then(function () { return _plannerEnsureMyHolidays(); }).catch(function () {}) : Promise.resolve();
+    return seed.then(function () { return sb.from('platform_activities').select('notes').eq('tenant_id', tid()).is('deleted_at', null).like('notes', 'MY_PH:%').order('starts_at', { ascending: false }).limit(400); }).then(function (r) {
       var s = {}; (r.data || []).forEach(function (x) { var m = String(x.notes || '').match(/^MY_PH:\d{4}:(\d{4}-\d{2}-\d{2})/); if (m) s[m[1]] = 1; });
       I.hol = s; return s;
     }, function () { I.hol = {}; return I.hol; });
