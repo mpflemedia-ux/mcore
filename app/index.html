@@ -10873,14 +10873,15 @@ function _rpAllModuleIds() {
 window._plannerFilter = window._plannerFilter || { status: 'open', type: '' }
 
 
-/** One-shot seed Malaysia public holidays into this tenant planner (RPC; no-op if already seeded). */
+/** Seed Malaysia public holidays into this tenant planner from public_holidays (all current/future years; checks once per day). */
 async function _plannerEnsureMyHolidays() {
   try {
     if (!APP.tenant?.id || !_planAllowsPlanner()) return
-    const key = 'mcore_my_ph_2026_' + APP.tenant.id
-    if (localStorage.getItem(key) === '1') return
+    const key = 'mcore_my_ph_sync_' + APP.tenant.id
+    const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
+    if (localStorage.getItem(key) === today) return
     const { error } = await sb.rpc('seed_malaysia_public_holidays_2026', { p_tenant_id: APP.tenant.id })
-    if (!error) localStorage.setItem(key, '1')
+    if (!error) localStorage.setItem(key, today)
     else console.warn('holiday seed', error.message || error)
   } catch (e) { console.warn('holiday seed', e) }
 }
@@ -41772,7 +41773,7 @@ if('serviceWorker' in navigator){
 <script src="./pj-share-tasks.js?v=2"></script>
 <script src="./pj-pub-report-css.js?v=1"></script>
 <script src="./pj-pub-report.js?v=4"></script>
-<script src="./pj-ai-import.js?v=2"></script>
+<script src="./pj-ai-import.js?v=3"></script>
 <script src="./pj-checklist.js?v=5"></script>
 <script src="./pj-task-extras.js?v=1"></script>
 <script src="./pj-digest.js?v=1"></script>
