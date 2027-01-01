@@ -93,7 +93,8 @@
       '.sdc-card.sdc-open{grid-column:1/-1}' +
       '.sdc-open .sdc-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 28px;padding:4px 16px 12px}' +
       '.sdc-body>.sdc-netrow{grid-column:1/-1}' +
-      '.sdc-bar{position:sticky;bottom:0;margin:4px 0 16px;border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow)}' +
+      /* #main bottom padding (120px) made sticky bottom:0 hover over Signatures; desktop bar now stays in normal flow. */
+      '.sdc-bar{position:static;margin:4px 60px 16px 0;border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow)}' +
       '}';
     document.head.appendChild(s);
   }
