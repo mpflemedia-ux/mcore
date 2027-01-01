@@ -388,6 +388,7 @@
     s.textContent =
       '#sdm-sigs .sdc-row{flex-wrap:wrap;align-content:flex-start;padding:4px 0}' +
       '#sdm-sigs .sdm-sig-grid{align-items:start}' +
+      '@media screen{#sdm-sigs.sdm-on{padding-right:60px}}' +
       '@media (min-width:900px){#sdm-sigs .sdm-sig-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
       '#sdm-sigs .sdc-cap{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}' +
       '.sdm-sig-x{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 2px;min-width:0}' +

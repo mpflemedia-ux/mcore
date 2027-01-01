@@ -74,6 +74,7 @@
       '#stg-roles .rp-preview .rp-sec{font-size:11px;font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 4px}',
       '#stg-roles .rp-staff,#stg-roles .rp-audit{margin:0 0 12px}',
       '#stg-roles .rp-save-bar{position:sticky;bottom:0;background:var(--bg-card);padding:12px 0 4px;margin-top:8px;border-top:1px solid var(--border);z-index:2}',
+      '@media screen and (min-width:901px){#stg-roles .rp-save-bar{position:static;padding-right:60px}}',
       '#stg-booking,#stg-probation{max-width:min(700px,100%);width:100%;box-sizing:border-box}',
       '#stg-booking #bk-settings-box > strong:first-of-type{display:none}'
     ].join('\n');

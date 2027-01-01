@@ -95,7 +95,7 @@
         '.pvc-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px;align-items:start}' +
         '.pvc-wrap>.pvc-open{grid-column:1/-1}' +
         '.pvc-open .pvc-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}' +
-        '.pvc-bar{position:sticky;bottom:0;margin:4px 0 16px;border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow)}' +
+        '.pvc-bar{position:static;margin:4px 60px 16px 0;border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;box-shadow:var(--shadow)}' +
       '}' +
       '@media print{.pvc-page,.pvc-bar{display:none!important}}';
     document.head.appendChild(s);

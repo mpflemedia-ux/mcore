@@ -80,6 +80,7 @@
     '.dks-m .form-input{width:100%;box-sizing:border-box}.dks-m textarea.form-input{min-height:70px;resize:vertical}' +
     '.dks-ft{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}.dks-ft .btn{white-space:nowrap}' +
     '.dks-err{color:var(--danger);font-size:13px;margin-top:8px}' +
+    '@media screen{#main .dks-p{padding-right:60px}}' +
     '@media print{.dks-p,.dks-bg{display:none!important}}';
   function addCss() { if (document.getElementById('dk-sign-css')) return; var s = document.createElement('style'); s.id = 'dk-sign-css'; s.textContent = css; document.head.appendChild(s); }
 
