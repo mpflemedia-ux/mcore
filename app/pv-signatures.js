@@ -108,6 +108,7 @@
       '#pvs-modal .modal-box-body{display:flex;flex-direction:column;gap:10px}' +
       '.pvs-pad{display:block;width:100%;height:160px;border:1px solid var(--border);border-radius:8px;background:white;touch-action:none;cursor:crosshair}' +
       '.pvs-err{font-size:12px;color:var(--danger)}.pvs-err:empty{display:none}' +
+      '@media screen{#main .pvs-card{padding-right:60px}}' +
       '@media print{.pvs-card{display:none!important}}';
     document.head.appendChild(s);
   }
