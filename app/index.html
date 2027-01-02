@@ -8403,7 +8403,7 @@ async function _dbLoadPeople() {
       return `<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)">
         <div style="width:36px;height:36px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0">${initials}</div>
         <div style="flex:1;min-width:0">
-          <div style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_aiEscapeHtml(name)}</div>
+          <div data-nick-employee="${_aiEscapeHtml(a.employee_id)}" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_aiEscapeHtml(name)}</div>
           <div style="font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_aiEscapeHtml(timeLine)}${position ? ' · ' + _aiEscapeHtml(position) : ''}</div>
         </div>
         <div style="flex-shrink:0">${badgeHtml}</div>
@@ -8546,7 +8546,7 @@ async function _dbLoadAttTracker() {
         const leaveRec = byEmpLeave[e.id] || {}
         const osRec = osRange[e.id]?.byDate || {}
         return `<tr>
-          <td title="${_aiEscapeHtml(e.name||'')}" style="font-size:12px;color:var(--db-text2);white-space:nowrap;padding-right:10px;position:sticky;left:0;background:var(--db-card);max-width:170px;overflow:hidden;text-overflow:ellipsis">${_aiEscapeHtml(e.name||'-')}</td>
+          <td data-nick-employee="${_aiEscapeHtml(e.id)}" title="${_aiEscapeHtml(e.name||'')}" style="font-size:12px;color:var(--db-text2);white-space:nowrap;padding-right:10px;position:sticky;left:0;background:var(--db-card);max-width:170px;overflow:hidden;text-overflow:ellipsis">${_aiEscapeHtml(e.name||'-')}</td>
           ${days.map(d => {
             const dateStr = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`
             const status = rec[dateStr]
@@ -35768,7 +35768,7 @@ function _attendanceRenderHistoryTable(t) {
     <td style="white-space:nowrap">${formatDate(a.date)}</td>
     <td style="white-space:nowrap;font-variant-numeric:tabular-nums">${_attFmtClock(a.clock_in)}</td>
     <td style="white-space:nowrap;font-variant-numeric:tabular-nums">${_attFmtClock(a.clock_out)}${a.clock_out_auto?' <span class="att-noprint" style="font-size:10px;color:var(--warning)" title="'+(isBm?'Auto clock-out — tiada log keluar':'Auto clock-out — no log')+'">('+(isBm?'auto':'auto')+')</span>':''}</td>
-    <td>${_aiEscapeHtml(a.employees?.name||'-')}</td>
+    <td data-nick-employee="${_aiEscapeHtml(a.employee_id)}">${_aiEscapeHtml(a.employees?.name||'-')}</td>
     <td><span style="color:${statusColor(a.status)};font-weight:600">${statusLabel(a.status)}</span></td>
     <td style="font-size:12px;color:var(--text-3)">${modeLabel(a.work_mode)}</td>
     <td>${geoCell}</td>
@@ -41722,7 +41722,7 @@ if('serviceWorker' in navigator){
 <script src="./payroll-recon-report.js?v=3"></script>
 <script src="./payslip-print-boot.js?v=3"></script>
 <script src="./sd-print-batch.js?v=4"></script>
-<script src="./employee-nickname.js?v=4"></script>
+<script src="./employee-nickname.js?v=5"></script>
 <script src="./sales-commission-edit.js?v=2"></script>
 <script src="./sales-achievements-edit.js?v=2"></script>
 <script src="./dashboard-ai-layout.js?v=4"></script>
