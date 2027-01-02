@@ -10,21 +10,9 @@
       return w.charAt(0);
     }).join('').toUpperCase();
   }
-  function findByLegal(rows, text) {
-    var t = String(text || '').replace(/…/g, '').replace(/\.\.\.$/, '').trim();
-    if (!t) return null;
-    for (var i = 0; i < rows.length; i++) {
-      var e = rows[i];
-      var nm = String(e.name || '').trim();
-      var nick = String(e.nickname || '').trim();
-      if (nm && (nm === t || nm.indexOf(t) === 0 || t.indexOf(nm) === 0)) return e;
-      if (nick && nick === t) return e;
-    }
-    return null;
-  }
   async function loadMap() {
     if (!window.sb || !window.APP || !APP.tenant || !APP.tenant.id) return [];
-    var res = await sb.from('employees').select('id,name,nickname')
+    var res = await sb.from('employees').select('id,tenant_id,name,nickname,staff_code')
       .eq('tenant_id', APP.tenant.id).is('deleted_at', null).limit(400);
     if (res.error) {
       console.warn('nickname load', res.error.message);
@@ -110,31 +98,109 @@
     wrapped._nickWrapped = true;
     window._scLoadEmployees = wrapped;
   }
+  var nickI18n = {
+    en: { fullName: 'Full name', staffId: 'Staff ID' },
+    bm: { fullName: 'Nama penuh', staffId: 'ID Staf' }
+  };
+  try {
+    if (typeof LANG !== 'undefined') ['en', 'bm'].forEach(function (l) {
+      if (LANG[l] && !LANG[l].employeeSharedNickname) LANG[l].employeeSharedNickname = nickI18n[l];
+    });
+  } catch (e) {}
+  function nickT(k) {
+    var l = window.APP && APP.language === 'bm' ? 'bm' : 'en';
+    try {
+      if (typeof LANG !== 'undefined' && LANG[l] && LANG[l].employeeSharedNickname && LANG[l].employeeSharedNickname[k]) {
+        return LANG[l].employeeSharedNickname[k];
+      }
+    } catch (e) {}
+    return nickI18n[l][k];
+  }
+  function byEmployeeId(rows, id) {
+    if (id == null || id === '') return null;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].id) === String(id)) return rows[i];
+    }
+    return null;
+  }
+  function employeeForElement(el, rows, useTitle) {
+    if (el.hasAttribute('data-nick-employee')) {
+      return byEmployeeId(rows, el.getAttribute('data-nick-employee'));
+    }
+    // Compatibility with cached markup: always match the original name.
+    if (!el.hasAttribute('data-nick-original')) {
+      el.setAttribute('data-nick-original', String((useTitle && el.getAttribute('title')) || el.textContent || '').trim());
+    }
+    var t = el.getAttribute('data-nick-original');
+    if (!t) return null;
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].name || '').trim() === t) return rows[i];
+    }
+    for (var j = 0; j < rows.length; j++) {
+      if (String(rows[j].nickname || '').trim() === t) return rows[j];
+    }
+    if (/…|\.\.\.$/.test(t)) {
+      var prefix = t.replace(/…/g, '').replace(/\.\.\.$/, '').trim();
+      var partial = prefix ? rows.filter(function (e) { return String(e.name || '').trim().indexOf(prefix) === 0; }) : [];
+      if (partial.length === 1) return partial[0];
+    }
+    return null;
+  }
+  function distinction(rows, e) {
+    var l = label(e).toLowerCase();
+    var shared = rows.filter(function (other) {
+      return String(other.id) !== String(e.id) && label(other).toLowerCase() === l;
+    });
+    if (!shared.length) return null;
+    var full = String(e.name || '').trim();
+    var code = String(e.staff_code || '').trim();
+    var details = [];
+    if (full) details.push(nickT('fullName') + ': ' + full);
+    if (code) details.push(nickT('staffId') + ': ' + code);
+    var uniqueCode = code && !shared.some(function (other) { return String(other.staff_code || '').trim() === code; });
+    var second = uniqueCode ? code : [full, code].filter(Boolean).join(' · ');
+    return { second: second, title: details.join(' · ') };
+  }
+  function showNick(el, e, rows, dashboard) {
+    var lab = label(e);
+    var d = distinction(rows, e);
+    var signature = JSON.stringify([String(e.id), lab, d]);
+    if (el.getAttribute('data-nick-rendered') === signature) return;
+    el.textContent = lab;
+    if (d) {
+      var small = document.createElement('small');
+      small.style.cssText = 'display:block;font-size:10px;font-weight:400;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' +
+        (dashboard ? 'var(--db-text3,var(--text-3))' : 'var(--text-3)');
+      small.textContent = d.second;
+      el.appendChild(small);
+      el.setAttribute('title', d.title);
+    } else if (dashboard && el.tagName === 'TD') {
+      el.setAttribute('title', lab);
+    } else if (el.getAttribute('data-nick-rendered')) {
+      el.removeAttribute('title');
+    }
+    el.setAttribute('data-nick-rendered', signature);
+  }
+
   function relabelPeople(rows) {
     var el = document.getElementById('db-people-list');
     if (!el || !rows.length) return;
     el.querySelectorAll('div[style*="font-weight:600"]').forEach(function (div) {
-      var cur = (div.textContent || '').trim();
-      var e = findByLegal(rows, cur);
+      var e = employeeForElement(div, rows, false);
       if (!e) return;
       var lab = label(e);
-      if (!lab || lab === cur) return;
-      div.textContent = lab;
+      if (!lab) return;
+      showNick(div, e, rows, true);
       var avatar = div.parentNode && div.parentNode.previousElementSibling;
-      if (avatar) avatar.textContent = initials(lab);
+      if (avatar && String(e.nickname || '').trim() && lab !== String(e.name || '').trim()) avatar.textContent = initials(lab);
     });
   }
   function relabelTracker(rows) {
     var el = document.getElementById('db-att-tracker');
     if (!el || !rows.length) return;
     el.querySelectorAll('tbody td:first-child').forEach(function (td) {
-      var cur = (td.getAttribute('title') || td.textContent || '').trim();
-      var e = findByLegal(rows, cur);
-      if (!e) return;
-      var lab = label(e);
-      if (!lab) return;
-      td.setAttribute('title', lab);
-      td.textContent = lab;
+      var e = employeeForElement(td, rows, true);
+      if (e && label(e)) showNick(td, e, rows, true);
     });
   }
   function relabelAttendanceLog(rows) {
@@ -143,28 +209,24 @@
     wrap.querySelectorAll('tbody tr').forEach(function (tr) {
       var td = tr.children && tr.children[3];
       if (!td) return;
-      var cur = (td.textContent || '').trim();
-      var e = findByLegal(rows, cur);
-      if (!e) return;
-      var lab = label(e);
-      if (lab) td.textContent = lab;
+      var e = employeeForElement(td, rows, false);
+      if (e && label(e)) showNick(td, e, rows, false);
     });
     wrap.querySelectorAll('#att-hist-emp option').forEach(function (opt) {
       if (opt.value === 'all') return;
-      var cur = (opt.textContent || '').trim();
-      var e = findByLegal(rows, cur);
-      if (!e) return;
+      var e = byEmployeeId(rows, opt.value);
       var lab = label(e);
-      if (lab) opt.textContent = lab;
+      if (lab) {
+        var d = distinction(rows, e);
+        opt.textContent = d ? lab + ' — ' + d.second : lab;
+      }
     });
   }
   function stampRecords(rows) {
     var recs = window._attendanceRecords;
     if (!recs || !recs.length || !rows.length) return;
-    var byId = {};
-    rows.forEach(function (e) { byId[e.id] = e; });
     recs.forEach(function (a) {
-      var e = byId[a.employee_id] || findByLegal(rows, a.employees && a.employees.name);
+      var e = byEmployeeId(rows, a.employee_id);
       if (!e) return;
       a.employees = a.employees || {};
       a.employees.name = label(e);
